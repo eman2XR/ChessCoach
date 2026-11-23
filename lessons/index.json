@@ -6,5 +6,13 @@
   "summary": "78 of your blitz mistakes walked into a tactic, 32 of them in under five seconds.",
   "theme": "allowed_tactic",
   "file": "lessons/2026-11-23-check-the-reply.json"
+ },
+ {
+  "id": "2026-11-23-review-mathieuchessplayer",
+  "date": "2026-11-23",
+  "title": "Game review: the race against mathieuchessplayer",
+  "summary": "Pirc, kings on opposite sides: Black's attack arrived first. Six moments, from strategy to the win you missed.",
+  "theme": "game_review",
+  "file": "lessons/2026-11-23-review-mathieuchessplayer.json"
  }
 ]
