@@ -19,6 +19,7 @@ struct LabOptions {
     var refutation: (fen: String, uci: String)?
     var mistakesReport: (pgn: String, cache: String, out: String)?
     var verifyLesson: String?
+    var perspectiveAudit: Int?
     var opponentElo = 1500
     var verbosity: Verbosity = .normal
     var maxPlies = 100
@@ -344,6 +345,7 @@ while !arguments.isEmpty {
     case "--explain-refutation": options.refutation = (value(), value())
     case "--mistakes-report": options.mistakesReport = (value(), value(), value())
     case "--verify-lesson": options.verifyLesson = value()
+    case "--perspective-audit": options.perspectiveAudit = Int(value()) ?? 5
     case "--plan":
         printTrainingPlan(libraryPath: value())
         exit(0)
@@ -366,6 +368,10 @@ do {
         smallNetwork: networks.appendingPathComponent("nn-37f18f62d772.nnue")
     )
     let builder = MomentBuilder(book: try? OpeningBook.loadBundled(), knowledge: (try? KnowledgeBase.loadBundled()) ?? .empty)
+    if let games = options.perspectiveAudit {
+        perspectiveAudit(games: games, engine: engine, builder: builder)
+        exit(0)
+    }
     if let report = options.mistakesReport {
         await writeMistakesReport(pgnPath: report.pgn, user: options.user, limit: options.limit, cachePath: report.cache, outPath: report.out, engine: engine, builder: builder)
         exit(0)

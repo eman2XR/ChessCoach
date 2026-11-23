@@ -1552,7 +1552,7 @@ final class AppModel {
         if let analysis = await analysis(of: fen, multiPV: 3), let best = analysis.best, let bestUCI = best.moves.first {
             let chosenChance = analysis.lines.first { $0.moves.first == uci }.map { WinProbability.forSideToMove($0.score) }
             let bestChance = WinProbability.forSideToMove(best.score)
-            if bestUCI != uci { facts["engine_view"] = "A modest training move at the student's level; don't call it the best." }
+            if bestUCI != uci { facts["coach_played_its_best"] = false }
             if bestUCI != uci, bestChance - (chosenChance ?? 0) >= 8, let bestSAN = SANFormatter.san(for: bestUCI, from: fen) {
                 var strongest: [String: Any] = ["move": bestSAN, "in_words": SpokenNotation.speak(san: bestSAN), "described": describer.move(bestUCI)]
                 if let story = LineStoryteller.story(fen: fen, uci: best.moves, score: best.score),
@@ -1646,16 +1646,16 @@ final class AppModel {
         let studentOptions = options(for: student)
         let coachOptions = options(for: coach)
         let loose = (TacticsDetector.loosePieces(of: coach, in: snapshot) + TacticsDetector.loosePieces(of: student, in: snapshot))
-            .compactMap { square in snapshot[square].map { "\($0.side == coach ? "my" : "student's") \($0.kind.rawValue) \(Squares.name(square))" } }
+            .compactMap { square in snapshot[square].map { "\($0.side == coach ? "coach's" : "student's") \($0.kind.rawValue) \(Squares.name(square))" } }
         return [
-            "turn": snapshot.sideToMove == student ? "student" : "me (the coach)",
+            "turn": snapshot.sideToMove == student ? "student" : "coach",
             "student_plays": student.rawValue,
-            "i_play": coach.rawValue,
-            "my_pieces": pieces(coach),
+            "coach_plays": coach.rawValue,
+            "coach_pieces": pieces(coach),
             "student_pieces": pieces(student),
-            "i_can_capture": coachOptions.captures,
+            "coach_can_capture": coachOptions.captures,
             "student_can_capture": studentOptions.captures,
-            "my_checks": coachOptions.checks,
+            "coach_checks": coachOptions.checks,
             "student_checks": studentOptions.checks,
             "loose_or_underdefended": loose,
         ]
@@ -1686,9 +1686,10 @@ final class AppModel {
         }
         if let best = analysisCache[move.fenBefore]?.analysis.best, let bestUCI = best.moves.first {
             if bestUCI == move.uci {
-                facts["engine_view"] = "This was the engine's top choice."
+                facts["coach_played_its_best"] = true
             } else if let bestSAN = SANFormatter.san(for: bestUCI, from: move.fenBefore) {
-                facts["engine_view"] = "A deliberately modest training move; the strongest was \(bestSAN). You are playing at the student's level."
+                facts["coach_played_its_best"] = false
+                facts["coach_stronger_move_was"] = bestSAN
             }
         }
         return facts
@@ -1707,7 +1708,7 @@ final class AppModel {
         }
         var facts: [String: Any] = [
             "student_plays": game.playerSide.rawValue,
-            "turn": game.isPlayerTurn ? "student" : (game.outcome == nil ? "me (the coach)" : "game over"),
+            "turn": game.isPlayerTurn ? "student" : (game.outcome == nil ? "coach" : "game over"),
             "moves": moves.suffix(30).joined(separator: " "),
             "fen": game.fen,
         ]
@@ -1754,7 +1755,7 @@ final class AppModel {
             let score = studentToMove ? line.score : line.score.negated
             return ["move": san, "evaluation_for_student": score.shortDescription, "line": SANFormatter.san(for: Array(line.moves.prefix(5)), from: fen).joined(separator: " ")]
         }
-        var facts: [String: Any] = ["side_to_move": studentToMove ? "student" : "me (the coach)", "top_moves": options]
+        var facts: [String: Any] = ["side_to_move": studentToMove ? "student" : "coach", "top_moves": options]
         if let best = analysis.best, let story = LineStoryteller.story(fen: fen, uci: best.moves, score: best.score),
            let why = BriefBuilder(notation: settings.teachNotation).explanation(of: story, from: fen, student: game.playerSide) {
             facts["why_the_best_move_works"] = why
@@ -1794,8 +1795,8 @@ final class AppModel {
         if let best = assessment.bestSAN, assessment.bestUCI != uci { facts["best_move_instead"] = best }
         let describer = BriefBuilder(notation: settings.teachNotation)
         if let reply = after?.best, let story = LineStoryteller.story(fen: afterFEN, uci: reply.moves, score: reply.score) {
-            facts["my_best_reply"] = SANFormatter.san(for: Array(reply.moves.prefix(4)), from: afterFEN).joined(separator: " ")
-            if let why = describer.explanation(of: story, from: afterFEN, student: game.playerSide) { facts["what_i_can_do_then"] = why }
+            facts["coach_best_reply"] = SANFormatter.san(for: Array(reply.moves.prefix(4)), from: afterFEN).joined(separator: " ")
+            if let why = describer.explanation(of: story, from: afterFEN, student: game.playerSide) { facts["what_the_coach_can_do_then"] = why }
         }
         if let line = after?.best, let story = LineStoryteller.story(fen: fen, uci: [uci] + line.moves, score: line.score.negated),
            let why = describer.explanation(of: story, from: fen, student: game.playerSide) {

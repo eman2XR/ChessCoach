@@ -4,6 +4,44 @@ import Foundation
 /// "my knight", and pieces named by color become "my" or "your". The live voice copies the wording of the facts it
 /// is given, so the facts must already speak from its seat.
 public enum PerspectiveRewriter {
+    /// Rewrites facts for the voice with explicit owners and no pronouns: "your opponent's knight" and "Black's
+    /// knight" (when the coach plays Black) become "the coach's knight", "your bishop" becomes "the student's bishop".
+    /// Facts reach the model as system messages, where "my" and "your" are ambiguous; the model turns these labels
+    /// into "my" and "your" when it speaks.
+    public static func labeled(_ text: String, coach: Side) -> String {
+        let student = coach.opponent
+        let mine = coach.rawValue
+        let theirs = student.rawValue
+        let pieces = "(king|queen|rook|bishop|knight|pawn|pieces|piece|pawns|rooks|bishops|knights)"
+        let rules: [(String, String)] = [
+            (#"\b[Aa]fter every move your opponent makes\b"#, "After every move the coach makes"),
+            (#"\b[Yy]our opponent's\b"#, "the coach's"),
+            (#"\b[Tt]he opponent's\b"#, "the coach's"),
+            (#"\b[Yy]our opponent\b"#, "the coach"),
+            (#"\b[Tt]he opponent\b"#, "the coach"),
+            ("\\b[Tt]he \(mine) \(pieces)\\b", "the coach's $1"),
+            ("\\b[Tt]he \(theirs) \(pieces)\\b", "the student's $1"),
+            ("\\b\(mine.capitalized)'s\\b", "the coach's"),
+            ("\\b\(mine)'s\\b", "the coach's"),
+            ("\\b\(theirs.capitalized)'s\\b", "the student's"),
+            ("\\b\(theirs)'s\\b", "the student's"),
+            ("\\b[Yy]our \(pieces)\\b", "the student's $1"),
+            ("\\b[Yy]our king's\\b", "the student's king's"),
+        ]
+        var result = text
+        for (pattern, replacement) in rules {
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
+            result = regex.stringByReplacingMatches(in: result, range: NSRange(result.startIndex..., in: result), withTemplate: replacement)
+        }
+        if let regex = try? NSRegularExpression(pattern: #"(^|[.!?]\s+)the "#) {
+            for match in regex.matches(in: result, range: NSRange(result.startIndex..., in: result)).reversed() {
+                guard let range = Range(match.range, in: result) else { continue }
+                result.replaceSubrange(range, with: result[range].replacingOccurrences(of: "the ", with: "The "))
+            }
+        }
+        return result
+    }
+
     public static func firstPerson(_ text: String, coach: Side) -> String {
         let student = coach.opponent
         let mine = coach.rawValue

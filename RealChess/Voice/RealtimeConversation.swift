@@ -34,8 +34,11 @@ final class RealtimeConversation {
     /// pieces as "my" instead of "your opponent's".
     var coachSide: Side?
 
+    /// Facts get explicit owners ("the coach's queen"); a scripted line is spoken as it stands, so it is put in the
+    /// coach's own words ("my queen").
     private func fromCoachSeat(_ text: String) -> String {
-        coachSide.map { PerspectiveRewriter.firstPerson(text, coach: $0) } ?? text
+        guard let coachSide else { return text }
+        return text.hasPrefix("[Say]") ? PerspectiveRewriter.firstPerson(text, coach: coachSide) : PerspectiveRewriter.labeled(text, coach: coachSide)
     }
     /// What the coach is saying or said last.
     private(set) var coachText = ""
@@ -195,7 +198,7 @@ final class RealtimeConversation {
         Task {
             try? await send([
                 "type": "conversation.item.create",
-                "item": ["type": "message", "role": "user", "content": [["type": "input_text", "text": message]]],
+                "item": ["type": "message", "role": self.appMessageRole, "content": [["type": "input_text", "text": message]]],
             ])
         }
     }
@@ -296,14 +299,28 @@ final class RealtimeConversation {
         }
     }
 
+    /// The role the app's own messages are sent with: system, so the model never takes them for the student's
+    /// words, unless the server refuses it.
+    @ObservationIgnored private var appMessageRole = "system"
+    @ObservationIgnored private var lastAppMessage: String?
+
     private func sendMessage(_ text: String) async {
         do {
+            lastAppMessage = text
             try await send([
                 "type": "conversation.item.create",
-                "item": ["type": "message", "role": "user", "content": [["type": "input_text", "text": text]]],
+                "item": ["type": "message", "role": appMessageRole, "content": [["type": "input_text", "text": text]]],
             ])
             nextReplyIsBoardComment = text.hasPrefix("[Board]")
-            try await send(["type": "response.create"])
+            if text.hasPrefix("[Say]") {
+                // A scripted line is read as the coach's own words, and nothing is added to it.
+                let words = text.dropFirst("[Say]".count).trimmingCharacters(in: .whitespaces)
+                try await send(["type": "response.create", "response": [
+                    "instructions": "\(instructions)\n\nRight now, say exactly these words as your own, in your usual voice, and nothing else: \(words)",
+                ]])
+            } else {
+                try await send(["type": "response.create"])
+            }
             responseActive = true
             state = .thinking
         } catch {
@@ -441,6 +458,12 @@ final class RealtimeConversation {
         case "error":
             let message = (event["error"] as? [String: Any])?["message"] as? String ?? "Unknown error"
             note("error event: \(message)")
+            if appMessageRole == "system", message.localizedCaseInsensitiveContains("role") {
+                // Fall back to sending the app's messages as the user, and send the refused one again.
+                appMessageRole = "user"
+                gameLog.append("Conversation: system messages were refused; sending app messages as the user")
+                if let last = lastAppMessage { Task { await sendMessage(last) } }
+            }
             if message.contains("active response") { responseActive = true }
             if !sessionAccepted, !retriedMinimalSetup, message.contains("session") {
                 retriedMinimalSetup = true
