@@ -9,6 +9,7 @@ struct ReviewTab: View {
     var body: some View {
         NavigationStack {
             Form {
+                UpNextSection(openBoard: openBoard)
                 DailyLessonSection(openBoard: openBoard)
                 trainingPlan
                 Section {
@@ -364,5 +365,44 @@ private struct GameReviewView: View {
             .buttonStyle(.bordered)
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// The things most worth doing now, from the coach's plan: the first one is what the board opens on.
+private struct UpNextSection: View {
+    @Environment(AppModel.self) private var model
+    let openBoard: () -> Void
+
+    var body: some View {
+        let activities = Array(model.activities.prefix(5))
+        Section {
+            if activities.isEmpty {
+                Text("Play a game or import your chess.com games, and your coach will plan what to work on.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(Array(activities.enumerated()), id: \.element.id) { index, activity in
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: activity.kind == .game ? "checkerboard.rectangle" : "graduationcap")
+                        .font(index == 0 ? .title2 : .body)
+                        .frame(width: 30)
+                        .foregroundStyle(index == 0 ? .primary : .secondary)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(activity.title).font(index == 0 ? .headline : .body)
+                        Text(activity.reason).font(.callout).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button(activity.kind == .game ? "Play" : "Start", systemImage: "play.fill") {
+                        openBoard()
+                        Task { await model.startActivity(activity, greeting: nil) }
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                .padding(.vertical, 3)
+            }
+        } header: {
+            Text("Up next")
+        } footer: {
+            Text("Planned from your latest games, your lessons and what your coach remembers about you.")
+        }
     }
 }

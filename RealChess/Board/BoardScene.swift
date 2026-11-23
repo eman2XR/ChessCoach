@@ -31,6 +31,8 @@ final class BoardScene {
     private var hoverLabel: Entity?
     private var hoverMark: Entity?
     private var hoverSquare: Int?
+    /// What the last reconcile had to fix, for the log.
+    private(set) var lastCorrections: [String] = []
     private var panel: Entity?
     private var evaluationBar: (root: Entity, player: ModelEntity, opponent: ModelEntity)?
     private var evaluationLabel: Entity?
@@ -203,8 +205,8 @@ final class BoardScene {
 
     // MARK: Evaluation bar
 
-    /// A bar on the table along the player's left edge of the board, like chess.com's: the player's color fills it
-    /// from the near end in proportion to their winning chances. Nil hides it.
+    /// A bar along the player's left edge of the board, like chess.com's: the player's color fills it from the near
+    /// end in proportion to their winning chances. Nil hides it.
     func showEvaluation(playerChance: Double?, label: String, playerSide: Side) {
         guard let playerChance else {
             evaluationBar?.root.isEnabled = false
@@ -216,6 +218,8 @@ final class BoardScene {
         let bar = evaluationBar ?? makeEvaluationBar(length: length)
         evaluationBar = bar
         bar.root.isEnabled = true
+        // Beside the board's left edge, which depends on the set.
+        bar.root.position = [-(BoardGeometry.boardWidth / 2 + 0.016), 0.005, 0]
         let light = UIColor(white: 0.92, alpha: 1)
         let dark = UIColor(white: 0.12, alpha: 1)
         bar.player.model?.materials = [SimpleMaterial(color: playerSide == .white ? light : dark, roughness: 0.5, isMetallic: false)]
@@ -237,7 +241,7 @@ final class BoardScene {
         holder.addChild(text)
         holder.orientation = simd_quatf(angle: -.pi / 2, axis: [1, 0, 0])
         holder.position = bar.root.position + [0, 0.006, length / 2 + 0.02]
-        root.addChild(holder)
+        stand.addChild(holder)
         evaluationLabel = holder
     }
 
@@ -250,7 +254,8 @@ final class BoardScene {
         let opponent = ModelEntity(mesh: mesh, materials: [SimpleMaterial(color: .black, isMetallic: false)])
         holder.addChild(player)
         holder.addChild(opponent)
-        root.addChild(holder)
+        // On the stand, so it scales and tilts with the board without turning when the player has black.
+        stand.addChild(holder)
         return (holder, player, opponent)
     }
 
@@ -348,10 +353,12 @@ final class BoardScene {
     @discardableResult
     func reconcile(with placement: [Int: PlacedPiece]) -> Int {
         var corrections = 0
+        lastCorrections = []
         for (square, entity) in pieces where entity.components[PieceComponent.self]?.piece != placement[square] {
             entity.removeFromParent()
             pieces[square] = nil
             corrections += 1
+            lastCorrections.append("wrong piece on \(Squares.name(square))")
         }
         if let assets {
             for (square, piece) in placement where pieces[square] == nil {
@@ -360,11 +367,15 @@ final class BoardScene {
                 boardRoot.addChild(entity)
                 pieces[square] = entity
                 corrections += 1
+                lastCorrections.append("missing piece on \(Squares.name(square))")
             }
         }
         for (square, entity) in pieces {
             let target = BoardGeometry.position(of: square)
             if simd_distance(entity.position, target) > 0.003 {
+                let kind = entity.components[PieceComponent.self].map { "\($0.piece.side.rawValue) \($0.piece.kind.rawValue)" } ?? "?"
+                lastCorrections.append(String(format: "%@ on %@ off by %.1f mm (y %.1f mm)", kind, Squares.name(square),
+                                              simd_distance(entity.position, target) * 1000, (entity.position.y - target.y) * 1000))
                 entity.position = target
                 corrections += 1
             }
@@ -518,8 +529,12 @@ final class BoardScene {
     // MARK: Helpers
 
     private func move(_ entity: Entity, to transform: Transform, duration: Double, timing: AnimationTimingFunction) async {
-        entity.move(to: transform, relativeTo: boardRoot, duration: duration, timingFunction: timing)
+        let animation = entity.move(to: transform, relativeTo: boardRoot, duration: duration, timingFunction: timing)
         try? await Task.sleep(for: .seconds(duration))
+        // The animation can stop a frame short of its end; once it's done, put the piece exactly where it was going.
+        animation.stop()
+        try? await Task.sleep(for: .milliseconds(35))
+        entity.transform = transform
     }
 
     /// Text centered on its origin, standing in the XY plane.

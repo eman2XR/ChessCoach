@@ -80,7 +80,7 @@ targets:
         NSMicrophoneUsageDescription: Real Chess listens while you hold the Ask button, so you can ask your coach about the position.
         NSSpeechRecognitionUsageDescription: Your questions to the coach are transcribed on this device.
         UIApplicationSceneManifest:
-          UIApplicationPreferredDefaultSceneSessionRole: UIWindowSceneSessionRoleApplication
+          UIApplicationPreferredDefaultSceneSessionRole: UISceneSessionRoleVolumetricApplication
           UIApplicationSupportsMultipleScenes: true
           UISceneConfigurations: {}
     settings:

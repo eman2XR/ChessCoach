@@ -181,10 +181,10 @@ public struct BriefBuilder: Sendable {
             brief.facts.append(moment.playerSide == .white
                 ? "You have the white pieces, so you move first."
                 : "You have the black pieces, so your opponent moves first.")
-            if notation, moment.gamesPlayed == 0 {
-                brief.facts.append(Self.notationIntro)
-            } else if !moment.lessonNotes.isEmpty {
+            if !moment.lessonNotes.isEmpty {
                 brief.facts += moment.lessonNotes
+            } else if notation, moment.gamesPlayed == 0 {
+                brief.facts.append(Self.notationIntro)
             } else {
                 brief.facts.append(Self.openingTip(recurring: moment.recurringThemes))
             }

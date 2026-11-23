@@ -41,6 +41,26 @@ def fetch():
         pgn.append(get(url + "/pgn").decode("utf-8"))
     (WORK / "games.pgn").write_text("\n\n".join(pgn))
     print(f"Downloaded {sum(text.count('[Event ') for text in pgn)} games from {len(archives[-2:])} months")
+    copy_notebook()
+
+
+def copy_notebook():
+    """Copies the coach's notebook from the headset, when it's reachable: what the player told the coach, how
+    their lessons went and which positions are due again."""
+    devicectl = "/Applications/Xcode.app/Contents/Developer/usr/bin/devicectl"
+    result = subprocess.run([devicectl, "device", "copy", "from", "--device", "00008142-0005288C08E0E91C",
+                             "--domain-type", "appDataContainer", "--domain-identifier", "com.emanuelapple.RealChess",
+                             "--source", "Library/Application Support/RealChess/notebook.json",
+                             "--destination", str(WORK / "notebook.json")],
+                            capture_output=True, text=True, timeout=180, stdin=subprocess.DEVNULL)
+    if result.returncode != 0:
+        print("The headset isn't reachable; using the last notebook copy, if any.")
+        return
+    notebook = json.loads((WORK / "notebook.json").read_text())
+    print(f"Notebook: {len(notebook.get('notes', []))} notes, {len(notebook.get('attempts', []))} lesson attempts, "
+          f"{len(notebook.get('revisits', []))} positions scheduled again")
+    for note in notebook.get("notes", [])[-10:]:
+        print(f"  [{note['kind']}] {note['text']}")
 
 
 def lab(*args, timeout=3600):

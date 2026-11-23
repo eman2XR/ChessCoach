@@ -78,7 +78,14 @@ final class RealtimeConversation {
     @ObservationIgnored private var nextReplyIsBoardComment = false
     /// Whether this reply's audio could be played; when not, its words are spoken with the system voice.
     @ObservationIgnored private var replyAudible = true
+    /// Set when this reply's audio stalled: the rest of it is dropped and its words go to the system voice instead.
+    @ObservationIgnored private var replyStalled = false
+    @ObservationIgnored private var replySaid: String?
     @ObservationIgnored private var replyAudioBytes = 0
+    /// The spoken message being played in the current reply. The model sometimes says the same thing twice as
+    /// two messages in one reply; only the first is played.
+    @ObservationIgnored private var spokenItemID: String?
+    @ObservationIgnored private var droppedRepeat = false
     /// Speaks text with the fallback voice when live audio can't be played.
     @ObservationIgnored var fallbackSpeaker: ((String) async -> Void)?
     @ObservationIgnored private var pendingCalls: [(id: String, name: String, arguments: String)] = []
@@ -258,6 +265,16 @@ final class RealtimeConversation {
         audio.onProblem = { [weak self] problem in
             Task { @MainActor in self?.gameLog.append("Conversation audio: \(problem)") }
         }
+        audio.onStalled = { [weak self] in
+            // The engine was rebuilt; this reply's words are spoken by the system voice so they aren't lost.
+            guard let self, !self.replyStalled else { return }
+            self.replyStalled = true
+            self.replyAudible = false
+            self.gameLog.append("Conversation: live audio stalled; rebuilt the audio and used the system voice for this reply")
+            if let said = self.replySaid, !said.isEmpty {
+                Task { await self.fallbackSpeaker?(said) }
+            }
+        }
         audio.onPlaybackDrained = { [weak self] in
             guard let self, !self.responseActive else { return }
             self.state = .listening
@@ -353,10 +370,14 @@ final class RealtimeConversation {
             }
         case "response.created":
             responseActive = true
+            spokenItemID = nil
+            droppedRepeat = false
             replyIsBoardComment = nextReplyIsBoardComment
             nextReplyIsBoardComment = false
             coachText = ""
             replyAudible = true
+            replyStalled = false
+            replySaid = nil
             replyAudioBytes = 0
             mentionedSquares = []
             litSquares = []
@@ -365,6 +386,19 @@ final class RealtimeConversation {
             onSquaresMentioned?("")
             state = .thinking
         case "response.output_audio.delta", "response.audio.delta":
+            if let item = event["item_id"] as? String {
+                if spokenItemID == nil { spokenItemID = item }
+                if item != spokenItemID {
+                    // A second spoken message in the same reply repeats the first; stop the reply here.
+                    if !droppedRepeat {
+                        droppedRepeat = true
+                        gameLog.append("Conversation: dropped a second spoken message in one reply")
+                        Task { try? await send(["type": "response.cancel"]) }
+                    }
+                    break
+                }
+            }
+            if replyStalled { break }
             if let delta = event["delta"] as? String, let chunk = Data(base64Encoded: delta) {
                 let played = audio.play(chunk)
                 if replyAudioStart == nil { replyAudioStart = Date() }
@@ -376,12 +410,15 @@ final class RealtimeConversation {
                 state = .speaking
             }
         case "response.output_audio_transcript.delta", "response.audio_transcript.delta":
+            if let item = event["item_id"] as? String, let spoken = spokenItemID, item != spoken { break }
             if let delta = event["delta"] as? String {
                 coachText += delta
                 noteSquares(in: coachText)
             }
         case "response.output_audio_transcript.done", "response.audio_transcript.done":
+            if let item = event["item_id"] as? String, let spoken = spokenItemID, item != spoken { break }
             let said = (event["transcript"] as? String ?? coachText).trimmingCharacters(in: .whitespacesAndNewlines)
+            replySaid = said
             if !said.isEmpty {
                 onCoachLine?(said)
                 if !replyAudible || replyAudioBytes == 0 {

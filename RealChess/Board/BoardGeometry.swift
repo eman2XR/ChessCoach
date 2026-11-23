@@ -17,7 +17,7 @@ enum BoardGeometry {
             boardWidth = 0.553238
         case .wood:
             boardTop = 0.034352
-            boardWidth = 0.515275
+            boardWidth = 0.513818
         }
     }
     /// Height pieces travel at when the opponent moves them.

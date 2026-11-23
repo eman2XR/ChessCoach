@@ -11,7 +11,7 @@ import mathutils
 args = sys.argv[sys.argv.index("--") + 1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.wm.usd_import(filepath=args[0])
-names = ["white_king", "white_queen", "white_bishop", "white_knight", "white_rook", "white_pawn"]
+names = sys.argv[sys.argv.index("--") + 3:] or ["white_king", "white_queen", "white_bishop", "white_knight", "white_rook", "white_pawn"]
 meshes = [o for o in bpy.data.objects if o.type == "MESH"]
 print("IMPORTED", sorted(o.name for o in meshes))
 for o in meshes:
@@ -22,7 +22,7 @@ for index, name in enumerate(names):
         print("MISSING", name)
         continue
     obj.hide_render = False
-    obj.location = (index * 0.07 - 0.175, 0, 0)
+    obj.location = (index * 0.07 - 0.035 * (len(names) - 1), 0, 0)
     print("SMOOTH", name, sum(p.use_smooth for p in obj.data.polygons), "of", len(obj.data.polygons))
 scene = bpy.context.scene
 scene.render.engine = "BLENDER_WORKBENCH"

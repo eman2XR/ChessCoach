@@ -4,6 +4,7 @@ import SwiftUI
 /// The coach's panel behind the board.
 struct CoachPanelView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
     @State private var reportPressed = false
 
     /// The panel keeps one size: every part has a fixed slot, and long replies shrink to fit their bubble.
@@ -266,7 +267,7 @@ struct CoachPanelView: View {
         case .solving: "Your turn"
         case .solved: "Solved"
         case .revealed: "Answer shown"
-        case .none: "Themed game"
+        case .none: "Practice game"
         }
     }
 
@@ -291,6 +292,8 @@ struct CoachPanelView: View {
             controlButton("Replay", "gobackward", disabled: !model.canReplay) { await model.replayLastMove() }
             controlButton("New", "arrow.counterclockwise", disabled: model.isReplaying) { await model.startNewGame() }
             reportButton
+            // Brings back the main window with lessons, review and settings if it was closed.
+            controlButton("Menu", "square.grid.2x2") { openWindow(id: AppModel.mainWindowID) }
         }
     }
 
@@ -324,7 +327,7 @@ struct CoachPanelView: View {
         } label: {
             VStack(spacing: 4) {
                 Image(systemName: symbol).font(.title3)
-                Text(title).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+                Text(title).font(.caption2).lineLimit(1).minimumScaleFactor(0.55)
             }
             .frame(maxWidth: .infinity, minHeight: 50)
         }

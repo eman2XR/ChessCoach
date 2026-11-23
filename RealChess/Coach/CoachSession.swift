@@ -48,6 +48,9 @@ final class CoachSession {
 
     /// The current board in plain facts, added to every board message in the live conversation.
     @ObservationIgnored var boardContext: (() -> String)?
+    /// Tips given in recent sessions, left out so the student hears something new; and a callback when a tip is given.
+    @ObservationIgnored var recentTips: () -> Set<String> = { [] }
+    @ObservationIgnored var onTip: ((String) -> Void)?
 
     /// Shows a better move on the board: the move in engine notation and the position it is played from.
     @ObservationIgnored var onShowMove: ((String, String) async -> Void)?
@@ -178,7 +181,7 @@ final class CoachSession {
             // Taking the coach's advice deserves no second lecture on the same idea; only a real blunder is worth words.
             if followed, unprompted, moment.assessment?.quality != .blunder { return }
         }
-        let avoid = memory.strategyTopicsToAvoid(at: ply, verbosity: settings.verbosity)
+        let avoid = memory.strategyTopicsToAvoid(at: ply, verbosity: settings.verbosity).union(recentTips())
         var brief = BriefBuilder.build(from: moment, recentLines: recentTexts, notation: settings.teachNotation, focus: focus, avoid: avoid)
         let decision = unprompted ? CoachPolicy(verbosity: settings.verbosity).decide(brief, memory: memory, ply: ply) : .speak
         guard decision != .silent else { return }
@@ -197,6 +200,7 @@ final class CoachSession {
             // The voice is the opponent: it thinks before its moves, so it doesn't puzzle over its own move afterwards.
             if brief.kind == .opponentMove, brief.topic?.hasPrefix("opponent_idea") == true { return }
             memory.record(topic: brief.topic, ply: ply, unprompted: unprompted)
+            if let topic = brief.topic, topic.hasPrefix("strategy:") { onTip?(topic) }
             onGuidanceChange?(nil)
             var message = "[Board] " + PromptBuilder.userMessage(for: brief)
             if let board = boardContext?() { message += "\nBoard now: " + board }
@@ -212,6 +216,7 @@ final class CoachSession {
         let text = reply.say.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         memory.record(topic: brief.topic, ply: ply, unprompted: unprompted)
+        if let topic = brief.topic, topic.hasPrefix("strategy:") { onTip?(topic) }
         variant += 1
         // A missed chance is about the position before the student's move, so it is shown by replaying that
         // position rather than with marks on the current board.

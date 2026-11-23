@@ -92,6 +92,7 @@ final class CoachSettings {
         static let evaluation = "showEvaluation"
         static let soundVolume = "soundVolume"
         static let chessSet = "chessSet"
+        static let openToPlan = "openToPlan"
         static let boardScale = "boardScale"
         static let boardTilt = "boardTilt"
         static let realtime = "useRealtimeVoice"
@@ -122,6 +123,8 @@ final class CoachSettings {
     /// Sounds for pieces landing, captures, check and the end of the game.
     var soundEffects: Bool { didSet { defaults.set(soundEffects, forKey: Keys.sounds) } }
     var chessSet: ChessSetStyle { didSet { defaults.set(chessSet.rawValue, forKey: Keys.chessSet) } }
+    /// Whether the board opens on the most useful lesson or practice game instead of a free game.
+    var openToPlan: Bool { didSet { defaults.set(openToPlan, forKey: Keys.openToPlan) } }
     /// The board's size relative to a real tournament board, and how far it tilts toward the player, in degrees.
     var boardScale: Double { didSet { defaults.set(boardScale, forKey: Keys.boardScale) } }
     var boardTilt: Double { didSet { defaults.set(boardTilt, forKey: Keys.boardTilt) } }
@@ -191,6 +194,7 @@ final class CoachSettings {
         showEvaluation = defaults.object(forKey: Keys.evaluation) as? Bool ?? true
         soundVolume = defaults.object(forKey: Keys.soundVolume) as? Double ?? 0.7
         chessSet = ChessSetStyle(rawValue: defaults.string(forKey: Keys.chessSet) ?? "") ?? .marble
+        openToPlan = defaults.object(forKey: Keys.openToPlan) as? Bool ?? true
         boardScale = defaults.object(forKey: Keys.boardScale) as? Double ?? 1.0
         boardTilt = defaults.object(forKey: Keys.boardTilt) as? Double ?? 0
         useRealtimeVoice = defaults.object(forKey: Keys.realtime) as? Bool ?? true

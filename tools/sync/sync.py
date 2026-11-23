@@ -20,7 +20,7 @@ REPO = "eman2XR/ChessCoach"
 DEVICE = "00008142-0005288C08E0E91C"
 BUNDLE = "com.emanuelapple.RealChess"
 DEVICECTL = "/Applications/Xcode.app/Contents/Developer/usr/bin/devicectl"
-FILES = ["library.json", "reports.json", "game-log.txt"]
+FILES = ["library.json", "reports.json", "game-log.txt", "notebook.json"]
 SEVERE = {"mistake", "blunder"}
 THEME_TITLES = {
     "hanging_piece": "Loose pieces", "allowed_tactic": "Spotting your opponent's tactics", "allowed_mate": "King safety",

@@ -59,6 +59,47 @@ def face_outward(obj):
     obj.data.update()
 
 
+KNIGHT_STYLE = os.environ.get("KNIGHT_STYLE", "weighted")
+
+
+def soften_knight(obj, style):
+    """Shades the knight's flat sides evenly while its edges still roll off softly like the turned pieces:
+    face-area weighted normals keep each flat side flat, so smooth shading no longer smudges across it."""
+    if style == "sharp":
+        obj.data.set_sharp_from_angle(angle=math.radians(40))
+        return
+    obj.data.set_sharp_from_angle(angle=math.radians(180))
+    modifier = obj.modifiers.new("weighted", "WEIGHTED_NORMAL")
+    modifier.mode = "FACE_AREA"
+    modifier.weight = 100 if style == "weighted" else 50
+    modifier.keep_sharp = False
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(depsgraph))
+    obj.modifiers.clear()
+    obj.data = mesh
+
+
+# The printed grid on the board photo, measured from its dark lines (inner seven of nine), in UV units, and how the
+# playing surface maps UVs to the source's board coordinates: x = 0.304 v - 0.1513, y = -0.304 u + 0.15223.
+GRID_CENTER_UV = (0.49825, 1 - 0.50755)
+GRID_CELL_UV = (0.11002, 0.11118)
+SURFACE_UV_SCALE = 0.304
+
+
+def align_board_grid(board, scale, target_square):
+    """Moves and slightly rescales the board so its printed squares sit exactly on the app's squares. The grid is a
+    few millimeters off the board's center and its squares are not quite the pieces' spacing."""
+    center_x = SURFACE_UV_SCALE * GRID_CENTER_UV[1] - 0.1513
+    center_y = -SURFACE_UV_SCALE * GRID_CENTER_UV[0] + 0.15223
+    cell_x = SURFACE_UV_SCALE * GRID_CELL_UV[1]
+    cell_y = SURFACE_UV_SCALE * GRID_CELL_UV[0]
+    # The board was turned twice by half a turn, so its own axes are back where they started.
+    shift = mathutils.Matrix.Translation((-center_x * scale, -center_y * scale, 0))
+    stretch = mathutils.Matrix.Diagonal((target_square / (cell_x * scale), target_square / (cell_y * scale), 1, 1))
+    board.data.transform(stretch @ shift)
+    print(f"GRID offset {center_x * scale * 1000:.2f} mm, {center_y * scale * 1000:.2f} mm; square {cell_x * scale * 1000:.2f} x {cell_y * scale * 1000:.2f} mm")
+
+
 def bake_to_origin(obj, new_name):
     obj.data.transform(obj.matrix_world)
     obj.matrix_world = mathutils.Matrix.Identity(4)
@@ -103,7 +144,14 @@ def main():
     templates = {new: bake_to_origin(objects[source], new) for new, source in TEMPLATE_SOURCES.items()}
     for name in TEMPLATE_SOURCES:
         face_outward(objects[name])
+        # The knight's flat sides meet at sharp edges; keep them crisp instead of a dark smudge where smooth
+        # shading would blend across them. The turned pieces look best fully smooth.
+        if name.endswith("knight"):
+            soften_knight(objects[name], KNIGHT_STYLE)
     board = bake_to_origin(objects["board"], "board")
+    align_board_grid(objects["board"], scale, target_square)
+    points = np.array([tuple(v.co) for v in objects["board"].data.vertices])
+    board["width"] = float(points[:, 0].max() - points[:, 0].min())
     for obj in objects:
         obj.data.materials.clear()
 

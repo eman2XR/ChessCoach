@@ -32,6 +32,9 @@ final class ConversationAudio: @unchecked Sendable {
     var onLevel: (@Sendable (Float, Bool) -> Void)?
     /// Receives problems worth recording, such as the engine stopping.
     var onProblem: (@Sendable (String) -> Void)?
+    /// Called when audio was queued but the engine isn't actually playing it; the engine has been rebuilt by then.
+    var onStalled: (@MainActor @Sendable () -> Void)?
+    private var renderCheckPending = false
     private let logger = Logger(subsystem: "com.emanuelapple.RealChess", category: "ConversationAudio")
 
     let playbackFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24_000, channels: 1, interleaved: false)
@@ -51,6 +54,11 @@ final class ConversationAudio: @unchecked Sendable {
         try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP])
         try session.setActive(true)
         try engine.inputNode.setVoiceProcessingEnabled(true)
+        // Voice processing ducks all other audio by default, which silenced the board's sound effects. Duck as
+        // little as possible, and only while someone is talking.
+        engine.inputNode.voiceProcessingOtherAudioDuckingConfiguration = AVAudioVoiceProcessingOtherAudioDuckingConfiguration(
+            enableAdvancedDucking: true, duckingLevel: .min
+        )
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: playbackFormat)
         let inputFormat = engine.inputNode.outputFormat(forBus: 0)
@@ -64,7 +72,8 @@ final class ConversationAudio: @unchecked Sendable {
         configurationObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
         ) { [weak self] _ in
-            self?.restart(reason: "the audio configuration changed")
+            // A plain restart can leave the engine running without playing anything, so it's rebuilt.
+            self?.rebuild(reason: "the audio configuration changed")
         }
     }
 
@@ -82,6 +91,27 @@ final class ConversationAudio: @unchecked Sendable {
             return true
         } catch {
             onProblem?("audio could not restart after \(reason): \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    /// Tears the audio graph down and builds it again, for when the system changed the audio route or format.
+    @discardableResult
+    func rebuild(reason: String) -> Bool {
+        guard isSetUp else { return false }
+        stop()
+        engine.detach(player)
+        engine.reset()
+        lock.withLock {
+            scheduled = 0
+            playbackEnd = .distantPast
+        }
+        do {
+            try start()
+            onProblem?("audio rebuilt after \(reason)")
+            return true
+        } catch {
+            onProblem?("audio could not be rebuilt after \(reason): \(error.localizedDescription)")
             return false
         }
     }
@@ -133,11 +163,30 @@ final class ConversationAudio: @unchecked Sendable {
             if remaining == 0 { self.reportDrained() }
         }
         if !player.isPlaying { player.play() }
+        // Shortly after playback starts, make sure the player is really rendering.
+        if !renderCheckPending {
+            renderCheckPending = true
+            let startedAt = player.lastRenderTime.flatMap { $0.isSampleTimeValid ? $0.sampleTime : nil }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+                self?.checkRendering(since: startedAt)
+            }
+        }
         // If the completion callbacks are lost, playback is treated as finished a moment after it should have ended.
         DispatchQueue.main.asyncAfter(deadline: .now() + end.timeIntervalSinceNow + 1.5) { [weak self] in
             self?.expireStalePlayback()
         }
         return true
+    }
+
+    /// When audio is queued but the player's clock hasn't moved, the engine is running without producing sound.
+    private func checkRendering(since startedAt: AVAudioFramePosition?) {
+        renderCheckPending = false
+        guard isPlaying else { return }
+        let now = player.lastRenderTime.flatMap { $0.isSampleTimeValid ? $0.sampleTime : nil }
+        guard now == nil || now == startedAt else { return }
+        onProblem?("queued audio isn't playing")
+        rebuild(reason: "audio stopped playing")
+        if let onStalled { Task { @MainActor in onStalled() } }
     }
 
     private func expireStalePlayback() {

@@ -38,6 +38,10 @@ public struct Lesson: Codable, Sendable, Hashable, Identifiable {
     /// For themed games: the opponent's strength and the strategy idea the coach raises first.
     public var opponentRating: Int?
     public var focus: String?
+    /// For practice games: the position the game starts from, when it isn't the start, and the mistake theme the
+    /// opponent trains: it leaves chances to find, or sets the kind of trap the student tends to walk into.
+    public var startFEN: String?
+    public var trainerTheme: String?
 
     /// For checkmate puzzles: the number of moves to mate; the opponent's replies are played by the engine.
     public var mateIn: Int?

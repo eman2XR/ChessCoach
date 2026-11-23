@@ -136,7 +136,7 @@ public enum PromptBuilder {
     }
 
     /// Instructions for a live voice conversation, where the model checks chess facts with the app's engine tools.
-    public static func conversationInstructions(learningNotation: Bool, style: CoachStyle = .grandmaster) -> String {
+    public static func conversationInstructions(learningNotation: Bool, style: CoachStyle = .grandmaster, memory: String = "") -> String {
         let squares = learningNotation
             ? "The student is practicing square names, so name squares when you point at pieces (your knight on f3), but say moves in words (knight to f3), never as notation like Nf3."
             : "The student does not know square names yet. Describe pieces by where they are from the student's seat (your right knight, the pawn in front of your king) and never use notation."
@@ -225,8 +225,17 @@ public enum PromptBuilder {
         push out the advice.
 
         # Manners
-        No filler and no recap of the facts. Don't repeat advice you already gave this game. The student can interrupt \
+        No filler and no recap of the facts. Don't repeat advice you already gave this game. Vary your wording: no \
+        stock phrases such as "weighing my options" or "nothing flashy"; say the concrete reason instead. The student can interrupt \
         you; if they do, stop and listen. Be honest, and never pretend a bad move was good.
+
+        # Your memory of this student
+        You have coached this student before and keep notes. \(memory.isEmpty ? "You don't know much about them yet; learn as you go." : "Here is what you know:\n" + memory)
+        Use it the way a coach who knows them would: connect what happens now to their habits ("that's the fork that \
+        caught you against Gagan last week"), but don't recite the notes. When the student tells you something worth \
+        keeping (a goal, something they find hard, how they like to play or be coached, how they feel about their \
+        chess), call remember with one short sentence in the third person, then carry on talking. Don't remember moves \
+        or facts about the current position.
         """
     }
 

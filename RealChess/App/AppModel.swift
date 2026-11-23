@@ -59,7 +59,8 @@ final class AppModel {
     /// panel behind it still fit.
     static func layout(scale: Float, tilt: Float) -> (volume: SIMD3<Double>, center: SIMD3<Float>) {
         let width = BoardGeometry.boardWidth * scale
-        let rise = width * sin(tilt)
+        // Room for the steepest tilt, so changing the tilt never has to resize the volume.
+        let rise = width * sin(maxTilt)
         let volume = SIMD3<Double>(
             max(0.62, volumeSize.x * Double(scale)),
             volumeSize.y + Double(rise),
@@ -67,6 +68,24 @@ final class AppModel {
         )
         let center: SIMD3<Float> = [0, -Float(volume.y) / 2 + 0.003, Float(volume.z) / 2 - width / 2 - 0.03]
         return (volume, center)
+    }
+
+    /// The board scale that fits a volume of `volume` meters at `tilt` radians: the inverse of `layout`, limited
+    /// by both the width and the depth so the board and the panel behind it stay inside.
+    static func scale(fitting volume: SIMD3<Double>, tilt: Float) -> Float {
+        let board = Double(BoardGeometry.boardWidth)
+        let byWidth = volume.x / volumeSize.x
+        let byDepth = (volume.z - (volumeSize.z - board)) / (board * Double(cos(tilt)))
+        let byHeight = tilt > 0.01 ? (volume.y - volumeSize.y) / (board * Double(sin(tilt))) : .infinity
+        return Float(min(1.6, max(0.4, min(byWidth, byDepth, byHeight))))
+    }
+
+    /// The steepest tilt the settings offer, in radians.
+    static let maxTilt: Float = 35 * .pi / 180
+
+    /// The board volume's size at the scale and tilt last used.
+    var boardVolume: SIMD3<Double> {
+        Self.layout(scale: Float(settings.boardScale), tilt: Float(settings.boardTilt) * .pi / 180).volume
     }
 
     /// Applies the board size and tilt from the settings to the board scene.
@@ -118,6 +137,10 @@ final class AppModel {
 
     let library = GameLibrary()
     let dailyLessons = DailyLessonStore()
+    /// The coach's memory of the student.
+    let notebookStore = NotebookStore()
+    /// Set once the launch has been steered to the board.
+    @ObservationIgnored var launchHandled = false
     let reports = ReportStore()
     /// True while the player is describing a problem out loud for a report.
     private(set) var isRecordingReport = false
@@ -144,7 +167,7 @@ final class AppModel {
     @ObservationIgnored private var drag: PieceDrag?
     @ObservationIgnored private var gameStarted = false
     @ObservationIgnored private let logger = Logger(subsystem: "com.emanuelapple.RealChess", category: "App")
-    @ObservationIgnored private let gameLog = GameLog()
+    @ObservationIgnored let gameLog = GameLog()
     @ObservationIgnored private var lessonAttempts = 0
     @ObservationIgnored private var lessonLineIndex = 0
     /// Moves left to mate in a checkmate puzzle.
@@ -171,6 +194,8 @@ final class AppModel {
         coach.onGuidanceChange = { [weak self] guidance in
             self?.showGuidance(guidance)
         }
+        coach.recentTips = { [weak self] in self?.notebookStore.notebook.recentTips() ?? [] }
+        coach.onTip = { [weak self] topic in self?.notebookStore.update { $0.noteTip(topic) } }
         coach.boardContext = { [weak self] in
             guard let self else { return "" }
             return self.boardText(self.game.fen)
@@ -254,7 +279,16 @@ final class AppModel {
 
     func boardDidAppear() async {
         boardOpen = true
+        launchHandled = true
+        // Games played before the counter existed still count, so the first-game welcome isn't repeated.
+        let appGames = library.records.filter { $0.source == .app }.count
+        if profileStore.profile.gamesPlayed < appGames {
+            updateProfile { profile in
+                while profile.gamesPlayed < appGames { profile.recordGameFinished() }
+            }
+        }
         Task { await startConversationIfEnabled() }
+        refreshChessComGamesOnLaunch()
         do {
             try await boardScene.loadAssetsIfNeeded(style: settings.chessSet)
         } catch {
@@ -266,7 +300,14 @@ final class AppModel {
             boardScene.orient(for: game.playerSide)
             boardScene.reset(to: game.placement)
             refreshBoardDecorations()
+        } else if !Self.isDemoLaunch, settings.openToPlan, let top = activities.first {
+            // The board opens on the most useful thing to work on, with a word about why.
+            let greeting = greetingLine()
+            notebookStore.update { $0.lastOpened = .now }
+            await startActivity(top, greeting: greeting)
+            if UserDefaults.standard.bool(forKey: "RealChessPlanSolve") { Task { await solvePlanForTesting() } }
         } else {
+            notebookStore.update { $0.lastOpened = .now }
             await startNewGame()
             applyDemoSetupIfRequested()
         }
@@ -378,10 +419,15 @@ final class AppModel {
 
     func startNewGame() async {
         if activeLesson?.kind != .themedGame { endLessonState() }
-        await startGame(side: settings.sidePreference.resolve(), notes: [])
+        // Now and then a free game starts with the habit the student is working on, so it carries into play.
+        var notes: [String] = []
+        if let focus = focusAreas.randomElement(), Double.random(in: 0..<1) < 0.5 {
+            notes.append("While we play, keep one thing in mind: \(focus.tip)")
+        }
+        await startGame(side: settings.sidePreference.resolve(), notes: notes)
     }
 
-    private func startGame(side: Side, notes: [String]) async {
+    private func startGame(side: Side, notes: [String], fen: String? = nil, line: [String] = []) async {
         saveGameIfWorthKeeping()
         gameStarted = true
         thinkTimes = [:]
@@ -399,8 +445,17 @@ final class AppModel {
         coach.reset()
         reviews = []
 
-        game.newGame(playerSide: side)
-        gameLog.append("New game. The player has \(side.rawValue).")
+        // Practice games can start from a position in the student's own games, or follow an opening line first.
+        if let fen, game.start(from: fen, playerSide: side) {
+            gameLog.append("New game from \(fen). The player has \(side.rawValue).")
+        } else {
+            game.newGame(playerSide: side)
+            gameLog.append("New game. The player has \(side.rawValue).")
+        }
+        for uci in line where game.play(uci: uci) == nil {
+            gameLog.append("Practice line move \(uci) was not legal; the game starts here")
+            break
+        }
         boardScene.orient(for: side)
         boardScene.reset(to: game.placement)
         refreshBoardDecorations()
@@ -486,11 +541,26 @@ final class AppModel {
     private func opponentTurn(precomputed: String?) async {
         isBusy = true
         var uci = precomputed
+        var gift = false
+        var trained = false
+        // In a practice game the training opponent gets the first say, even over a reply chosen in advance.
+        if let theme = activeLesson?.trainerTheme, let move = await trainerMove(theme: theme) {
+            uci = move.uci
+            gift = move.gift
+            trained = true
+        }
+        if !trained, activeLesson?.startFEN == nil, game.moves.count < 14, Double.random(in: 0..<1) < 0.75,
+           let familiar = familiarMove(in: game.fen) {
+            // In the opening, play what the student's chess.com opponents play here, so practice matches real games.
+            uci = familiar
+            gameLog.append("Opening: played \(familiar) as the student's opponents do")
+        }
         if uci == nil {
             uci = await engine.chooseMove(fen: game.fen, elo: opponentElo, movetimeMs: opponentThinkTime)
         }
         var thoughtAloud = false
-        if let uci, coach.conversationOn, shouldThinkAloud(about: uci) {
+        // A chance left on purpose isn't talked about, or the coach would give it away.
+        if let uci, !gift, coach.conversationOn, shouldThinkAloud(about: uci) {
             await thinkAloud(before: uci)
             thoughtAloud = true
         }
@@ -628,6 +698,171 @@ final class AppModel {
     @ObservationIgnored private var focusCache: (key: String, areas: [FocusArea])?
     @ObservationIgnored private lazy var puzzleBank = Puzzle.loadBundled()
 
+    // MARK: What to work on
+
+    /// Everything worth doing now, most useful first.
+    var activities: [Activity] {
+        let notebook = notebookStore.notebook
+        let day = Calendar.current.startOfDay(for: .now).timeIntervalSince1970
+        let key = "\(day) \(library.records.count) \(library.records.filter(\.isReviewed).count) \(library.completedLessonIDs.count) "
+            + "\(notebook.attempts.count) \(notebook.reviewedGameIDs.count) \(dailyLessons.available.count)"
+        if let cached = activityCache, cached.key == key { return cached.list }
+        let parser = DateFormatter()
+        parser.dateFormat = "yyyy-MM-dd"
+        let daily = dailyLessons.available.map { (lesson: $0.lesson, date: parser.date(from: $0.entry.date) ?? .distantPast) }
+        let preferred: Side? = switch settings.sidePreference {
+        case .white: .white
+        case .black: .black
+        case .random: nil
+        }
+        let list = Recommender.activities(Recommender.Inputs(
+            records: library.records, notebook: notebook, focus: focusAreas, daily: daily, curriculum: curriculumForPlayer,
+            completed: library.completedLessonIDs, rating: library.latestChessComRating ?? currentOpponentRating, preferredSide: preferred
+        ))
+        activityCache = (key, list)
+        return list
+    }
+
+    @ObservationIgnored private var activityCache: (key: String, list: [Activity])?
+
+    /// Starts an activity, with the coach saying why it's next.
+    func startActivity(_ activity: Activity, greeting: String?) async {
+        var lesson = activity.lesson
+        // The reason is left out when the lesson's own introduction already says it.
+        let reason: String? = lesson.intro.contains(activity.reason) ? nil : activity.reason
+        lesson.intro = [greeting, reason, lesson.intro].compactMap { $0 }.joined(separator: " ")
+        gameLog.append("Starting \(activity.kind.rawValue): \(activity.title) (priority \(Int(activity.priority)))")
+        await startLesson(lesson)
+    }
+
+    /// Marks a lesson done after its last position; a finished game review means that game has been reviewed.
+    private func finishLesson(_ lesson: Lesson) {
+        library.markCompleted(lesson)
+        if lesson.category == "review", lesson.id.hasPrefix("review-") {
+            let gameID = String(lesson.id.dropFirst("review-".count))
+            if !notebookStore.notebook.reviewedGameIDs.contains(gameID) {
+                notebookStore.update { $0.reviewedGameIDs.append(gameID) }
+            }
+        }
+    }
+
+    /// A short welcome that knows how long it's been.
+    private func greetingLine() -> String {
+        guard let last = notebookStore.notebook.lastOpened else { return "Hello, I'm your coach." }
+        let days = Int(Date.now.timeIntervalSince(last) / 86_400)
+        if days >= 2 { return "Welcome back, it's been \(days) days." }
+        return Calendar.current.isDateInToday(last) ? "Back again." : "Welcome back."
+    }
+
+    /// For testing in the simulator: works through the plan by playing each answer and moving on, logging each step.
+    private func solvePlanForTesting() async {
+        for step in 0..<12 {
+            try? await Task.sleep(for: .seconds(6))
+            guard let lesson = activeLesson else { gameLog.append("Plan test: no activity at step \(step)"); return }
+            if lesson.kind == .themedGame {
+                gameLog.append("Plan test: reached a practice game, \(lesson.title), \(game.moves.count) moves played, start \(lesson.startFEN ?? "initial")")
+                // Plays the student's side with a mid-strength engine to see the training opponent at work.
+                for _ in 0..<26 {
+                    try? await Task.sleep(for: .seconds(3))
+                    guard game.outcome == nil else { break }
+                    guard canPlayerMove else { continue }
+                    if let move = await engine.chooseMove(fen: game.fen, elo: 1300, movetimeMs: 300) { await playerMoved(uci: move) }
+                }
+                gameLog.append("Plan test: practice game ended after \(game.moves.count) moves")
+                return
+            }
+            if lessonPhase == .solving || lessonPhase == .following, let answer = lesson.solutionUCIs.first {
+                await playerMoved(uci: answer)
+                try? await Task.sleep(for: .seconds(4))
+            }
+            gameLog.append("Plan test: \(lesson.title) \(lesson.exampleIndex + 1) of \(lesson.exampleCount), phase \(lessonPhase)")
+            await nextLesson()
+        }
+    }
+
+    static var isDemoLaunch: Bool {
+        ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-RealChessDemo") }
+    }
+
+    @ObservationIgnored private var lastGiftPly = -100
+
+    /// What the student's opponents played in each early position of their chess.com games, by position.
+    private var opponentBook: [String: [String: Int]] {
+        let key = library.records.count
+        if let cached = opponentBookCache, cached.key == key { return cached.book }
+        var book: [String: [String: Int]] = [:]
+        for record in library.records where record.source == .chessCom {
+            for move in record.moves.prefix(16) where move.side != record.playerSide {
+                book[Self.positionKey(move.fenBefore), default: [:]][move.uci, default: 0] += 1
+            }
+        }
+        opponentBookCache = (key, book)
+        return book
+    }
+
+    @ObservationIgnored private var opponentBookCache: (key: Int, book: [String: [String: Int]])?
+
+    /// A move the student's opponents have played in this position, chosen in proportion to how often.
+    private func familiarMove(in fen: String) -> String? {
+        guard let moves = opponentBook[Self.positionKey(fen)], !moves.isEmpty, let snapshot = Snapshot(fen: fen) else { return nil }
+        let legal = moves.filter { snapshot.applying(uci: $0.key) != nil }
+        var pick = Int.random(in: 0..<max(1, legal.values.reduce(0, +)))
+        return legal.sorted { $0.key < $1.key }.first { pick -= $0.value; return pick < 0 }?.key
+    }
+
+    /// The parts of a FEN that define the position: pieces, side to move, castling and en passant.
+    static func positionKey(_ fen: String) -> String {
+        fen.split(separator: " ").prefix(4).joined(separator: " ")
+    }
+
+    /// The training opponent's move, when it has a lesson to give this turn: a chance left for the student to find,
+    /// or a move that sets the kind of trap the student tends to walk into. Nil means play normally.
+    private func trainerMove(theme: String) async -> (uci: String, gift: Bool)? {
+        let fen = game.fen
+        guard game.moves.count >= 10, let snapshot = Snapshot(fen: fen),
+              let analysis = await analysis(of: fen, multiPV: 6), let best = analysis.best,
+              case .centipawns(let bestScore) = best.score else { return nil }
+        if ["missed_tactic", "missed_mate", "hanging_piece"].contains(theme) {
+            guard game.moves.count - lastGiftPly >= 10, Double.random(in: 0..<1) < 0.3, bestScore > -300 else { return nil }
+            // Moves that leave one of the opponent's pieces loose, the kind of slip a club player makes; one engine
+            // search confirms the student can really win something, without the game falling apart.
+            let coachSide = snapshot.sideToMove
+            let scratch = GameSession()
+            guard scratch.start(from: fen, playerSide: coachSide) else { return nil }
+            var candidates: [String] = []
+            for from in snapshot.squares(of: coachSide) {
+                for to in scratch.legalTargets(from: from) {
+                    let move = Squares.name(from) + Squares.name(to)
+                    guard let after = snapshot.applying(uci: move) else { continue }
+                    let loose = TacticsDetector.loosePieces(of: coachSide, in: after).filter { after[$0]?.kind != .pawn && after[$0]?.kind != .king }
+                    if !loose.isEmpty { candidates.append(move) }
+                }
+            }
+            for move in candidates.shuffled().prefix(4) {
+                guard let after = fenAfter(move, from: fen), let reply = await self.analysis(of: after, multiPV: 1)?.best,
+                      case .centipawns(let studentScore) = reply.score, (150...700).contains(studentScore),
+                      let story = LineStoryteller.story(fen: after, uci: reply.moves, score: reply.score),
+                      story.materialSwing >= 2 else { continue }
+                lastGiftPly = game.moves.count
+                gameLog.append("Trainer: left a chance for the student with \(move)")
+                return (move, true)
+            }
+            return nil
+        }
+        if ["allowed_tactic", "missed_threat", "allowed_mate", "back_rank"].contains(theme) {
+            guard Double.random(in: 0..<1) < 0.5 else { return nil }
+            let bestChance = WinProbability.forSideToMove(best.score)
+            let threats = analysis.lines.filter { bestChance - WinProbability.forSideToMove($0.score) <= 6 }.compactMap(\.moves.first).filter { move in
+                TacticsDetector.motifs(for: move, in: snapshot).contains { $0.kind != .capture && $0.kind != .check }
+            }
+            if let move = threats.randomElement() {
+                gameLog.append("Trainer: set a trap with \(move)")
+                return (move, false)
+            }
+        }
+        return nil
+    }
+
     /// The player's most recent chess.com games that have been reviewed, newest first.
     var recentChessComGames: [GameRecord] {
         Array(library.records.filter { $0.source == .chessCom && $0.isReviewed }.reversed().prefix(15))
@@ -670,7 +905,8 @@ final class AppModel {
             ratingOverride = lesson.opponentRating
             coach.focus = lesson.focus
             library.markCompleted(lesson)
-            await startGame(side: lesson.playerSide, notes: [lesson.intro])
+            lastGiftPly = -100
+            await startGame(side: lesson.playerSide, notes: [lesson.intro], fen: lesson.startFEN, line: lesson.lineUCIs)
             return
         }
 
@@ -801,10 +1037,13 @@ final class AppModel {
         }
         if verdict == .solved {
             let firstTry = lessonPhase == .solving && lessonAttempts == 0
+            if lessonPhase != .revealed {
+                notebookStore.update { $0.record(lesson, firstTry: firstTry, revealed: false) }
+            }
             lessonPhase = .solved
-            if !lesson.hasNextExample { library.markCompleted(lesson) }
+            if !lesson.hasNextExample { finishLesson(lesson) }
             // The lesson is over: the closing words aren't awaited, so Next lesson and Play on work while the coach talks.
-            if lesson.category == "focus", lesson.playedSAN != nil {
+            if ["focus", "review", "revisit"].contains(lesson.category ?? ""), lesson.playedSAN != nil {
                 let text = await ownMistakeExplanation(found: uci, from: applied.fenBefore, lesson: lesson, firstTry: firstTry)
                 Task { await coach.say(text) }
             } else if lesson.category != nil {
@@ -849,7 +1088,7 @@ final class AppModel {
                 parts.append(text)
             } else if let san = SANFormatter.san(for: uci, from: fen) {
                 let words = SpokenNotation.speak(san: san)
-                parts.append(words.prefix(1).uppercased() + words.dropFirst() + " keeps the position \(Self.balance(score)).")
+                parts.append(words.prefix(1).uppercased() + words.dropFirst() + " " + Self.verdict(score) + ".")
             }
         }
 
@@ -860,8 +1099,8 @@ final class AppModel {
             if let reply = await analysis(of: playedFEN, multiPV: 1)?.best,
                let story = LineStoryteller.story(fen: playedFEN, uci: reply.moves, score: reply.score),
                let text = describer.explanation(of: story, from: playedFEN, student: player) {
-                let opener = playedWasCapture ? "\(words) looked free, but then" : "After \(words),"
-                parts.append("In the game, \(opener) \(PlainDescriber.clause(text))")
+                let clause = PlainDescriber.clause(text).replacingOccurrences(of: " can now ", with: " could ")
+                parts.append(playedWasCapture ? "In the game, \(words) looked free, but then \(clause)" : "In the game, after \(words), \(clause)")
             } else if let reply = await analysis(of: playedFEN, multiPV: 1)?.best {
                 parts.append("\(words.prefix(1).uppercased() + words.dropFirst()) leaves you \(Self.balance(reply.score.negated)).")
             }
@@ -871,6 +1110,22 @@ final class AppModel {
             ? "A piece that looks free can cost you more: before you take, check what your opponent can do right after."
             : lesson.explanation?.components(separatedBy: ". ").dropFirst(2).joined(separator: ". ") ?? "")
         return parts.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// What a found move achieves, from the player's side: "keeps you better", or "is the best try" when the
+    /// position is worse anyway.
+    static func verdict(_ score: EngineScore) -> String {
+        switch score {
+        case .mate(let moves): return moves > 0 ? "forces mate" : "is the best try in a lost position"
+        case .centipawns(let value):
+            switch value {
+            case 300...: return "keeps you clearly winning"
+            case 100..<300: return "keeps you better"
+            case -99..<100: return "keeps the game level"
+            case -299 ..< -99: return "is the best try, though you're still a little worse"
+            default: return "is the best try in a hard position"
+            }
+        }
     }
 
     /// A score from the player's side as a plain judgment, such as "level" or "losing".
@@ -974,7 +1229,11 @@ final class AppModel {
     /// Shows and says the solution of the current drill.
     func revealLessonAnswer() async {
         guard let lesson = activeLesson, let answer = lesson.solutionUCIs.first else { return }
+        if lessonPhase == .solving {
+            notebookStore.update { $0.record(lesson, firstTry: false, revealed: true) }
+        }
         lessonPhase = .revealed
+        if !lesson.hasNextExample { finishLesson(lesson) }
         pointAt(answer)
         let san = lesson.solutionSAN.map { SpokenNotation.speak(san: $0) } ?? "the move I'm pointing at"
         await coach.say("The move is \(san). Play it on the board to see it, and we'll come back to this idea.")
@@ -1015,18 +1274,13 @@ final class AppModel {
             await startLesson(current.example(current.exampleIndex + 1))
             return
         }
-        if let current = activeLesson, current.category == "daily" {
-            endLessonState()
-            await coach.say("That's today's lesson done. A new one comes tomorrow, built from the games you play today.")
-            return
-        }
-        if let current = activeLesson, current.category == "focus" {
-            let areas = focusAreas
-            if let index = areas.firstIndex(where: { $0.lesson.id == current.id }), areas.indices.contains(index + 1) {
-                await startLesson(areas[index + 1].lesson)
+        if let current = activeLesson, ["daily", "focus", "review", "revisit"].contains(current.category ?? "") {
+            // After a lesson built for the student, the next most useful thing comes next.
+            if let next = activities.first(where: { $0.id != current.id }) {
+                await startActivity(next, greeting: nil)
             } else {
                 endLessonState()
-                await coach.say("That's the whole plan for now. Play some games, and I'll find the next things to work on.")
+                await coach.say("That's everything on the plan for now. Play some games, and I'll find the next things to work on.")
             }
             return
         }
@@ -1140,6 +1394,7 @@ final class AppModel {
               game.moves.count >= 12 else { return }
         gameSaved = true
         library.add(currentRecord(result: .unfinished))
+        updateProfile { $0.recordGameFinished() }
         rebuildLessons()
     }
 
@@ -1160,6 +1415,16 @@ final class AppModel {
            let best = worst.bestSAN {
             notes.append("The key moment was move \((worst.ply + 1) / 2), \(SpokenNotation.speak(san: worst.san)), where \(SpokenNotation.speak(san: best)) was better. It's in your lessons now.")
         }
+        // How the game went on what the student is working on, the way a coach who knows them would put it.
+        if let focus = focusAreas.first, record.playerMoves.count >= 15 {
+            let times = record.playerMoves.filter { $0.themes.contains(focus.theme) && ($0.quality?.severity ?? 0) >= 3 }.count
+            let topic = LessonBuilder.themeTitle(focus.theme).lowercased()
+            if times == 0 {
+                notes.append("And on \(topic), the thing we're working on: not one slip this game. That's the habit taking hold.")
+            } else if times >= 2 {
+                notes.append("\(topic.prefix(1).uppercased() + topic.dropFirst()) came up \(times) times again, so we'll keep working on it.")
+            }
+        }
         if settings.adaptiveOpponent, ratingOverride == nil, !settings.opponentFullStrength {
             let old = settings.adaptiveRating
             settings.adaptiveRating = OpponentPicker.adjustedRating(old, after: result, accuracy: record.accuracy)
@@ -1167,7 +1432,10 @@ final class AppModel {
             if settings.adaptiveRating < old { notes.append("Next game your opponent will be a little gentler.") }
         }
         rebuildLessons()
-        if activeLesson?.kind == .themedGame { endLessonState() }
+        if let lesson = activeLesson, lesson.kind == .themedGame {
+            notebookStore.update { $0.notePlayed(lesson) }
+            endLessonState()
+        }
         return notes
     }
 
@@ -1190,6 +1458,11 @@ final class AppModel {
               parameters: ["type": "object", "properties": [String: Any]()]),
         .init(name: "explain_my_move", description: "Your own last move as the student's opponent: what it does, what it threatens, and whether it was the engine's top choice or a deliberately modest training move.",
               parameters: ["type": "object", "properties": [String: Any]()]),
+        .init(name: "remember", description: "Keeps a note about the student for future sessions: a goal, something they find hard, how they like to play or be coached, or how they feel about their chess. One short sentence in the third person.",
+              parameters: ["type": "object", "properties": [
+                  "note": ["type": "string", "description": "The note, for example \"Wants to reach 1300 in blitz by spring.\""],
+                  "kind": ["type": "string", "enum": ["goal", "struggle", "preference", "said"], "description": "What kind of note it is."],
+              ], "required": ["note"]]),
         .init(name: "show_move", description: "Shows a move on the board with an arrow and by playing it out briefly. Use it whenever you suggest a move.",
               parameters: ["type": "object", "properties": [
                   "move": ["type": "string", "description": "The move in SAN or from and to squares."],
@@ -1222,6 +1495,12 @@ final class AppModel {
             result = lastMoveFacts()
         case "explain_my_move":
             result = lastOpponentFacts.isEmpty ? ["error": "You haven't moved yet this game."] : lastOpponentFacts
+        case "remember":
+            let note = arguments["note"] as? String ?? ""
+            let kind = CoachNotebook.Note.Kind(rawValue: arguments["kind"] as? String ?? "") ?? .said
+            notebookStore.update { $0.remember(note, kind: kind) }
+            gameLog.append("Coach remembered (\(kind.rawValue)): \(note)")
+            result = ["remembered": true]
         case "show_move":
             if let uci = parseMove(arguments["move"] as? String ?? "", in: fen) {
                 if fen == game.fen, let from = Squares.parse(uci.prefix(2)) {
@@ -1250,7 +1529,8 @@ final class AppModel {
             let check = before.applying(uci: uci)?.isInCheck(before.sideToMove.opponent) ?? false
             let tactic = TacticsDetector.motifs(for: uci, in: before).contains { $0.kind != .capture && $0.kind != .check }
             let answeringThreat = priorThreatUCI != nil || before.isInCheck(before.sideToMove)
-            return capture || check || tactic || answeringThreat
+            // Not like clockwork: most moves that matter, and now and then a quiet one.
+            return capture || check || tactic || answeringThreat ? Double.random(in: 0..<1) < 0.75 : Double.random(in: 0..<1) < 0.12
         }
     }
 
@@ -1266,17 +1546,65 @@ final class AppModel {
         ]
         let ideas = TacticsDetector.motifs(for: uci, in: before).map(\.detail)
         if !ideas.isEmpty { facts["what_it_does"] = ideas }
-        if let analysis = await analysis(of: fen, multiPV: 3) {
-            let others = analysis.lines.compactMap { $0.moves.first }.filter { $0 != uci }.prefix(2)
-                .compactMap { SANFormatter.san(for: $0, from: fen) }
-            if !others.isEmpty { facts["other_moves_you_considered"] = others }
-            if analysis.best?.moves.first != uci { facts["engine_view"] = "A modest training move at the student's level; don't call it the best." }
+        let describer = PlainDescriber(snapshot: before, student: game.playerSide, notation: settings.teachNotation)
+        var choices: [(ThinkStyle, Double)] = [(.reason, 3), (.brief, 1.5), (.plan, 1.5), (.principle, 1)]
+
+        if let analysis = await analysis(of: fen, multiPV: 3), let best = analysis.best, let bestUCI = best.moves.first {
+            let chosenChance = analysis.lines.first { $0.moves.first == uci }.map { WinProbability.forSideToMove($0.score) }
+            let bestChance = WinProbability.forSideToMove(best.score)
+            if bestUCI != uci { facts["engine_view"] = "A modest training move at the student's level; don't call it the best." }
+            if bestUCI != uci, bestChance - (chosenChance ?? 0) >= 8, let bestSAN = SANFormatter.san(for: bestUCI, from: fen) {
+                var strongest: [String: Any] = ["move": bestSAN, "in_words": SpokenNotation.speak(san: bestSAN), "described": describer.move(bestUCI)]
+                if let story = LineStoryteller.story(fen: fen, uci: best.moves, score: best.score),
+                   let why = BriefBuilder(notation: settings.teachNotation).explanation(of: story, from: fen, student: game.playerSide) {
+                    strongest["the_problem_it_would_cause"] = why
+                }
+                facts["strongest_move"] = strongest
+                choices.append((.holdBack, 3))
+            }
+            let others = analysis.lines.compactMap { $0.moves.first }.filter { $0 != uci && $0 != bestUCI }.prefix(2).compactMap { other -> [String: String]? in
+                guard let otherSAN = SANFormatter.san(for: other, from: fen) else { return nil }
+                return ["move": otherSAN, "in_words": SpokenNotation.speak(san: otherSAN), "described": describer.move(other)]
+            }
+            if !others.isEmpty {
+                facts["other_candidates"] = others
+                choices.append((.options, 2))
+            }
         }
         if let threat = priorThreatUCI, let threatSAN = SANFormatter.san(for: threat, from: Snapshot(fen: fen)?.passingTurn()?.fen ?? fen) {
             facts["the_student_was_threatening"] = threatSAN
+            choices.append((.answerThreat, 2.5))
         }
-        let message = "[Board] It's your turn to move. You have decided to play this move: \(Self.sentence(facts)). Think it through out loud the way a player at the board weighs a move, in one or two short sentences, then say the move. Don't call tools; the move is played as you finish."
+        // A weighted draw that never repeats the last style, so the coach doesn't sound the same move after move.
+        let pool = choices.filter { $0.0 != lastThinkStyle }
+        var pick = Double.random(in: 0..<pool.map(\.1).reduce(0, +))
+        let style = pool.first { pick -= $0.1; return pick < 0 }?.0 ?? .reason
+        lastThinkStyle = style
+        let instruction = style.instruction
+        let recent = coach.recentTexts.suffix(3).map { "\"\($0.prefix(90))\"" }.joined(separator: ", ")
+        let message = "[Board] It's your turn to move. You have decided to play this move: \(Self.sentence(facts)). Think out loud before you play it. \(instruction) "
+            + "Name every move in words so it can be drawn on the board. Use fresh, specific wording about this position: never say \"weighing\", \"options\", \"flashy\", \"simple\" or \"straightforward\", and don't reuse the phrasing of your recent lines (\(recent)). "
+            + "Say it once, as a single message. Don't call tools; the move is played as you finish."
         await coach.thinkAloud(message)
+    }
+
+    @ObservationIgnored private var lastThinkStyle: ThinkStyle?
+
+    /// The ways the opponent can think out loud before a move, picked at random so it varies.
+    enum ThinkStyle {
+        case reason, brief, plan, principle, options, holdBack, answerThreat
+
+        var instruction: String {
+            switch self {
+            case .reason: "Give the one concrete reason for this move in a sentence or two, then say the move."
+            case .brief: "Just a few words, like a player muttering at the board, then say the move."
+            case .plan: "Say what this move prepares for your next few moves, in a sentence or two, then say the move."
+            case .principle: "Tie this move to a general idea the student can reuse, in a sentence or two, then say the move."
+            case .options: "Name one or two of the other candidates and what each would do, so the student sees your choices, then say which you play and why. Three short sentences at most."
+            case .holdBack: "First tell the student the strongest move here and the problem it would cause them, so they learn to watch for it. Then say you'll go easier on them and play your move instead, and say it. Three short sentences at most."
+            case .answerThreat: "Say what the student was threatening and how this move deals with it, in a sentence or two, then say the move."
+            }
+        }
     }
 
     /// The board in plain facts: where every piece stands, whose turn it is, what each side can capture right now,
@@ -1558,7 +1886,10 @@ final class AppModel {
             return await self?.conversationTool(name, arguments: arguments) ?? "{}"
         }
         await conversation.start(
-            instructions: PromptBuilder.conversationInstructions(learningNotation: settings.teachNotation, style: settings.coachStyle),
+            instructions: PromptBuilder.conversationInstructions(
+                learningNotation: settings.teachNotation, style: settings.coachStyle,
+                memory: notebookStore.notebook.summary(records: library.records, focus: focusAreas)
+            ),
             tools: Self.conversationTools
         )
     }
@@ -1736,7 +2067,7 @@ final class AppModel {
     private func reportDrift(_ corrections: Int, after event: String) {
         guard corrections > 0 else { return }
         logger.error("The board had drifted from the game after \(event, privacy: .public); \(corrections) corrections")
-        gameLog.append("The board had drifted from the game after \(event); \(corrections) corrections")
+        gameLog.append("The board had drifted from the game after \(event); \(corrections) corrections: \(boardScene.lastCorrections.joined(separator: ", "))")
     }
 
     private func showGuidance(_ guidance: CoachGuidance?) {
@@ -1750,6 +2081,20 @@ final class AppModel {
     /// Plays the moves given at launch and shows a held piece's labels, so a position can be checked in screenshots.
     private func applyDemoSetupIfRequested() {
         let defaults = UserDefaults.standard
+        if defaults.bool(forKey: "RealChessDemoStand") {
+            Task {
+                try? await Task.sleep(for: .seconds(5))
+                settings.boardTilt = 30
+                gameLog.append("Demo stand: tilt 30")
+            }
+        }
+        if let theme = defaults.string(forKey: "RealChessDemoTrainer") {
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                await startLesson(PracticeGame.trainer(theme: theme, side: .white, rating: 1100))
+                await solvePlanForTesting()
+            }
+        }
         let importCount = defaults.integer(forKey: LaunchOption.demoImport)
         if importCount > 0 { importChessComGames(count: importCount) }
         if let id = defaults.string(forKey: "RealChessDemoCurriculum"), let lesson = curriculum.first(where: { $0.id == "curriculum-\(id)" }) {

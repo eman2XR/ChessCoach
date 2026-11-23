@@ -34,10 +34,17 @@ struct MainWindowView: View {
         .onChange(of: settings.soundVolume) { model.refreshBoardDecorations() }
         .onChange(of: settings.showEvaluation) { model.refreshBoardDecorations() }
         .task {
-            if UserDefaults.standard.bool(forKey: AppModel.LaunchOption.openBoard), !model.boardOpen {
+            // The app always starts at the board: if the system opened this window at launch, swap it for the
+            // board. Later, the board's Menu button opens this window and it stays.
+            guard !model.launchHandled else { return }
+            model.launchHandled = true
+            if !model.boardOpen {
                 openWindow(id: AppModel.boardWindowID)
                 try? await Task.sleep(for: .seconds(1))
-                dismissWindow(id: AppModel.mainWindowID)
+                // For screenshots of this window in the simulator, it can be kept open.
+                if !UserDefaults.standard.bool(forKey: "RealChessKeepMainWindow") {
+                    dismissWindow(id: AppModel.mainWindowID)
+                }
             }
         }
     }
@@ -79,6 +86,9 @@ private struct PlayTab: View {
                         .buttonBorderShape(.roundedRectangle(radius: 16))
                     }
                     .padding(.vertical, 6)
+                    if model.boardOpen {
+                        BoardStandControls()
+                    }
                 }
 
                 Section("This game") {
@@ -159,6 +169,7 @@ private struct CoachTab: View {
         @Bindable var settings = model.settings
         NavigationStack {
             Form {
+                CoachMemorySection()
                 Section {
                     Toggle("Talk with the coach", isOn: $settings.useRealtimeVoice)
                     if settings.useRealtimeVoice {
@@ -300,28 +311,7 @@ private struct BoardTab: View {
                         ForEach(ChessSetStyle.allCases) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
-                    LabeledContent("Size") {
-                        HStack {
-                            Slider(value: $settings.boardScale, in: 0.5...1.25, step: 0.05)
-                            Text("\(Int((settings.boardScale * 100).rounded()))%")
-                                .monospacedDigit()
-                                .frame(width: 52, alignment: .trailing)
-                        }
-                    }
-                    LabeledContent("Tilt toward me") {
-                        HStack {
-                            Slider(value: $settings.boardTilt, in: 0...35, step: 1)
-                            Text("\(Int(settings.boardTilt))°")
-                                .monospacedDigit()
-                                .frame(width: 52, alignment: .trailing)
-                        }
-                    }
-                    if settings.boardScale != 1 || settings.boardTilt != 0 {
-                        Button("Real size, flat") {
-                            settings.boardScale = 1
-                            settings.boardTilt = 0
-                        }
-                    }
+                    BoardStandControls()
                 } header: {
                     Text("Chess set")
                 } footer: {
@@ -413,6 +403,79 @@ private struct HistoryTab: View {
                 }
             }
             .navigationTitle("History")
+        }
+    }
+}
+
+/// The board's size and tilt, shown on the Play tab while the board is out and in the Board settings.
+struct BoardStandControls: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        LabeledContent("Board size", value: "\(Int((settings.boardScale * 100).rounded()))%")
+        Text("Drag a corner of the board's volume to make it bigger or smaller.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        LabeledContent("Tilt toward me") {
+            HStack {
+                Slider(value: $settings.boardTilt, in: 0...35, step: 1)
+                Text("\(Int(settings.boardTilt))°")
+                    .monospacedDigit()
+                    .frame(width: 52, alignment: .trailing)
+            }
+        }
+        if settings.boardTilt != 0 {
+            Button("Lay it flat") { settings.boardTilt = 0 }
+        }
+    }
+}
+
+/// What the coach remembers about the player: notes from conversations, positions waiting to come back, and
+/// whether the board opens on the plan.
+private struct CoachMemorySection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        let notebook = model.notebookStore.notebook
+        Section {
+            Toggle("Open the board on what to work on next", isOn: $settings.openToPlan)
+            if notebook.notes.isEmpty {
+                Text("Tell your coach about your goals, what you find hard, or how you like to play, and it will remember.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(notebook.notes.reversed()) { note in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: Self.symbol(for: note.kind)).foregroundStyle(.secondary).frame(width: 22)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(note.text)
+                        Text(note.date.formatted(.dateTime.month(.abbreviated).day())).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Forget", systemImage: "trash", role: .destructive) {
+                        model.notebookStore.update { $0.forget(note.id) }
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                }
+            }
+            if !notebook.revisits.isEmpty {
+                LabeledContent("Positions to revisit", value: "\(notebook.revisits.count), \(notebook.due().count) due now")
+            }
+        } header: {
+            Text("What your coach remembers")
+        } footer: {
+            Text("Your coach keeps notes from your conversations, how your lessons went and what you usually play, and uses them in every session. Positions you miss come back after a day, then three, seven, fourteen and thirty days.")
+        }
+    }
+
+    static func symbol(for kind: CoachNotebook.Note.Kind) -> String {
+        switch kind {
+        case .goal: "flag"
+        case .struggle: "exclamationmark.triangle"
+        case .preference: "heart"
+        case .said: "quote.bubble"
         }
     }
 }
