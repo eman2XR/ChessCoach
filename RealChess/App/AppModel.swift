@@ -1647,7 +1647,26 @@ final class AppModel {
         let coachOptions = options(for: coach)
         let loose = (TacticsDetector.loosePieces(of: coach, in: snapshot) + TacticsDetector.loosePieces(of: student, in: snapshot))
             .compactMap { square in snapshot[square].map { "\($0.side == coach ? "coach's" : "student's") \($0.kind.rawValue) \(Squares.name(square))" } }
+        /// Which pieces are still at home, so questions about development are answered from the board, not guessed.
+        func development(_ side: Side) -> [String: Any] {
+            let back = side == .white ? "1" : "8"
+            let homes: [(String, PieceKind)] = [("b", .knight), ("g", .knight), ("c", .bishop), ("f", .bishop)]
+            let undeveloped = homes.compactMap { file, kind -> String? in
+                guard let square = Squares.parse(file + back), let piece = snapshot[square], piece.side == side, piece.kind == kind else { return nil }
+                return "\(kind.rawValue) \(file)\(back)"
+            }
+            let kingSquare = snapshot.kingSquare(of: side)
+            let castled = kingSquare.map { ["g", "c", "b", "h"].contains(Squares.name($0).prefix(1)) && Squares.name($0).hasSuffix(back) } ?? false
+            let rooks = snapshot.squares(of: side).filter { snapshot[$0]?.kind == .rook }.map { Squares.name($0) }
+            return [
+                "knights_and_bishops_still_on_starting_squares": undeveloped.isEmpty ? ["none"] : undeveloped,
+                "king": kingSquare.map { "\(Squares.name($0))\(castled ? ", castled" : "")" } ?? "?",
+                "rooks": rooks,
+            ]
+        }
         return [
+            "student_development": development(student),
+            "coach_development": development(coach),
             "turn": snapshot.sideToMove == student ? "student" : "coach",
             "student_plays": student.rawValue,
             "coach_plays": coach.rawValue,
