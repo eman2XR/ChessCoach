@@ -1,0 +1,895 @@
+[
+ {
+  "id": "back-rank-1",
+  "title": "Back-rank mate",
+  "category": "checkmate",
+  "minRating": 400,
+  "maxRating": 1200,
+  "concept": "A king behind its own unmoved pawns has no escape squares. A rook or queen on the back row is then checkmate.",
+  "goal": "Find checkmate in one.",
+  "fen": "6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1",
+  "solution": [
+   "e1e8"
+  ],
+  "explanation": "The rook checks along the back row, and the black pawns block every escape. This is why players make a little room for their king, a move like h3, once the game settles.",
+  "mateIn": 1,
+  "examples": [
+   {
+    "fen": "rn1q2k1/pp2p3/2p1R1B1/3p4/3b4/2P4Q/P1P2rPP/R1B4K b - - 1 16",
+    "solution": [
+     "f2f1"
+    ],
+    "mateIn": 1,
+    "explanation": "Rook to f1 checks along the back row, and the king's own pawns block every escape.",
+    "source": "lichess 10yXs"
+   },
+   {
+    "fen": "r3rk1n/1pp1qpp1/1p1p4/6P1/4P1b1/1NN5/PPP5/1K1R1B1R w - - 0 21",
+    "solution": [
+     "h1h8"
+    ],
+    "mateIn": 1,
+    "explanation": "Rook takes on h8 checks along the back row, and the king's own pawns block every escape.",
+    "source": "lichess 7V8Wr"
+   },
+   {
+    "fen": "r3kr2/p1pn1pQB/bp2p2B/3nN3/3P4/2q1P3/P1P2PPP/R5KR b q - 5 16",
+    "solution": [
+     "c3a1"
+    ],
+    "mateIn": 1,
+    "explanation": "Queen takes on a1 checks along the back row, and the king's own pawns block every escape.",
+    "source": "lichess 2zHIk"
+   }
+  ]
+ },
+ {
+  "id": "ladder-mate",
+  "title": "The two-rook ladder",
+  "category": "checkmate",
+  "minRating": 400,
+  "maxRating": 1000,
+  "concept": "Two rooks can drive a king to the edge: one rook holds a row, the other gives check on the next.",
+  "goal": "Find checkmate in one.",
+  "fen": "4k3/R7/8/8/8/8/8/1R4K1 w - - 0 1",
+  "solution": [
+   "b1b8"
+  ],
+  "explanation": "The rook on the seventh row takes away every square in front of the king, and the other rook checks on the edge. Climb the ladder one row at a time.",
+  "mateIn": 1,
+  "examples": [
+   {
+    "fen": "r4rk1/ppp3p1/3p3p/1P2p3/P3P2R/2BP4/2P3NP/5R1K b - - 0 26",
+    "solution": [
+     "f8f1"
+    ],
+    "mateIn": 1,
+    "explanation": "Rook takes on f1: one rook holds the row in front of the king and the other checks on the edge.",
+    "source": "lichess 0OA2V"
+   },
+   {
+    "fen": "2rrk3/R6R/1pb2p2/8/2Pp4/5P2/5KPP/8 w - - 1 28",
+    "solution": [
+     "h7h8"
+    ],
+    "mateIn": 1,
+    "explanation": "Rook to h8: one rook holds the row in front of the king and the other checks on the edge.",
+    "source": "lichess 14V8I"
+   },
+   {
+    "fen": "4r2R/6k1/6p1/1p3pP1/7R/2p1r2P/P5PK/8 w - - 4 45",
+    "solution": [
+     "h4h7"
+    ],
+    "mateIn": 1,
+    "explanation": "Rook to h7: one rook holds the row in front of the king and the other checks on the edge.",
+    "source": "lichess 2GXrT"
+   }
+  ]
+ },
+ {
+  "id": "queen-mate",
+  "title": "King and queen mate",
+  "category": "checkmate",
+  "minRating": 400,
+  "maxRating": 1000,
+  "concept": "With king and queen against a lone king, push it to the edge and bring your own king close, then mate.",
+  "goal": "Find checkmate in one.",
+  "fen": "k7/8/1K6/8/8/8/8/6Q1 w - - 0 1",
+  "solution": [
+   "g1g8"
+  ],
+  "explanation": "Your king covers the squares next to the black king, and the queen checks along the edge. Be careful at this stage: a queen move that leaves the king no moves but no check is stalemate.",
+  "mateIn": 1
+ },
+ {
+  "id": "smothered-1",
+  "title": "Smothered mate",
+  "category": "checkmate",
+  "minRating": 800,
+  "maxRating": 1400,
+  "concept": "When a king is boxed in by its own pieces, a knight check can be mate, because nothing can block a knight.",
+  "goal": "Find checkmate in one.",
+  "fen": "6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1",
+  "solution": [
+   "g5f7"
+  ],
+  "explanation": "The knight checks from f7. The king's own rook and pawns take away every square, and nothing can capture the knight.",
+  "mateIn": 1,
+  "examples": [
+   {
+    "fen": "2rq1rk1/1p3p1p/p1pn2p1/P1Np4/1P1PnP2/4P3/5PBP/R1Q3RK b - - 3 22",
+    "solution": [
+     "e4f2"
+    ],
+    "mateIn": 1,
+    "explanation": "Knight takes on f2: the king is boxed in by its own pieces, and nothing can block a knight check.",
+    "source": "lichess 00A9Q"
+   },
+   {
+    "fen": "r1bqkbnr/1p1npppp/p7/2p5/2N5/2N5/PPPPQPPP/R1B1KB1R w KQkq - 0 8",
+    "solution": [
+     "c4d6"
+    ],
+    "mateIn": 1,
+    "explanation": "Knight to d6: the king is boxed in by its own pieces, and nothing can block a knight check.",
+    "source": "lichess 0IBhi"
+   },
+   {
+    "fen": "r1r1bknQ/pp2npp1/1q2p3/3pP1N1/1b1P4/2N5/PP3PPP/R1B2RK1 w - - 12 18",
+    "solution": [
+     "g5h7"
+    ],
+    "mateIn": 1,
+    "explanation": "Knight to h7: the king is boxed in by its own pieces, and nothing can block a knight check.",
+    "source": "lichess 0Qk1z"
+   }
+  ]
+ },
+ {
+  "id": "smothered-2",
+  "title": "Philidor's smothered mate",
+  "category": "checkmate",
+  "minRating": 1100,
+  "maxRating": 1600,
+  "concept": "Sometimes you give up your queen to force the opponent to smother their own king.",
+  "goal": "Find checkmate in two.",
+  "fen": "1r5k/6pp/7N/3Q4/8/8/8/6K1 w - - 0 1",
+  "solution": [
+   "d5g8"
+  ],
+  "explanation": "Queen to g8 check: the king can't take because the knight guards g8, so the rook must. Now knight to f7 is smothered mate. A queen sacrifice that forces mate is always worth it.",
+  "mateIn": 2,
+  "examples": [
+   {
+    "fen": "7k/5ppp/3N3n/2r5/p2K1PP1/P1r4P/2P5/4R3 w - - 6 36",
+    "solution": [
+     "e1e8"
+    ],
+    "mateIn": 2,
+    "explanation": "Rook to e8 forces a piece onto the king's last free square, and then the knight mates.",
+    "source": "lichess 08zS8"
+   },
+   {
+    "fen": "r3k2r/1b1pbppp/p3pP2/q7/1n1NP3/2N1BP2/1PPQ3P/2KR1B1R b kq - 0 14",
+    "solution": [
+     "a5a1"
+    ],
+    "mateIn": 2,
+    "explanation": "Queen to a1 forces a piece onto the king's last free square, and then the knight mates.",
+    "source": "lichess ESKuN"
+   },
+   {
+    "fen": "7r/1Qp3kp/5p2/2b5/2Nq2b1/3n4/P2N2PP/R4R1K b - - 0 26",
+    "solution": [
+     "d4g1"
+    ],
+    "mateIn": 2,
+    "explanation": "Queen to g1 forces a piece onto the king's last free square, and then the knight mates.",
+    "source": "lichess 15PRk"
+   }
+  ]
+ },
+ {
+  "id": "anastasia",
+  "title": "Anastasia's mate",
+  "category": "checkmate",
+  "minRating": 900,
+  "maxRating": 1500,
+  "concept": "A knight beside the king takes away its escape squares, and a rook on the edge file does the rest.",
+  "goal": "Find checkmate in one.",
+  "fen": "8/4N1pk/8/8/8/8/8/K3R3 w - - 0 1",
+  "solution": [
+   "e1h1"
+  ],
+  "explanation": "The knight covers g8 and g6, the king's own pawn blocks g7, and the rook checks down the h-file.",
+  "mateIn": 1,
+  "examples": [
+   {
+    "fen": "7r/p7/kp1Nb2p/2p3p1/1r3p2/8/6PP/1R4K1 w - - 0 34",
+    "solution": [
+     "b1a1"
+    ],
+    "mateIn": 3,
+    "explanation": "Rook to a1 starts it, and mate follows in 3 moves: the knight takes the king's escape squares, and a rook or queen mates along the edge.",
+    "source": "lichess 0on5h"
+   },
+   {
+    "fen": "1k3r2/p1p5/2p5/8/3P4/BP4n1/P5P1/R5K1 b - - 1 27",
+    "solution": [
+     "g3e2"
+    ],
+    "mateIn": 2,
+    "explanation": "Knight to e2 starts it, and mate follows next move: the knight takes the king's escape squares, and a rook or queen mates along the edge.",
+    "source": "lichess 5nhkf"
+   },
+   {
+    "fen": "r4rk1/5ppp/b1N1p3/p2pP3/P1p1nR2/1PB4R/2P3PP/2K5 w - - 0 24",
+    "solution": [
+     "c6e7"
+    ],
+    "mateIn": 3,
+    "explanation": "Knight to e7 starts it, and mate follows in 3 moves: the knight takes the king's escape squares, and a rook or queen mates along the edge.",
+    "source": "lichess 1uHR8"
+   }
+  ]
+ },
+ {
+  "id": "arabian",
+  "title": "The Arabian mate",
+  "category": "checkmate",
+  "minRating": 900,
+  "maxRating": 1500,
+  "concept": "One of the oldest patterns: a knight protects a rook that checks a cornered king.",
+  "goal": "Find checkmate in one.",
+  "fen": "7k/1R6/5N2/8/8/8/8/K7 w - - 0 1",
+  "solution": [
+   "b7h7"
+  ],
+  "explanation": "The rook checks from h7, the knight guards it and covers g8, and the rook covers g7. Watch for this whenever a king is stuck in a corner.",
+  "mateIn": 1,
+  "examples": [
+   {
+    "fen": "r2qrb1k/1bn2R2/5N1p/2pPp3/1pP5/1p4P1/PB4BP/5RK1 w - - 0 29",
+    "solution": [
+     "f7h7"
+    ],
+    "mateIn": 1,
+    "explanation": "Rook to h7: the knight guards the rook and the escape squares, so the cornered king is mated.",
+    "source": "lichess 67kr6"
+   },
+   {
+    "fen": "4N3/7k/1p2p2b/p1p5/P1b1P1R1/4r3/5K2/8 w - - 0 39",
+    "solution": [
+     "e8f6"
+    ],
+    "mateIn": 2,
+    "explanation": "Knight to f6 starts it, and mate follows next move: the knight guards the rook and the escape squares, so the cornered king is mated.",
+    "source": "lichess 1GivM"
+   },
+   {
+    "fen": "4k2r/pp1n1pp1/2r1p1p1/2BpP1N1/8/1P3n2/P4PPP/3Q1R1K b k - 0 19",
+    "solution": [
+     "h8h2"
+    ],
+    "mateIn": 1,
+    "explanation": "Rook takes on h2: the knight guards the rook and the escape squares, so the cornered king is mated.",
+    "source": "lichess 294FL"
+   }
+  ]
+ },
+ {
+  "id": "boden",
+  "title": "Boden's mate",
+  "category": "checkmate",
+  "minRating": 1100,
+  "maxRating": 1700,
+  "concept": "Two bishops on crossing diagonals can mate a king that castled queenside, when its own pieces block its escape.",
+  "goal": "Find checkmate in one.",
+  "fen": "2kr4/3p4/8/8/2B2B2/8/8/6K1 w - - 0 1",
+  "solution": [
+   "c4a6"
+  ],
+  "explanation": "Bishop to a6 checks, the other bishop covers b8 and c7, and the king's own rook and pawn block d8 and d7.",
+  "mateIn": 1,
+  "examples": [
+   {
+    "fen": "rnq1kb1r/1p3ppp/p3p3/6Q1/3P1Bb1/4P3/PP3PPP/R3KBNR b KQkq - 1 10",
+    "solution": [
+     "f8b4"
+    ],
+    "mateIn": 1,
+    "explanation": "Bishop to b4: two bishops on crossing diagonals, and the king's own pieces block its escape.",
+    "source": "lichess 5oaxx"
+   },
+   {
+    "fen": "B1b2rk1/p4ppp/5n2/8/1b2p3/4P1P1/PPP2P1P/RNBK3R b - - 0 13",
+    "solution": [
+     "c8g4"
+    ],
+    "mateIn": 2,
+    "explanation": "Bishop to g4 starts it, and mate follows next move: two bishops on crossing diagonals, and the king's own pieces block its escape.",
+    "source": "lichess Be8ym"
+   },
+   {
+    "fen": "2kr3r/1p1n2pp/2p5/p7/PbQ1PB2/2N3P1/1q5P/R4B1K w - - 0 22",
+    "solution": [
+     "c4c6"
+    ],
+    "mateIn": 2,
+    "explanation": "Queen takes on c6 starts it, and mate follows next move: two bishops on crossing diagonals, and the king's own pieces block its escape.",
+    "source": "lichess 6q4S5"
+   }
+  ]
+ },
+ {
+  "id": "damiano",
+  "title": "Damiano's mate",
+  "category": "checkmate",
+  "minRating": 800,
+  "maxRating": 1400,
+  "concept": "A pawn on the sixth row next to the enemy king is a strong attacker: it guards the square where your queen lands.",
+  "goal": "Find checkmate in one.",
+  "fen": "5rk1/8/6P1/8/8/8/8/K6Q w - - 0 1",
+  "solution": [
+   "h1h7"
+  ],
+  "explanation": "The queen checks from h7, the pawn on g6 protects her, and the rook on f8 blocks the king's escape.",
+  "mateIn": 1,
+  "examples": [
+   {
+    "fen": "r2qk2r/pppbpp1p/2n1P1p1/1B5n/8/1P3Q2/PbP2PPP/RN2K1NR w KQkq - 0 10",
+    "solution": [
+     "f3f7"
+    ],
+    "mateIn": 1,
+    "explanation": "Queen takes on f7: the queen lands right next to the king, and a pawn guards it, so the king can't take it.",
+    "source": "lichess 0QJl6"
+   },
+   {
+    "fen": "3r2k1/pp6/6Pp/4Q1p1/2P5/P2pK1P1/1P5q/3R4 b - - 2 36",
+    "solution": [
+     "h2e2"
+    ],
+    "mateIn": 1,
+    "explanation": "Queen to e2: the queen lands right next to the king, and a pawn guards it, so the king can't take it.",
+    "source": "lichess 0Jfan"
+   },
+   {
+    "fen": "r2q1bnr/3bk1pp/p3Pp2/3pP2Q/3p4/2N5/PPP3PP/R1B1K2R w KQ - 0 13",
+    "solution": [
+     "h5f7"
+    ],
+    "mateIn": 1,
+    "explanation": "Queen to f7: the queen lands right next to the king, and a pawn guards it, so the king can't take it.",
+    "source": "lichess 099Bj"
+   }
+  ]
+ },
+ {
+  "id": "epaulette",
+  "title": "The epaulette mate",
+  "category": "checkmate",
+  "minRating": 1000,
+  "maxRating": 1600,
+  "concept": "A king with its own pieces on both sides, like shoulder pads, can be mated by a single check from the front.",
+  "goal": "Find checkmate in one.",
+  "fen": "3rkr2/8/8/8/8/7Q/8/4K3 w - - 0 1",
+  "solution": [
+   "h3e6"
+  ],
+  "explanation": "The queen checks from e6 and covers d7, e7 and f7; the king's own rooks block d8 and f8.",
+  "mateIn": 1,
+  "examples": [
+   {
+    "fen": "5rkr/ppp4p/3p2pP/3P2q1/3QP1B1/2P4P/P1P5/6K1 w - - 0 25",
+    "solution": [
+     "d4g7"
+    ],
+    "mateIn": 1,
+    "explanation": "Queen to g7: the king's own rooks sit on both sides of it, so a check from the front is mate.",
+    "source": "lichess D2Xmd"
+   },
+   {
+    "fen": "1rkr4/5pp1/2pQb2p/p1Np4/3P4/K5P1/P1P5/8 w - - 6 32",
+    "solution": [
+     "d6c6"
+    ],
+    "mateIn": 1,
+    "explanation": "Queen takes on c6: the king's own rooks sit on both sides of it, so a check from the front is mate.",
+    "source": "lichess KqR75"
+   },
+   {
+    "fen": "3r3k/2p5/1p4Qp/p1q3pP/8/2b2NP1/3N2P1/3RKR2 b - - 5 32",
+    "solution": [
+     "c5e3"
+    ],
+    "mateIn": 1,
+    "explanation": "Queen to e3: the king's own rooks sit on both sides of it, so a check from the front is mate.",
+    "source": "lichess 4ufm0"
+   }
+  ]
+ },
+ {
+  "id": "royal-fork",
+  "title": "The knight fork",
+  "category": "tactics",
+  "minRating": 600,
+  "maxRating": 1300,
+  "concept": "A knight can attack two pieces at once, and a fork with check is the strongest of all: the king must move, and you take the other piece.",
+  "goal": "Win material.",
+  "fen": "r3k3/8/8/1N6/8/8/8/6K1 w - - 0 1",
+  "solution": [
+   "b5c7"
+  ],
+  "explanation": "Knight to c7 checks the king and attacks the rook. After the king moves, the rook falls.",
+  "examples": [
+   {
+    "fen": "3r4/6kp/6p1/1pNPpp2/2n5/2P3P1/5P1P/3R2K1 w - - 0 34",
+    "solution": [
+     "c5e6"
+    ],
+    "explanation": "Knight to e6 checks the king and attacks the rook at once. After the king moves, it falls.",
+    "source": "lichess 0E0md"
+   },
+   {
+    "fen": "8/6p1/8/1R3nP1/3PKP2/8/1p5P/2k5 b - - 6 51",
+    "solution": [
+     "f5d6"
+    ],
+    "explanation": "Knight to d6 checks the king and attacks the rook at once. After the king moves, it falls.",
+    "source": "lichess 0CfjE"
+   },
+   {
+    "fen": "r3k2r/pp3ppp/n1p1b3/1N1p1q2/3P4/1BP5/PP4PP/R1BQ3K w kq - 0 15",
+    "solution": [
+     "b5d6"
+    ],
+    "explanation": "Knight to d6 checks the king and attacks the queen at once. After the king moves, it falls.",
+    "source": "lichess 01U4x"
+   }
+  ]
+ },
+ {
+  "id": "skewer",
+  "title": "The skewer",
+  "category": "tactics",
+  "minRating": 700,
+  "maxRating": 1300,
+  "concept": "A skewer attacks a valuable piece that has to move, exposing a piece behind it.",
+  "goal": "Win material.",
+  "fen": "q3k3/8/8/8/8/8/8/4K2R w K - 0 1",
+  "solution": [
+   "h1h8"
+  ],
+  "explanation": "Rook to h8 checks along the back row. When the king steps aside, the rook takes the queen behind it.",
+  "examples": [
+   {
+    "fen": "8/5p1r/2k1pP2/8/P5P1/8/1R3K2/8 b - - 0 41",
+    "solution": [
+     "h7h2"
+    ],
+    "explanation": "Rook to h2 attacks the king. When it steps aside, the piece behind it falls.",
+    "source": "lichess 0J1zL"
+   },
+   {
+    "fen": "8/5Rp1/7p/8/P2kB3/3P2Pb/4r2P/6K1 b - - 2 30",
+    "solution": [
+     "e2e1"
+    ],
+    "explanation": "Rook to e1 attacks the king. When it steps aside, the piece behind it falls.",
+    "source": "lichess 0KZiT"
+   }
+  ]
+ },
+ {
+  "id": "queen-fork",
+  "title": "The queen's double attack",
+  "category": "tactics",
+  "minRating": 700,
+  "maxRating": 1300,
+  "concept": "The queen can check the king and attack a loose piece in one move. Look for loose pieces whenever you can give check.",
+  "goal": "Win material.",
+  "fen": "r5k1/p5pp/8/8/8/8/PP3PPP/3QK3 w - - 0 1",
+  "solution": [
+   "d1d5"
+  ],
+  "explanation": "Queen to d5 checks the king along one diagonal and attacks the rook in the corner along the other. The square is safe: nothing black can reach d5. After the king moves, the rook falls.",
+  "examples": [
+   {
+    "fen": "8/1pkn3Q/2pb4/p3q3/8/8/PPB2RPP/7K b - - 0 30",
+    "solution": [
+     "e5e1"
+    ],
+    "mateIn": 2,
+    "explanation": "Queen to e1 checks the king and attacks the rook in the same move. After the king moves, it falls.",
+    "source": "lichess 04BWh"
+   },
+   {
+    "fen": "5b1r/p1q1kp2/Q3b2p/8/3pB3/8/PrP3PP/4RRK1 w - - 2 21",
+    "solution": [
+     "a6a3"
+    ],
+    "explanation": "Queen to a3 checks the king and attacks the rook in the same move. After the king moves, it falls.",
+    "source": "lichess 0H0mc"
+   },
+   {
+    "fen": "3r4/pp3k1p/6p1/7n/7Q/2q2P2/5P1P/4R1K1 w - - 0 33",
+    "solution": [
+     "h4e7"
+    ],
+    "explanation": "Queen to e7 checks the king and attacks the rook in the same move. After the king moves, it falls.",
+    "source": "lichess 0AiSq"
+   }
+  ]
+ },
+ {
+  "id": "discovered-check",
+  "title": "Discovered check",
+  "category": "tactics",
+  "minRating": 1000,
+  "maxRating": 1600,
+  "concept": "When a piece moves out of the way of your rook or bishop and uncovers check, the moving piece is free to attack anything.",
+  "goal": "Win material.",
+  "fen": "4k3/8/8/1q6/8/8/4N3/4R1K1 w - - 0 1",
+  "solution": [
+   "e2c3",
+   "e2d4"
+  ],
+  "explanation": "The knight steps off the e-file, the rook gives check, and the knight now attacks the queen. Black has to deal with the check, and the queen falls.",
+  "examples": [
+   {
+    "fen": "5rk1/1b4p1/p7/2b1p3/2PpP3/1P3P2/PN2B2P/5RK1 b - - 2 34",
+    "solution": [
+     "d4d3"
+    ],
+    "explanation": "Pawn to d3 uncovers check from the piece behind, and the moving piece is free to attack what it likes.",
+    "source": "lichess 1JrHT"
+   },
+   {
+    "fen": "4k2r/6p1/1nq2pP1/1Qb1pP1p/3pP2P/2p2NN1/2P5/2B2BK1 b k - 3 30",
+    "solution": [
+     "d4d3"
+    ],
+    "explanation": "Pawn to d3 uncovers check from the piece behind, and the moving piece is free to attack what it likes.",
+    "source": "lichess 0FIwM"
+   },
+   {
+    "fen": "rnbqk2r/ppp2ppp/3b4/3pN3/3P4/8/PPPnQPPP/R1B1KB1R w KQkq - 0 7",
+    "solution": [
+     "e5c6"
+    ],
+    "explanation": "Knight to c6 uncovers check from the piece behind, and the moving piece is free to attack what it likes.",
+    "source": "lichess 0WsUF"
+   }
+  ]
+ },
+ {
+  "id": "pin",
+  "title": "Attacking a pinned piece",
+  "category": "tactics",
+  "minRating": 900,
+  "maxRating": 1500,
+  "concept": "A piece pinned to its king can't move away. Attack it with something cheaper, like a pawn, and it is lost.",
+  "goal": "Win material.",
+  "fen": "4k3/8/4n3/8/5P2/8/8/4R1K1 w - - 0 1",
+  "solution": [
+   "f4f5"
+  ],
+  "explanation": "The knight can't leave the e-file because your rook would check the king, so the pawn attacks it and wins it.",
+  "examples": [
+   {
+    "fen": "r3kn2/ppp5/2q1b1p1/4Q3/3Pp3/8/P3BPPP/5RK1 w q - 3 19",
+    "solution": [
+     "e2b5"
+    ],
+    "explanation": "Bishop to b5 attacks a piece that is pinned and can't step away without exposing something bigger.",
+    "source": "lichess 0L8aA"
+   },
+   {
+    "fen": "1k1r3r/ppp2ppp/3b4/8/3P1qP1/2P2B2/PPK3P1/RN3Q2 w - - 5 21",
+    "solution": [
+     "f1b5"
+    ],
+    "explanation": "Queen to b5 attacks a piece that is pinned and can't step away without exposing something bigger.",
+    "source": "lichess 03XiU"
+   }
+  ]
+ },
+ {
+  "id": "opposition",
+  "title": "The opposition",
+  "category": "endgame",
+  "minRating": 800,
+  "maxRating": 1400,
+  "concept": "In king and pawn endgames the kings fight for squares. Your king in front of your pawn, on the sixth row, wins.",
+  "goal": "Find the move that keeps the win.",
+  "fen": "4k3/8/4K3/4P3/8/8/8/8 w - - 0 1",
+  "solution": [
+   "e6d6",
+   "e6f6"
+  ],
+  "explanation": "Your king steps to the side and keeps control of the squares in front of the pawn; the pawn will walk in. Pushing the pawn too early lets Black hold the draw."
+ },
+ {
+  "id": "lucena",
+  "title": "The Lucena position",
+  "category": "endgame",
+  "minRating": 1300,
+  "maxRating": 1900,
+  "concept": "The most important rook endgame: your king is in front of your pawn on the seventh row, and you need to get it out without losing the pawn.",
+  "goal": "Find the first move of the winning plan.",
+  "fen": "1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1",
+  "solution": [
+   "c1d1",
+   "c1c4"
+  ],
+  "explanation": "Rook to d1 check drives the black king away, or rook to c4 starts the bridge at once. Either way, the rook goes to the fourth row so your king can step out and hide from checks behind it. This is called building a bridge."
+ },
+ {
+  "id": "open-file",
+  "title": "Rooks on open files",
+  "category": "strategy",
+  "minRating": 900,
+  "maxRating": 1600,
+  "concept": "Rooks are strongest on files with no pawns. Put them there first, before your opponent does.",
+  "goal": "Find a good plan move.",
+  "fen": "r4rk1/pp3ppp/2n1b3/8/8/2N1B3/PP3PPP/R4RK1 w - - 0 16",
+  "solution": [
+   "f1d1"
+  ],
+  "explanation": "The d-file is open, so the rook from f1 goes there: it controls the file and may reach the seventh row later, while the other rook stays ready on a1."
+ },
+ {
+  "id": "develop",
+  "title": "Develop before you attack",
+  "category": "strategy",
+  "minRating": 400,
+  "maxRating": 1100,
+  "concept": "In the opening, bring out your knights and bishops and castle before going after anything.",
+  "goal": "Find a developing move.",
+  "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+  "solution": [
+   "g1f3"
+  ],
+  "explanation": "Knights and bishops out, toward the center, then castle. Early queen trips and edge pawn moves waste time."
+ },
+ {
+  "id": "opera-game",
+  "title": "Morphy's Opera Game",
+  "category": "checkmate",
+  "minRating": 1100,
+  "maxRating": 1800,
+  "concept": "In 1858, in a box at the Paris Opera, Paul Morphy finished one of the most famous games ever played with a queen sacrifice. You have his position.",
+  "goal": "Find checkmate in two.",
+  "fen": "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 1 16",
+  "solution": [
+   "b3b8"
+  ],
+  "explanation": "Queen to b8 check: the knight has to take, and that leaves d8 for the rook. Rook to d8 is mate, with the bishop on g5 guarding the last escape. Morphy's opponents, a duke and a count, consulted together and still lost in 17 moves.",
+  "mateIn": 2,
+  "examples": [
+   {
+    "fen": "4r1k1/p4p1p/5bpB/3B1b2/Q7/8/Pq3PPP/2R3K1 b - - 0 22",
+    "solution": [
+     "b2c1"
+    ],
+    "mateIn": 2,
+    "explanation": "Queen takes on c1: the queen is given up to drag a defender away, and the next move is mate.",
+    "source": "lichess 0Lcg6"
+   },
+   {
+    "fen": "1r4kr/p4ppp/2nQ4/8/3P4/2N2q2/PPP4P/4R1Kb w - - 1 19",
+    "solution": [
+     "d6b8"
+    ],
+    "mateIn": 2,
+    "explanation": "Queen takes on b8: the queen is given up to drag a defender away, and the next move is mate.",
+    "source": "lichess 0JOrA"
+   },
+   {
+    "fen": "r5k1/5r1R/p3b3/3p2p1/1p4P1/1B6/PPP2q1Q/1K5R b - - 0 29",
+    "solution": [
+     "f2f1"
+    ],
+    "mateIn": 2,
+    "explanation": "Queen to f1: the queen is given up to drag a defender away, and the next move is mate.",
+    "source": "lichess 17LkO"
+   }
+  ]
+ },
+ {
+  "id": "back-rank-sac",
+  "title": "Overloading the back-rank defender",
+  "category": "checkmate",
+  "minRating": 1000,
+  "maxRating": 1600,
+  "concept": "When one piece has to guard the back row and something else too, it is overloaded: make it choose.",
+  "goal": "Win material.",
+  "fen": "2rq2k1/1Q3ppp/8/8/8/8/5PPP/2R3K1 w - - 0 1",
+  "solution": [
+   "c1c8"
+  ],
+  "explanation": "Rook takes c8. If the queen takes back, queen takes c8 is mate on the back row, so Black can't recapture and is simply a rook down. The black queen can't guard the back row and the rook at the same time."
+ },
+ {
+  "id": "scholar-defence",
+  "title": "Stopping the Scholar's Mate",
+  "category": "strategy",
+  "minRating": 400,
+  "maxRating": 1000,
+  "concept": "The queen and bishop are both aiming at f7, the weakest square near your king. If you miss it, queen takes f7 is checkmate.",
+  "goal": "Find a move that stops the mate threat.",
+  "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3",
+  "solution": [
+   "g7g6",
+   "d8e7"
+  ],
+  "explanation": "Pawn to g6 blocks the queen and even attacks her, and queen to e7 guards f7. Knight to f6, which looks natural, loses at once to queen takes f7."
+ },
+ {
+  "id": "square-rule",
+  "title": "The square of the pawn",
+  "category": "endgame",
+  "minRating": 700,
+  "maxRating": 1300,
+  "concept": "To know if a king can catch a passed pawn, picture a square from the pawn to its promotion row. If the king can step into that square, it catches the pawn; if not, the pawn queens.",
+  "goal": "You're Black: catch the pawn.",
+  "fen": "8/8/8/6k1/1P6/8/8/7K b - - 0 1",
+  "solution": [
+   "g5f5",
+   "g5f6",
+   "g5f4"
+  ],
+  "explanation": "The pawn's square runs from b4 to f8. One step toward it, onto the f-file, puts your king inside, and it catches the pawn in time. Any other move is one step too slow."
+ },
+ {
+  "id": "castle-early",
+  "title": "Castle in time",
+  "category": "strategy",
+  "minRating": 500,
+  "maxRating": 1200,
+  "concept": "Castling moves your king to safety and brings a rook toward the center in one move. Do it before the center opens.",
+  "goal": "Find the best move.",
+  "fen": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 1 5",
+  "solution": [
+   "e1g1"
+  ],
+  "explanation": "Castling now tucks your king away behind its pawns and gets the rook ready for the center, before Black's pieces can aim at your king."
+ },
+ {
+  "id": "remove-defender",
+  "title": "Removing the defender",
+  "category": "checkmate",
+  "minRating": 1100,
+  "maxRating": 1700,
+  "concept": "If one piece is all that stops a mate, take it, even if it costs you something.",
+  "goal": "Find the strongest move.",
+  "fen": "5rk1/5ppp/5n2/6BQ/8/3B4/5PPP/6K1 w - - 0 1",
+  "solution": [
+   "g5f6"
+  ],
+  "explanation": "Bishop takes the knight on f6, the only piece guarding h7. Now queen takes h7 is threatened with the bishop on d3 behind her, and Black has to give up a lot to stop it.",
+  "examples": [
+   {
+    "fen": "3b2k1/2B2p2/4pn1p/p1p3p1/P1P5/1P3RNP/5PPK/3r4 w - - 2 35",
+    "solution": [
+     "c7d8"
+    ],
+    "explanation": "Bishop takes on d8 removes the piece that was doing the defending, and what it guarded falls next.",
+    "source": "lichess 05mhB"
+   },
+   {
+    "fen": "2r2r2/p3p3/3p2k1/2nQ1Npp/4q3/8/P4PP1/1R1R2K1 w - - 0 30",
+    "solution": [
+     "d5e4"
+    ],
+    "explanation": "Queen takes on e4 removes the piece that was doing the defending, and what it guarded falls next.",
+    "source": "lichess 0KunK"
+   }
+  ]
+ },
+ {
+  "id": "pawn-fork",
+  "title": "The pawn fork",
+  "category": "tactics",
+  "minRating": 600,
+  "maxRating": 1200,
+  "concept": "A pawn attacks two squares diagonally forward. Push it between two pieces and it forks them both, and a pawn costs less than anything it attacks.",
+  "goal": "Win material.",
+  "fen": "4k3/pp3ppp/2n1n3/8/3P4/8/PP2BPPP/2B1K3 w - - 0 1",
+  "solution": [
+   "d4d5"
+  ],
+  "explanation": "Pawn to d5 attacks both knights. Black can save only one, and you win a knight for a pawn.",
+  "examples": [
+   {
+    "fen": "8/8/5p2/5rpk/2R2P2/5KP1/8/8 w - - 2 53",
+    "solution": [
+     "g3g4"
+    ],
+    "explanation": "Pawn to g4 attacks the king and the rook at once, and only one can get away.",
+    "source": "lichess 1rhku"
+   },
+   {
+    "fen": "3r2k1/pp6/5p2/3Pr1p1/3NB3/P4K1R/1P3P2/8 b - - 2 32",
+    "solution": [
+     "g5g4"
+    ],
+    "explanation": "Pawn to g4 attacks the king and the rook at once, and only one can get away.",
+    "source": "lichess 1Ng9S"
+   }
+  ]
+ },
+ {
+  "id": "hanging-piece",
+  "title": "Take what's free",
+  "category": "tactics",
+  "minRating": 400,
+  "maxRating": 900,
+  "concept": "Before anything else, check whether your opponent left a piece unprotected. A free piece is the easiest win in chess.",
+  "goal": "Find the free piece.",
+  "fen": "rnb1kbnr/pppp1ppp/8/4p3/4P2q/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+  "solution": [
+   "f3h4"
+  ],
+  "explanation": "The black queen stepped onto h4, where your knight attacks it and nothing defends it. Knight takes h4 wins the queen. Before every move, check what your opponent's last move left loose.",
+  "examples": [
+   {
+    "fen": "3bQr1k/p5pp/8/4Pp2/2P2P2/8/4qPPP/R5K1 w - - 2 30",
+    "solution": [
+     "e8f8"
+    ],
+    "mateIn": 1,
+    "explanation": "Queen takes on f8: nothing defends that piece, so it is simply free.",
+    "source": "lichess 1glYF"
+   },
+   {
+    "fen": "3R1q1k/6pp/1p6/1p6/2p5/1P6/4Kp1P/3r4 w - - 0 40",
+    "solution": [
+     "d8f8"
+    ],
+    "mateIn": 1,
+    "explanation": "Rook takes on f8: nothing defends that piece, so it is simply free.",
+    "source": "lichess 32UdH"
+   },
+   {
+    "fen": "3r2k1/pp3ppp/4p3/2N5/7q/1Q3P2/PP1R2PP/4R2K b - - 0 24",
+    "solution": [
+     "h4e1"
+    ],
+    "mateIn": 1,
+    "explanation": "Queen takes on e1: nothing defends that piece, so it is simply free.",
+    "source": "lichess 00rTX"
+   }
+  ]
+ },
+ {
+  "id": "seventh-rank",
+  "title": "Rook on the seventh",
+  "category": "strategy",
+  "minRating": 1000,
+  "maxRating": 1700,
+  "concept": "A rook on the opponent's second row attacks the pawns that haven't moved and can trap the king on the back row.",
+  "goal": "Find the strongest plan move.",
+  "fen": "6k1/pp3pp1/7p/8/8/8/PP3PPP/3R2K1 w - - 0 1",
+  "solution": [
+   "d1d7"
+  ],
+  "explanation": "Rook to d7 attacks the pawns on b7 and f7 from the side, where they can't protect each other, and keeps the black king boxed in."
+ },
+ {
+  "id": "trade-ahead",
+  "title": "Trade when you're ahead",
+  "category": "strategy",
+  "minRating": 900,
+  "maxRating": 1500,
+  "concept": "When you have more material, trading pieces makes the extra material count for more, and the opponent runs out of counterplay.",
+  "goal": "Find the move that simplifies.",
+  "fen": "3r4/pp2kpp1/7p/8/8/2N5/PP3PPP/3R2K1 w - - 0 1",
+  "solution": [
+   "d1d8"
+  ],
+  "explanation": "Rook takes d8, king takes back, and the rooks are gone. In the knight endgame your extra piece decides, because Black has nothing left to fight with."
+ }
+]

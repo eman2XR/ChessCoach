@@ -1,0 +1,70 @@
+[
+  {
+    "type": "pawn",
+    "name": "King and pawn endgame",
+    "keyIdeas": [
+      "The king is a fighting piece here: bring it to the center and in front of the pawns.",
+      "Opposition: when the kings face each other with one square between them, the side that does not have to move usually gains ground.",
+      "Rule of the square: draw a square from a passed pawn to its promotion rank. If the defending king can step into it, the king catches the pawn.",
+      "Key squares: if your king reaches the squares two ranks in front of your pawn, the pawn promotes.",
+      "An outside passed pawn pulls the enemy king away from the other pawns."
+    ]
+  },
+  {
+    "type": "rook",
+    "name": "Rook endgame",
+    "keyIdeas": [
+      "Put your rook behind passed pawns, your own or your opponent's.",
+      "An active rook is worth more than a pawn; avoid passive defense.",
+      "Philidor position: with the defending king in front of the pawn, keep the rook on the third rank until the pawn advances, then check from behind.",
+      "Lucena position: with your king in front of your own pawn on the seventh rank, build a bridge by bringing the rook to the fourth rank to block the checks.",
+      "Cut the enemy king off along a rank or file with your rook."
+    ]
+  },
+  {
+    "type": "minorPiece",
+    "name": "Minor piece endgame",
+    "keyIdeas": [
+      "Bishops beat knights when there are pawns on both wings; knights prefer blocked positions with pawns on one side.",
+      "Put your pawns on the opposite color of your bishop so it is not blocked by them.",
+      "A knight struggles against a rook pawn that is far advanced.",
+      "Bring the king forward; with few pieces left it is safe and strong."
+    ]
+  },
+  {
+    "type": "oppositeBishops",
+    "name": "Opposite-colored bishops",
+    "keyIdeas": [
+      "Very drawish even a pawn or two down, because the defender blocks on squares the other bishop cannot attack.",
+      "The stronger side needs two passed pawns far apart to have winning chances.",
+      "With other pieces still on the board, opposite bishops favor the attacker, because each bishop hits squares the other cannot defend."
+    ]
+  },
+  {
+    "type": "queen",
+    "name": "Queen endgame",
+    "keyIdeas": [
+      "Keep your king sheltered from perpetual check and centralize the queen.",
+      "A far-advanced passed pawn is the main winning plan.",
+      "Look for checks that win the enemy queen with a skewer or a fork."
+    ]
+  },
+  {
+    "type": "rookAndMinor",
+    "name": "Rook and minor piece endgame",
+    "keyIdeas": [
+      "Activate the king and rook before pushing pawns.",
+      "Trade into a pure pawn endgame only after calculating that it wins.",
+      "Weak pawns become targets as material comes off; defend them early or trade them."
+    ]
+  },
+  {
+    "type": "mixed",
+    "name": "Simplified position",
+    "keyIdeas": [
+      "With fewer pieces, the king starts to matter: bring it closer to the center when it is safe.",
+      "Passed pawns gain value with every trade.",
+      "Trade pieces when you are ahead in material and avoid trades when you are behind."
+    ]
+  }
+]

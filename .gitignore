@@ -1,0 +1,13 @@
+# Build products and caches
+build/
+DerivedData/
+Packages/CoachCore/.build/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+
+# Generated from project.yml by XcodeGen
+RealChess.xcodeproj/
+
+# Local Claude Code state, including scheduled tasks
+.claude/

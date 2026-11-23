@@ -1,0 +1,110 @@
+name: RealChess
+options:
+  bundleIdPrefix: com.emanuelapple
+  deploymentTarget:
+    visionOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    "CODE_SIGN_IDENTITY[sdk=xros*]": "-"
+    DEVELOPMENT_TEAM: ""
+    PROVISIONING_PROFILE_SPECIFIER: ""
+    AD_HOC_CODE_SIGNING_ALLOWED: YES
+targets:
+  ChessKit:
+    type: framework
+    platform: visionOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Packages/CoachCore/Sources/ChessKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.emanuelapple.RealChess.ChessKit
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+        DEFINES_MODULE: YES
+        TARGETED_DEVICE_FAMILY: "7"
+
+  CoachCore:
+    type: framework
+    platform: visionOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Packages/CoachCore/Sources/CoachCore
+        excludes:
+          - "Resources/**"
+      - path: Packages/CoachCore/Sources/CoachCore/Resources/Openings
+        type: folder
+        buildPhase: resources
+      - path: Packages/CoachCore/Sources/CoachCore/Resources/Knowledge
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: ChessKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.emanuelapple.RealChess.CoachCore
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+        DEFINES_MODULE: YES
+        TARGETED_DEVICE_FAMILY: "7"
+
+  RealChess:
+    type: application
+    platform: visionOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: RealChess
+        excludes:
+          - "Resources/**"
+      - path: RealChess/Resources
+        buildPhase: resources
+        excludes:
+          - "ChessSet/chess_set_metrics.json"
+      - path: Vendor/ChessKitEngine/Swift
+      - path: Vendor/ChessKitEngine/Core
+      - path: Vendor/ChessKitEngine/Stockfish/src
+        compilerFlags: ["-O3"]
+        excludes:
+          - "Makefile"
+          - "incbin/UNLICENCE"
+    info:
+      path: Config/RealChess-Info.plist
+      properties:
+        CFBundleDisplayName: Real Chess
+        NSMicrophoneUsageDescription: Real Chess listens while you hold the Ask button, so you can ask your coach about the position.
+        NSSpeechRecognitionUsageDescription: Your questions to the coach are transcribed on this device.
+        UIApplicationSceneManifest:
+          UIApplicationPreferredDefaultSceneSessionRole: UIWindowSceneSessionRoleApplication
+          UIApplicationSupportsMultipleScenes: true
+          UISceneConfigurations: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.emanuelapple.RealChess
+        PRODUCT_NAME: RealChess
+        TARGETED_DEVICE_FAMILY: "7"
+        ENABLE_PREVIEWS: YES
+        SWIFT_OBJC_BRIDGING_HEADER: RealChess/Support/RealChess-Bridging-Header.h
+        CLANG_CXX_LANGUAGE_STANDARD: gnu++17
+        CLANG_ENABLE_OBJC_ARC: YES
+        GCC_PREPROCESSOR_DEFINITIONS:
+          - "$(inherited)"
+          - "NNUE_EMBEDDING_OFF=1"
+          - "NO_PEXT=1"
+          - "NDEBUG=1"
+        "GCC_PREPROCESSOR_DEFINITIONS[arch=arm64]":
+          - "$(inherited)"
+          - "NNUE_EMBEDDING_OFF=1"
+          - "NO_PEXT=1"
+          - "NDEBUG=1"
+          - "IS_64BIT=1"
+          - "USE_POPCNT=1"
+          - "USE_NEON=8"
+    dependencies:
+      - target: ChessKit
+      - target: CoachCore

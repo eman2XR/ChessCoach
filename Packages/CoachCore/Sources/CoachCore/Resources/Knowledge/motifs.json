@@ -1,0 +1,80 @@
+[
+  {
+    "kind": "fork",
+    "name": "Fork",
+    "definition": "One piece attacks two or more enemy pieces at once, so the opponent can save only one.",
+    "howToSpot": "Look for a square where one of your pieces would hit two loose or more valuable enemy pieces, especially the king plus an unprotected piece. Knights and queens are the usual forking pieces."
+  },
+  {
+    "kind": "pin",
+    "name": "Pin",
+    "definition": "A piece cannot move without exposing a more valuable piece behind it. When the piece behind is the king, the pinned piece may not legally move at all.",
+    "howToSpot": "Check the lines through the enemy king and queen. If exactly one piece stands between them and your bishop, rook or queen, that piece can be pinned. Then attack the pinned piece again, because it cannot run."
+  },
+  {
+    "kind": "skewer",
+    "name": "Skewer",
+    "definition": "A valuable piece is attacked along a line and has to move, exposing a piece behind it.",
+    "howToSpot": "Look for the enemy king or queen lined up with another piece on a file, rank or diagonal, with the more valuable piece in front."
+  },
+  {
+    "kind": "discoveredAttack",
+    "name": "Discovered attack",
+    "definition": "Moving one piece opens a line for a piece behind it, so two attacks happen at once.",
+    "howToSpot": "Find your bishops, rooks and queen that are blocked by one of your own pieces. Moving the blocker with a threat of its own creates a double attack."
+  },
+  {
+    "kind": "discoveredCheck",
+    "name": "Discovered check",
+    "definition": "Moving a piece uncovers check from a piece behind it. The moving piece can capture or attack anything, because the opponent has to deal with the check first.",
+    "howToSpot": "Look for one of your pieces standing between your long-range piece and the enemy king."
+  },
+  {
+    "kind": "doubleCheck",
+    "name": "Double check",
+    "definition": "Two pieces give check at once. The king has to move, because nothing can block or capture both checkers.",
+    "howToSpot": "A discovered check where the moving piece also gives check. It is often the strongest move on the board."
+  },
+  {
+    "kind": "hangingPiece",
+    "name": "Hanging piece",
+    "definition": "A piece that is attacked and not defended enough, so it can simply be taken.",
+    "howToSpot": "Before every move, check which of your pieces are attacked and whether each one is defended. After your opponent moves, ask what the moved piece attacks."
+  },
+  {
+    "kind": "threat",
+    "name": "Threat",
+    "definition": "A move that attacks a valuable or undefended piece and forces a reaction.",
+    "howToSpot": "After every opponent move, ask what the moved piece attacks now and what line it opened."
+  },
+  {
+    "kind": "check",
+    "name": "Check",
+    "definition": "An attack on the king. Checks limit the opponent's replies and often start combinations.",
+    "howToSpot": "List every check available to you and to your opponent before you choose a move."
+  },
+  {
+    "kind": "capture",
+    "name": "Capture",
+    "definition": "Taking material. Count attackers and defenders before starting an exchange.",
+    "howToSpot": "For each capture, count how often the square is attacked and defended, starting with the cheapest pieces."
+  },
+  {
+    "kind": "promotion",
+    "name": "Promotion",
+    "definition": "A pawn that reaches the last rank becomes a queen or another piece.",
+    "howToSpot": "Watch passed pawns on the sixth and seventh ranks and the squares in front of them."
+  },
+  {
+    "kind": "checkmate",
+    "name": "Checkmate",
+    "definition": "The king is in check and has no legal way out.",
+    "howToSpot": "Look at the squares around the enemy king. If they are all covered or blocked, one check can be mate."
+  },
+  {
+    "kind": "backRankMate",
+    "name": "Back-rank mate",
+    "definition": "A rook or queen mates the king on its first rank because its own pawns block every escape square.",
+    "howToSpot": "If your king has no escape square behind its pawns, make one at a quiet moment with h3 or g3, or keep a rook on the back rank."
+  }
+]

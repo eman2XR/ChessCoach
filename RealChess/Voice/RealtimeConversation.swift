@@ -1,0 +1,461 @@
+import AVFoundation
+import CoachCore
+import Foundation
+import Observation
+import os
+
+/// A live voice conversation with the coach through OpenAI's Realtime API. The student's microphone streams to the
+/// model, the model's voice streams back, and the student can interrupt it. The model checks chess facts by calling
+/// tools that the app answers with Stockfish.
+@MainActor
+@Observable
+final class RealtimeConversation {
+    enum State: Equatable {
+        case off
+        case connecting
+        case listening
+        /// The model is working on a reply, possibly checking with the engine.
+        case thinking
+        case checking
+        case speaking
+    }
+
+    struct Tool {
+        let name: String
+        let description: String
+        let parameters: [String: Any]
+    }
+
+    private(set) var state: State = .off
+    private(set) var microphoneOn = true
+    /// What the student said last.
+    private(set) var studentText = ""
+    /// The color the coach plays. Facts sent to the voice are rewritten from its seat, so it speaks of its own
+    /// pieces as "my" instead of "your opponent's".
+    var coachSide: Side?
+
+    private func fromCoachSeat(_ text: String) -> String {
+        coachSide.map { PerspectiveRewriter.firstPerson(text, coach: $0) } ?? text
+    }
+    /// What the coach is saying or said last.
+    private(set) var coachText = ""
+    private(set) var lastError: String?
+    /// Live microphone level from 0 to 1, and whether the student's speech is being heard and sent.
+    private(set) var microphoneLevel: Float = 0
+    private(set) var hearingStudent = false
+
+    var model = "gpt-realtime"
+    var voiceName = "marin"
+
+    /// Runs a tool call: the tool's name and its arguments as JSON text, returning the result as JSON text.
+    @ObservationIgnored var toolHandler: ((String, String) async -> String)?
+    /// Called with each finished thing the coach said.
+    @ObservationIgnored var onCoachLine: ((String) -> Void)?
+    /// Called with what the coach has said so far in the reply being spoken, in step with the audio, whenever it
+    /// names a new square; called with an empty string when the reply starts and some time after it ends.
+    @ObservationIgnored var onSquaresMentioned: ((String) -> Void)?
+    @ObservationIgnored private var mentionedSquares: [Int] = []
+    /// Squares already lit for the reply being spoken.
+    @ObservationIgnored private var litSquares: [Int] = []
+    /// When this reply's audio started playing, to light squares as the voice reaches them.
+    @ObservationIgnored private var replyAudioStart: Date?
+    @ObservationIgnored private var replyNumber = 0
+
+    /// Called with each finished thing the student said.
+    @ObservationIgnored var onStudentLine: ((String) -> Void)?
+
+    var isConnected: Bool { socket != nil }
+    var isSpeaking: Bool { state == .speaking }
+    /// True while a reply is being made or played, so board comments wait their turn.
+    var isBusy: Bool { responseActive || audio.isPlaying }
+
+    @ObservationIgnored private var socket: URLSessionWebSocketTask?
+    @ObservationIgnored private var receiver: Task<Void, Never>?
+    @ObservationIgnored private let audio = ConversationAudio()
+    @ObservationIgnored private var responseActive = false
+    /// Whether the reply being made or played was asked for by a board event rather than by the student.
+    @ObservationIgnored private var replyIsBoardComment = false
+    @ObservationIgnored private var nextReplyIsBoardComment = false
+    /// Whether this reply's audio could be played; when not, its words are spoken with the system voice.
+    @ObservationIgnored private var replyAudible = true
+    @ObservationIgnored private var replyAudioBytes = 0
+    /// Speaks text with the fallback voice when live audio can't be played.
+    @ObservationIgnored var fallbackSpeaker: ((String) async -> Void)?
+    @ObservationIgnored private var pendingCalls: [(id: String, name: String, arguments: String)] = []
+    @ObservationIgnored private var queuedMessages: [String] = []
+    @ObservationIgnored private var instructions = ""
+    @ObservationIgnored private var tools: [Tool] = []
+    /// Set once the server accepts the session setup; a rejected setup is retried once with only the essentials.
+    @ObservationIgnored private var sessionAccepted = false
+    @ObservationIgnored private var retriedMinimalSetup = false
+    @ObservationIgnored private let logger = Logger(subsystem: "com.emanuelapple.RealChess", category: "Conversation")
+    @ObservationIgnored private let gameLog = GameLog()
+
+    // MARK: Key
+
+    static var hasKey: Bool { savedKey != nil }
+
+    /// The saved key with anything that can't be part of a key removed, such as invisible characters from a paste.
+    static var savedKey: String? {
+        KeychainStore.read(KeychainStore.openAIAccount).map(cleanedKey).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    static func cleanedKey(_ text: String) -> String {
+        String(text.unicodeScalars.filter { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || $0 == "-" || $0 == "_") })
+    }
+
+    /// For example "ending in 81IA, 164 characters", to check the saved key without showing it.
+    static var savedKeyDescription: String? {
+        savedKey.map { "ending in \($0.suffix(4)), \($0.count) characters" }
+    }
+
+    // MARK: Lifecycle
+
+    /// Connects, configures the session and starts streaming the microphone.
+    func start(instructions: String, tools: [Tool]) async {
+        guard socket == nil else { return }
+        guard let key = Self.savedKey else {
+            note("no OpenAI key is saved")
+            return
+        }
+        guard let url = URL(string: "wss://api.openai.com/v1/realtime?model=\(model)") else { return }
+        self.instructions = instructions
+        self.tools = tools
+        state = .connecting
+        var request = URLRequest(url: url)
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        let task = URLSession.shared.webSocketTask(with: request)
+        socket = task
+        task.resume()
+        receiver = Task { [weak self] in await self?.receiveLoop(task) }
+        gameLog.append("Conversation: connecting to \(model) with voice \(voiceName)")
+    }
+
+    func stop() {
+        receiver?.cancel()
+        receiver = nil
+        socket?.cancel(with: .goingAway, reason: nil)
+        socket = nil
+        audio.stop()
+        responseActive = false
+        pendingCalls = []
+        queuedMessages = []
+        sessionAccepted = false
+        retriedMinimalSetup = false
+        state = .off
+    }
+
+    func setMicrophone(_ on: Bool) {
+        microphoneOn = on
+        audio.setMicrophone(on)
+        if !on { Task { try? await send(["type": "input_audio_buffer.clear"]) } }
+    }
+
+    /// Stops the coach mid-sentence.
+    func interrupt() {
+        audio.flushPlayback()
+        if responseActive { Task { try? await send(["type": "response.cancel"]) } }
+        if state == .speaking { state = .listening }
+    }
+
+    /// Something happened on the board that the coach should speak about. Waits if the coach or the student is
+    /// already mid-turn.
+    func comment(_ message: String) {
+        guard isConnected else { return }
+        let message = fromCoachSeat(message)
+        if isBusy {
+            // A comment about an older board moment is stale once something new happens; the student's own
+            // questions are answered in full first.
+            if replyIsBoardComment {
+                interrupt()
+                Task {
+                    try? await Task.sleep(for: .milliseconds(250))
+                    await sendMessage(message)
+                }
+            } else {
+                queuedMessages = [message]
+            }
+            return
+        }
+        Task { await sendMessage(message) }
+    }
+
+    /// Adds something to the conversation the coach should know, such as a move it just made, without asking it
+    /// to say anything.
+    func addContext(_ message: String) {
+        guard isConnected else { return }
+        let message = fromCoachSeat(message)
+        Task {
+            try? await send([
+                "type": "conversation.item.create",
+                "item": ["type": "message", "role": "user", "content": [["type": "input_text", "text": message]]],
+            ])
+        }
+    }
+
+    // MARK: Session
+
+    private func configure(minimal: Bool = false) async {
+        let toolDefinitions: [[String: Any]] = tools.map {
+            ["type": "function", "name": $0.name, "description": $0.description, "parameters": $0.parameters]
+        }
+        if minimal {
+            try? await send([
+                "type": "session.update",
+                "session": [
+                    "type": "realtime",
+                    "instructions": instructions,
+                    "tools": toolDefinitions,
+                    "tool_choice": "auto",
+                    "audio": ["output": ["voice": voiceName]],
+                ],
+            ])
+            return
+        }
+        do {
+            try await send([
+                "type": "session.update",
+                "session": [
+                    "type": "realtime",
+                    "instructions": instructions,
+                    "tools": toolDefinitions,
+                    "tool_choice": "auto",
+                    "audio": [
+                        "input": [
+                            "format": ["type": "audio/pcm", "rate": 24_000],
+                            "transcription": ["model": "gpt-4o-mini-transcribe"],
+                            "turn_detection": ["type": "semantic_vad", "eagerness": "low", "create_response": true, "interrupt_response": true],
+                        ],
+                        "output": [
+                            "format": ["type": "audio/pcm", "rate": 24_000],
+                            "voice": voiceName,
+                        ],
+                    ],
+                ],
+            ])
+        } catch {
+            note("could not configure the session: \(error.localizedDescription)")
+        }
+        await startAudio()
+    }
+
+    private func startAudio() async {
+        guard await AVAudioApplication.requestRecordPermission() else {
+            note("microphone access is off; turn it on in Settings > Apps > Real Chess")
+            return
+        }
+        audio.onCapture = { [weak self] chunk in
+            let encoded = chunk.base64EncodedString()
+            Task { @MainActor in try? await self?.send(["type": "input_audio_buffer.append", "audio": encoded]) }
+        }
+        audio.onLevel = { [weak self] level, hearing in
+            Task { @MainActor in
+                guard let self else { return }
+                if abs(self.microphoneLevel - level) > 0.03 { self.microphoneLevel = level }
+                if self.hearingStudent != hearing { self.hearingStudent = hearing }
+            }
+        }
+        audio.onProblem = { [weak self] problem in
+            Task { @MainActor in self?.gameLog.append("Conversation audio: \(problem)") }
+        }
+        audio.onPlaybackDrained = { [weak self] in
+            guard let self, !self.responseActive else { return }
+            self.state = .listening
+            self.flushQueue()
+            let reply = self.replyNumber
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(2.5))
+                guard let self, self.replyNumber == reply, !self.isBusy else { return }
+                self.litSquares = []
+                self.onSquaresMentioned?("")
+            }
+        }
+        do {
+            try audio.start()
+            audio.setMicrophone(microphoneOn)
+            state = .listening
+        } catch {
+            note("the microphone could not start: \(error.localizedDescription)")
+        }
+    }
+
+    private func sendMessage(_ text: String) async {
+        do {
+            try await send([
+                "type": "conversation.item.create",
+                "item": ["type": "message", "role": "user", "content": [["type": "input_text", "text": text]]],
+            ])
+            nextReplyIsBoardComment = text.hasPrefix("[Board]")
+            try await send(["type": "response.create"])
+            responseActive = true
+            state = .thinking
+        } catch {
+            note("could not send: \(error.localizedDescription)")
+        }
+    }
+
+    private func flushQueue() {
+        guard !isBusy, !queuedMessages.isEmpty else { return }
+        let message = queuedMessages.removeFirst()
+        Task { await sendMessage(message) }
+    }
+
+    private func send(_ event: [String: Any]) async throws {
+        guard let socket else { return }
+        let data = try JSONSerialization.data(withJSONObject: event)
+        try await socket.send(.string(String(decoding: data, as: UTF8.self)))
+    }
+
+    // MARK: Events
+
+    private func receiveLoop(_ task: URLSessionWebSocketTask) async {
+        while !Task.isCancelled {
+            do {
+                let message = try await task.receive()
+                let text: String? = switch message {
+                case .string(let string): string
+                case .data(let data): String(data: data, encoding: .utf8)
+                @unknown default: nil
+                }
+                if let text { await handle(text) }
+            } catch {
+                let reason = task.closeReason.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+                note("connection ended: \(error.localizedDescription) \(reason)")
+                if socket === task { stop() }
+                return
+            }
+        }
+    }
+
+    /// Handles the current event names and the older beta ones.
+    private func handle(_ text: String) async {
+        guard let data = text.data(using: .utf8),
+              let event = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let type = event["type"] as? String else { return }
+        switch type {
+        case "session.created":
+            gameLog.append("Conversation: session created")
+            await configure()
+        case "session.updated":
+            sessionAccepted = true
+            let session = event["session"] as? [String: Any]
+            let voice = ((session?["audio"] as? [String: Any])?["output"] as? [String: Any])?["voice"] as? String ?? "?"
+            gameLog.append("Conversation: ready with voice \(voice)")
+        case "input_audio_buffer.speech_started":
+            audio.flushPlayback()
+            nextReplyIsBoardComment = false
+            state = .listening
+        case "conversation.item.input_audio_transcription.completed":
+            let said = (event["transcript"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !said.isEmpty {
+                studentText = said
+                onStudentLine?(said)
+            }
+        case "response.created":
+            responseActive = true
+            replyIsBoardComment = nextReplyIsBoardComment
+            nextReplyIsBoardComment = false
+            coachText = ""
+            replyAudible = true
+            replyAudioBytes = 0
+            mentionedSquares = []
+            litSquares = []
+            replyAudioStart = nil
+            replyNumber += 1
+            onSquaresMentioned?("")
+            state = .thinking
+        case "response.output_audio.delta", "response.audio.delta":
+            if let delta = event["delta"] as? String, let chunk = Data(base64Encoded: delta) {
+                let played = audio.play(chunk)
+                if replyAudioStart == nil { replyAudioStart = Date() }
+                if replyAudioBytes == 0 {
+                    gameLog.append("Conversation: reply audio started, engine \(audio.isRunning ? "running" : "stopped"), played \(played)")
+                }
+                replyAudioBytes += chunk.count
+                if !played { replyAudible = false }
+                state = .speaking
+            }
+        case "response.output_audio_transcript.delta", "response.audio_transcript.delta":
+            if let delta = event["delta"] as? String {
+                coachText += delta
+                noteSquares(in: coachText)
+            }
+        case "response.output_audio_transcript.done", "response.audio_transcript.done":
+            let said = (event["transcript"] as? String ?? coachText).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !said.isEmpty {
+                onCoachLine?(said)
+                if !replyAudible || replyAudioBytes == 0 {
+                    gameLog.append("Conversation: live audio was not playable (\(replyAudioBytes) bytes); using the system voice")
+                    Task { await fallbackSpeaker?(said) }
+                }
+            }
+        case "response.function_call_arguments.done":
+            if let id = event["call_id"] as? String, let name = event["name"] as? String {
+                pendingCalls.append((id, name, event["arguments"] as? String ?? "{}"))
+            }
+        case "response.done":
+            responseActive = false
+            if !pendingCalls.isEmpty {
+                await runPendingCalls()
+            } else if !audio.isPlaying {
+                state = .listening
+                flushQueue()
+            }
+        case "error":
+            let message = (event["error"] as? [String: Any])?["message"] as? String ?? "Unknown error"
+            note("error event: \(message)")
+            if message.contains("active response") { responseActive = true }
+            if !sessionAccepted, !retriedMinimalSetup, message.contains("session") {
+                retriedMinimalSetup = true
+                gameLog.append("Conversation: the session setup was rejected; retrying with the essentials")
+                await configure(minimal: true)
+            }
+        default:
+            break
+        }
+    }
+
+    /// Answers the model's tool calls with the engine, then lets it continue.
+    private func runPendingCalls() async {
+        let calls = pendingCalls
+        pendingCalls = []
+        state = .checking
+        for call in calls {
+            let output = fromCoachSeat(await toolHandler?(call.name, call.arguments) ?? "{\"error\": \"no handler\"}")
+            gameLog.append("Conversation tool \(call.name) \(call.arguments): \(output.prefix(300))")
+            try? await send([
+                "type": "conversation.item.create",
+                "item": ["type": "function_call_output", "call_id": call.id, "output": output],
+            ])
+        }
+        try? await send(["type": "response.create"])
+        responseActive = true
+        state = .thinking
+    }
+
+    /// Finds square names such as "f3" in what the coach has said so far and reports new ones.
+    private func noteSquares(in text: String) {
+        let found = text.matches(of: /\b([a-h][1-8])\b/).compactMap { Squares.parse($0.output.1) }
+        let new = found.filter { !mentionedSquares.contains($0) }
+        guard !new.isEmpty else { return }
+        mentionedSquares += new
+        // The words arrive ahead of the audio; light each square when playback reaches the audio received with it.
+        let position = Double(replyAudioBytes) / 48_000
+        let fireAt = (replyAudioStart ?? Date()).addingTimeInterval(max(0, position - 0.2))
+        let reply = replyNumber
+        let spoken = text
+        Task { @MainActor [weak self] in
+            let delay = fireAt.timeIntervalSinceNow
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            guard let self, self.replyNumber == reply else { return }
+            self.litSquares += new
+            self.onSquaresMentioned?(spoken)
+        }
+    }
+
+    private func note(_ problem: String) {
+        lastError = problem
+        logger.error("Conversation: \(problem, privacy: .public)")
+        gameLog.append("Conversation: \(problem)")
+    }
+}

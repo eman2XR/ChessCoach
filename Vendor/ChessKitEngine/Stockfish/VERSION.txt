@@ -1,0 +1,2 @@
+Stockfish fork commit: 23f320bac6b554f6470d51f10b96613a7cd7b03d
+ChessKitEngine commit: f0ac571aab3c6d579195b065b2c281972c2c0197
