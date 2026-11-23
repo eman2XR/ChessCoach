@@ -306,6 +306,13 @@ final class AppModel {
             notebookStore.update { $0.lastOpened = .now }
             await startActivity(top, greeting: greeting)
             if UserDefaults.standard.bool(forKey: "RealChessPlanSolve") { Task { await solvePlanForTesting() } }
+            if UserDefaults.standard.bool(forKey: "RealChessTestEndLesson") {
+                Task {
+                    try? await Task.sleep(for: .seconds(12))
+                    gameLog.append("Test: ending the lesson")
+                    await endLesson()
+                }
+            }
         } else {
             notebookStore.update { $0.lastOpened = .now }
             await startNewGame()
@@ -410,6 +417,9 @@ final class AppModel {
             boardScene.clearGuidance()
         } else {
             await boardScene.previewMove(move, before: GameSession.placement(of: fen), restore: game.placement, lastMove: settings.highlightLastMove ? game.moves.last : nil)
+            // A move may have been made while the preview played; put the board back to the game as it is now.
+            reportDrift(boardScene.reconcile(with: game.placement), after: "a preview")
+            boardScene.showLastMove(settings.highlightLastMove ? game.moves.last : nil)
             refreshCheck()
         }
         isPreviewing = false
@@ -418,7 +428,11 @@ final class AppModel {
     // MARK: Game flow
 
     func startNewGame() async {
-        if activeLesson?.kind != .themedGame { endLessonState() }
+        if activeLesson?.kind != .themedGame {
+            if let lesson = activeLesson { finishLessonEarly(lesson) }
+            endLessonState()
+        }
+        moveOn(to: "A new game is starting.")
         // Now and then a free game starts with the habit the student is working on, so it carries into play.
         var notes: [String] = []
         if let focus = focusAreas.randomElement(), Double.random(in: 0..<1) < 0.5 {
@@ -735,6 +749,61 @@ final class AppModel {
         await startLesson(lesson)
     }
 
+    /// Carries out something the student asked the voice to do. Returns what happened, for the voice to confirm.
+    private func appAction(_ action: String) -> [String: Any] {
+        gameLog.append("Voice asked for \(action)")
+        // Each action runs once the voice has had a moment to confirm it.
+        func later(_ work: @escaping @MainActor () async -> Void) {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(900))
+                await work()
+            }
+        }
+        switch action {
+        case "new_game":
+            later { await self.startNewGame() }
+            return ["done": "starting a new game"]
+        case "undo":
+            guard activeLesson?.kind != .drill else { return ["not_possible": "in a lesson, the student just tries another move"] }
+            guard canTakeBack else { return ["not_possible": game.moves.count < 2 ? "there's no move to take back yet" : "wait until it's the student's turn"] }
+            later { await self.takeBack() }
+            return ["done": "taking back the student's last move and the reply"]
+        case "replay":
+            guard canReplay else { return ["not_possible": "there's no move to replay yet"] }
+            later { await self.replayLastMove() }
+            return ["done": "replaying the last move"]
+        case "hint":
+            guard canPlayerMove else { return ["not_possible": "it isn't the student's turn"] }
+            later { await self.requestHint() }
+            return ["done": "a hint is coming"]
+        case "next":
+            guard activeLesson != nil else { return ["not_possible": "there's no lesson going on"] }
+            guard lessonPhase == .solved || lessonPhase == .revealed else { return ["not_possible": "the student hasn't solved this position yet; they can ask for the answer"] }
+            later { await self.nextLesson() }
+            return ["done": "moving on"]
+        case "end_lesson":
+            guard activeLesson != nil else { return ["not_possible": "there's no lesson going on"] }
+            later { await self.endLesson() }
+            return ["done": "ending the lesson and starting a game"]
+        case "show_answer":
+            guard activeLesson != nil, lessonPhase == .solving else { return ["not_possible": "there's no puzzle to show the answer to"] }
+            later { await self.revealLessonAnswer() }
+            return ["done": "showing the answer"]
+        case "play_on":
+            guard lessonPhase == .solved || lessonPhase == .revealed else { return ["not_possible": "finish the position first"] }
+            later { await self.playOnFromLesson() }
+            return ["done": "playing on from this position"]
+        case "open_menu":
+            menuRequested += 1
+            return ["done": "opening the menu beside the board"]
+        default:
+            return ["not_possible": "that isn't something I can do"]
+        }
+    }
+
+    /// Bumped when the voice is asked to open the menu; the board view opens the main window when it changes.
+    var menuRequested = 0
+
     /// Marks a lesson done after its last position; a finished game review means that game has been reviewed.
     private func finishLesson(_ lesson: Lesson) {
         library.markCompleted(lesson)
@@ -898,7 +967,11 @@ final class AppModel {
     }
 
     func startLesson(_ lesson: Lesson) async {
-        coach.stopSpeaking()
+        if lesson.exampleIndex == 0 {
+            moveOn(to: "A new activity is starting: \(lesson.title).")
+        } else {
+            moveOn(to: "The next position of the same lesson is on the board.")
+        }
         if lesson.kind == .themedGame {
             activeLesson = lesson
             lessonPhase = .none
@@ -1303,8 +1376,30 @@ final class AppModel {
     }
 
     func endLesson() async {
+        if let lesson = activeLesson { finishLessonEarly(lesson) }
         endLessonState()
+        moveOn(to: "The lesson is over and you and the student are starting a normal game now.")
         await startNewGame()
+    }
+
+    /// Tells the live voice the activity changed, so it drops what it was saying and doesn't carry on about the
+    /// last lesson's positions.
+    private func moveOn(to situation: String) {
+        coach.stopSpeaking()
+        coach.clearGuidance()
+        if coach.conversationOn {
+            coach.conversation.addContext("[Board] \(situation) Everything before this was a different position: don't talk about it any more, and don't finish anything you were saying about it.")
+        }
+    }
+
+    /// Ending a review part-way still counts as having reviewed that game.
+    private func finishLessonEarly(_ lesson: Lesson) {
+        if lesson.category == "review", lesson.id.hasPrefix("review-") {
+            let gameID = String(lesson.id.dropFirst("review-".count))
+            if !notebookStore.notebook.reviewedGameIDs.contains(gameID) {
+                notebookStore.update { $0.reviewedGameIDs.append(gameID) }
+            }
+        }
     }
 
     private func endLessonState() {
@@ -1463,6 +1558,10 @@ final class AppModel {
                   "note": ["type": "string", "description": "The note, for example \"Wants to reach 1300 in blitz by spring.\""],
                   "kind": ["type": "string", "enum": ["goal", "struggle", "preference", "said"], "description": "What kind of note it is."],
               ], "required": ["note"]]),
+        .init(name: "app_action", description: "Does what the student asks of the app: start a new game, take back their last move, replay the last move, give a hint, go to the next lesson or position, end the lesson, show the answer to a puzzle, play on from a lesson position, or open the menu.",
+              parameters: ["type": "object", "properties": [
+                  "action": ["type": "string", "enum": ["new_game", "undo", "replay", "hint", "next", "end_lesson", "show_answer", "play_on", "open_menu"]],
+              ], "required": ["action"]]),
         .init(name: "show_move", description: "Shows a move on the board with an arrow and by playing it out briefly. Use it whenever you suggest a move.",
               parameters: ["type": "object", "properties": [
                   "move": ["type": "string", "description": "The move in SAN or from and to squares."],
@@ -1495,6 +1594,8 @@ final class AppModel {
             result = lastMoveFacts()
         case "explain_my_move":
             result = lastOpponentFacts.isEmpty ? ["error": "You haven't moved yet this game."] : lastOpponentFacts
+        case "app_action":
+            result = appAction(arguments["action"] as? String ?? "")
         case "remember":
             let note = arguments["note"] as? String ?? ""
             let kind = CoachNotebook.Note.Kind(rawValue: arguments["kind"] as? String ?? "") ?? .said
@@ -1664,7 +1765,19 @@ final class AppModel {
                 "rooks": rooks,
             ]
         }
+        /// Every legal move of the student's pieces, by piece, so suggestions never send a piece to a blocked square.
+        func destinations(_ side: Side) -> [String] {
+            guard let position = side == snapshot.sideToMove ? snapshot : snapshot.passingTurn() else { return [] }
+            let scratch = GameSession()
+            guard scratch.start(from: position.fen, playerSide: side) else { return [] }
+            return position.squares(of: side).compactMap { from in
+                guard let piece = position[from], piece.kind != .pawn || !scratch.legalTargets(from: from).isEmpty else { return nil }
+                let targets = scratch.legalTargets(from: from).map(Squares.name).sorted()
+                return "\(piece.kind.rawValue) \(Squares.name(from)): \(targets.isEmpty ? "can't move" : targets.joined(separator: " "))"
+            }
+        }
         return [
+            "student_legal_moves_by_piece": destinations(student),
             "student_development": development(student),
             "coach_development": development(coach),
             "turn": snapshot.sideToMove == student ? "student" : "coach",
@@ -1811,7 +1924,10 @@ final class AppModel {
             "winning_chances_lost_percent": Int(assessment.loss.rounded()),
         ]
         if let score = after?.best?.score.negated { facts["evaluation_after_for_mover"] = score.shortDescription }
-        if let best = assessment.bestSAN, assessment.bestUCI != uci { facts["best_move_instead"] = best }
+        if let best = assessment.bestSAN, assessment.bestUCI != uci {
+            facts["best_move_instead"] = best
+            facts["best_move_instead_in_words"] = SpokenNotation.speak(san: best)
+        }
         let describer = BriefBuilder(notation: settings.teachNotation)
         if let reply = after?.best, let story = LineStoryteller.story(fen: afterFEN, uci: reply.moves, score: reply.score) {
             facts["coach_best_reply"] = SANFormatter.san(for: Array(reply.moves.prefix(4)), from: afterFEN).joined(separator: " ")
@@ -1869,7 +1985,8 @@ final class AppModel {
            GameSession.appliedMove(lower, from: fen) != nil, Snapshot(fen: fen)?[from] != nil {
             return lower
         }
-        for candidate in [trimmed, trimmed.prefix(1).uppercased() + trimmed.dropFirst()] {
+        let compact = trimmed.replacingOccurrences(of: " ", with: "")
+        for candidate in [trimmed, trimmed.prefix(1).uppercased() + trimmed.dropFirst(), compact, compact.prefix(1).uppercased() + compact.dropFirst()] {
             if let uci = GameSession.uci(forSAN: candidate, from: fen), GameSession.appliedMove(uci, from: fen) != nil { return uci }
         }
         // Spoken forms such as "bishop takes f7 check" or "knight to g5".

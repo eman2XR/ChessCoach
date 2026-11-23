@@ -6,6 +6,7 @@ import SwiftUI
 struct BoardVolumeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.physicalMetrics) private var metrics
+    @Environment(\.openWindow) private var openWindow
 
     private var tilt: Float {
         _ = model.settings.chessSet
@@ -48,6 +49,7 @@ struct BoardVolumeView: View {
                minHeight: points(AppModel.volumeSize.y), idealHeight: points(idealVolume.y))
         .frame(minDepth: points(0.45), idealDepth: points(idealVolume.z))
         .gesture(pieceDrag)
+        .onChange(of: model.menuRequested) { openWindow(id: AppModel.mainWindowID) }
         .task {
             await model.boardDidAppear()
         }

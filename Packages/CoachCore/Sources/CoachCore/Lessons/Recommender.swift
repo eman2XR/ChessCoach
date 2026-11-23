@@ -54,8 +54,14 @@ public enum Recommender {
         let side = inputs.preferredSide ?? (Bool.random() ? .white : .black)
 
         // A game played since the last review comes first, while it's fresh.
+        // Reviewed means finished, started, or done as a published review of the same game.
+        func alreadyReviewed(_ record: GameRecord) -> Bool {
+            inputs.notebook.reviewedGameIDs.contains(record.id)
+                || inputs.notebook.attempts.contains { $0.lessonID == "review-\(record.id)" }
+                || inputs.daily.contains { inputs.completed.contains($0.lesson.id) && $0.lesson.title.contains(record.opponentName) }
+        }
         if let latest = reviewed.last(where: { $0.source == .chessCom }), now.timeIntervalSince(latest.date) < 4 * 86_400,
-           !inputs.notebook.reviewedGameIDs.contains(latest.id), let review = GameReview.lesson(for: latest) {
+           !alreadyReviewed(latest), let review = GameReview.lesson(for: latest) {
             let blunders = latest.playerMoves.filter { $0.quality == .blunder }.count
             let outcome = latest.result == .loss ? "That loss to \(latest.opponentName)" : "Your game against \(latest.opponentName)"
             list.append(Activity(kind: .lesson, title: review.title,
@@ -95,7 +101,7 @@ public enum Recommender {
         }
 
         if let loss = reviewed.last(where: { $0.result == .loss && $0.source == .chessCom }),
-           now.timeIntervalSince(loss.date) < 5 * 86_400, inputs.notebook.reviewedGameIDs.contains(loss.id),
+           now.timeIntervalSince(loss.date) < 5 * 86_400, alreadyReviewed(loss),
            let replay = PracticeGame.replay(loss, rating: inputs.rating), !doneToday.contains(replay.id) {
             // Straight after its review, playing the turning point again is the natural next step.
             let justReviewed = doneToday.contains("review-\(loss.id)")

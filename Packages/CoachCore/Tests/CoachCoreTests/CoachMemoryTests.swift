@@ -114,6 +114,16 @@ struct CoachMemoryTests {
         #expect(activities.first?.lesson.id == "review-g1")
     }
 
+    @Test func aStartedReviewIsNotOfferedAgain() {
+        var notebook = CoachNotebook()
+        var lesson = Self.lesson(fen: "r1bq1rk1/ppp1bpp1/2np1n1p/8/2B1P3/2N1Q3/PPPBNPPP/R3K2R w KQ - 0 9")
+        lesson.id = "review-g1"
+        notebook.record(lesson, firstTry: true, revealed: false)
+        let inputs = Recommender.Inputs(records: [Self.game()], notebook: notebook, focus: [], daily: [], curriculum: [],
+                                        completed: [], rating: 1140)
+        #expect(Recommender.activities(inputs).first?.lesson.id != "review-g1")
+    }
+
     @Test func aReviewedLossLeadsToAReplay() {
         var notebook = CoachNotebook()
         notebook.reviewedGameIDs = ["g1"]
