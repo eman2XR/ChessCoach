@@ -88,6 +88,11 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.emanuelapple.RealChess
+        # The embedded frameworks, and AppleConnect, which GenAIBridge weak-links from the OS.
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "/AppleInternal/Library/Frameworks"
         PRODUCT_NAME: RealChess
         TARGETED_DEVICE_FAMILY: "7"
         ENABLE_PREVIEWS: YES
@@ -110,3 +115,10 @@ targets:
     dependencies:
       - target: ChessKit
       - target: CoachCore
+      # GenAIBridge 2.7.0 from GenAIBridgeBinaries, downloaded to build/vendor (checksums pinned there).
+      - framework: build/vendor/genai-bridge-2.7.0/GenAIBridge.xcframework
+        embed: true
+        codeSign: true
+      - framework: build/vendor/genai-bridge-2.7.0/GenAIBridgeCore.xcframework
+        embed: true
+        codeSign: true

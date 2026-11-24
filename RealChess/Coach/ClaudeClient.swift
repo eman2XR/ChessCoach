@@ -1,10 +1,13 @@
 import CoachCore
 import Foundation
+import GenAIBridge
 
 /// A Messages API request with a configurable endpoint: Anthropic's API with an API key, or a gateway that speaks
 /// the same API with a bearer token. Swift has no official Anthropic SDK, so this uses plain HTTPS.
 struct ClaudeClient: Sendable {
     static let anthropicEndpoint = "https://api.anthropic.com/v1/messages"
+    /// GenAIBridge running inside this app: it signs in with AppleConnect and calls Floodgate itself.
+    static let genAIBridgeInApp = "genai-bridge:in-app"
     /// GenAIBridge, Apple's internal local gateway to Floodgate: it signs requests itself, so no key is needed.
     static let genAIBridgeEndpoint = "http://localhost:11211/api/anthropic/v1/messages"
 
@@ -13,6 +16,8 @@ struct ClaudeClient: Sendable {
         case bearer(String)
         /// A local gateway that adds its own authentication.
         case gateway
+        /// GenAIBridge's framework in this process.
+        case inAppBridge
     }
 
     enum Failure: LocalizedError {
@@ -37,6 +42,9 @@ struct ClaudeClient: Sendable {
 
     /// The credential saved on this device: a gateway token if one is saved, otherwise an Anthropic API key.
     static func saved(endpoint: String, model: String) -> ClaudeClient? {
+        if endpoint == genAIBridgeInApp {
+            return ClaudeClient(endpoint: endpoint, credential: .inAppBridge, model: model)
+        }
         if let host = URL(string: endpoint)?.host, ["localhost", "127.0.0.1"].contains(host) {
             return ClaudeClient(endpoint: endpoint, credential: .gateway, model: model)
         }
@@ -66,7 +74,7 @@ struct ClaudeClient: Sendable {
 
     /// Sends one request with a JSON schema for the answer and returns the answer's text.
     func structured(system: String, message: String, schema: [String: Any], effort: String = "low", timeout: TimeInterval = 20) async throws -> String {
-        guard let url = URL(string: endpoint) else { throw Failure.badEndpoint }
+        guard let url = URL(string: credential.isInAppBridge ? ClaudeClient.anthropicEndpoint : endpoint) else { throw Failure.badEndpoint }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = timeout
@@ -81,7 +89,7 @@ struct ClaudeClient: Sendable {
         switch credential {
         case .apiKey(let key): request.setValue(key, forHTTPHeaderField: "x-api-key")
         case .bearer(let token): request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization")
-        case .gateway: break
+        case .gateway, .inAppBridge: break
         }
         if case .gateway = credential {
             // GenAIBridge forwards to Floodgate, which takes the original API version and no beta features.
@@ -92,12 +100,39 @@ struct ClaudeClient: Sendable {
             body["fallbacks"] = "default"
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response): (Data, URLResponse)
+        if case .inAppBridge = credential {
+            (data, response) = try await InAppBridge.send(body)
+        } else {
+            (data, response) = try await URLSession.shared.data(for: request)
+        }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else { throw Failure.http(status: status, body: String(decoding: data.prefix(300), as: UTF8.self)) }
         let decoded = try JSONDecoder().decode(MessagesResponse.self, from: data)
         if decoded.stopReason == "refusal" { throw Failure.refusal }
         guard let text = decoded.content.first(where: { $0.type == "text" })?.text else { throw Failure.missingText }
         return text
+    }
+}
+
+extension ClaudeClient.Credential {
+    var isInAppBridge: Bool {
+        if case .inAppBridge = self { return true }
+        return false
+    }
+}
+
+/// GenAIBridge's client in this process, signed in once with AppleConnect.
+@MainActor
+enum InAppBridge {
+    private static let client = GenAIBridgeClient()
+    private static var signedIn = false
+
+    static func send(_ body: [String: Any]) async throws -> (Data, URLResponse) {
+        if !signedIn {
+            try await client.authenticate()
+            signedIn = true
+        }
+        return try await client.data(for: body, from: .anthropicMessages)
     }
 }

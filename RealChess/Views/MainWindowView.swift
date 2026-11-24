@@ -295,6 +295,7 @@ private struct CoachTab: View {
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                     HStack {
+                        Button("GenAIBridge in this app") { settings.claudeEndpoint = ClaudeClient.genAIBridgeInApp }
                         Button("Use GenAIBridge") { settings.claudeEndpoint = ClaudeClient.genAIBridgeEndpoint }
                         Button("Use Anthropic API") { settings.claudeEndpoint = ClaudeClient.anthropicEndpoint }
                     }
