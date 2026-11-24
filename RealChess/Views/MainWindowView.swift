@@ -161,6 +161,8 @@ private struct CoachTab: View {
     @Environment(AppModel.self) private var model
     @State private var apiKeyDraft = ""
     @State private var hasAPIKey = KeychainStore.read(KeychainStore.anthropicAccount) != nil
+    @State private var hasGatewayToken = KeychainStore.read(KeychainStore.claudeGatewayAccount) != nil
+    @State private var gatewayTokenDraft = ""
     @State private var hasOpenAIKey = RealtimeConversation.hasKey
     @State private var openAIKeyDraft = ""
     @State private var voices: [AVSpeechSynthesisVoice] = SystemCoachVoice.availableVoices()
@@ -285,6 +287,32 @@ private struct CoachTab: View {
                     Text("When not talking live")
                 } footer: {
                     Text("Used when live conversation is off or unavailable. Automatic uses Claude when a key is saved, otherwise the built-in coach; either way the coach only says what the engine has checked.")
+                }
+
+                Section {
+                    Toggle("Claude chooses the coach's moves", isOn: $settings.claudeChoosesMoves)
+                    TextField("Claude endpoint", text: $settings.claudeEndpoint)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                    if hasGatewayToken {
+                        LabeledContent("Gateway token", value: "Saved")
+                        Button("Remove token", role: .destructive) {
+                            KeychainStore.delete(KeychainStore.claudeGatewayAccount)
+                            hasGatewayToken = false
+                        }
+                    } else {
+                        SecureField("Gateway token (instead of an API key)", text: $gatewayTokenDraft)
+                            .textContentType(.password)
+                        Button("Save token") {
+                            hasGatewayToken = KeychainStore.save(gatewayTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines), for: KeychainStore.claudeGatewayAccount)
+                            gatewayTokenDraft = ""
+                        }
+                        .disabled(gatewayTokenDraft.isEmpty)
+                    }
+                } header: {
+                    Text("Claude as the opponent")
+                } footer: {
+                    Text("Stockfish proposes its five best moves; Claude picks one that suits you and says why before playing it. It uses the Claude model above, with the Anthropic key, or with a gateway token sent as a bearer token to the endpoint. If Claude is unavailable, the engine chooses as before.")
                 }
 
                 Section {

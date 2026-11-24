@@ -98,6 +98,8 @@ final class CoachSettings {
         static let realtime = "useRealtimeVoice"
         static let realtimeVoice = "realtimeVoiceName"
         static let realtimeModel = "realtimeModel"
+        static let claudeChoosesMoves = "claudeChoosesMoves"
+        static let claudeEndpoint = "claudeEndpoint"
         static let coachStyle = "coachStyle"
         static let thinkAloud = "thinkAloud"
     }
@@ -143,6 +145,10 @@ final class CoachSettings {
     var useRealtimeVoice: Bool { didSet { defaults.set(useRealtimeVoice, forKey: Keys.realtime) } }
     var realtimeVoiceName: String { didSet { defaults.set(realtimeVoiceName, forKey: Keys.realtimeVoice) } }
     var realtimeModel: String { didSet { defaults.set(realtimeModel, forKey: Keys.realtimeModel) } }
+    /// Claude picks the coach's moves from Stockfish's candidates and says why, instead of the engine choosing alone.
+    var claudeChoosesMoves: Bool { didSet { defaults.set(claudeChoosesMoves, forKey: Keys.claudeChoosesMoves) } }
+    /// Where Claude's Messages API is reached: Anthropic's API, or a gateway that speaks the same API.
+    var claudeEndpoint: String { didSet { defaults.set(claudeEndpoint, forKey: Keys.claudeEndpoint) } }
     var coachStyle: PromptBuilder.CoachStyle { didSet { defaults.set(coachStyle.rawValue, forKey: Keys.coachStyle) } }
     var thinkAloud: ThinkAloud { didSet { defaults.set(thinkAloud.rawValue, forKey: Keys.thinkAloud) } }
     static let realtimeVoices = ["cedar", "ash", "ballad", "echo", "verse", "alloy", "marin", "coral", "sage", "shimmer"]
@@ -213,6 +219,8 @@ final class CoachSettings {
             defaults.set(RealtimeModels.mini, forKey: Keys.realtimeModel)
             defaults.set(true, forKey: "realtimeMiniSet")
         }
+        claudeChoosesMoves = defaults.bool(forKey: Keys.claudeChoosesMoves)
+        claudeEndpoint = defaults.string(forKey: Keys.claudeEndpoint) ?? ClaudeClient.anthropicEndpoint
         coachStyle = PromptBuilder.CoachStyle(rawValue: defaults.string(forKey: Keys.coachStyle) ?? "") ?? .grandmaster
         thinkAloud = ThinkAloud(rawValue: defaults.string(forKey: Keys.thinkAloud) ?? "") ?? .importantMoves
     }
@@ -223,6 +231,8 @@ final class CoachSettings {
 enum KeychainStore {
     static let service = "com.emanuelapple.RealChess"
     static let anthropicAccount = "anthropic-api-key"
+    /// A bearer token for a gateway in front of the Messages API, used instead of an Anthropic API key.
+    static let claudeGatewayAccount = "claude-gateway-token"
     static let openAIAccount = "openai-api-key"
 
     static func read(_ account: String) -> String? {

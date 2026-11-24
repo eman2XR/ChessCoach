@@ -1,0 +1,90 @@
+import CoachCore
+import Foundation
+
+/// A Messages API request with a configurable endpoint: Anthropic's API with an API key, or a gateway that speaks
+/// the same API with a bearer token. Swift has no official Anthropic SDK, so this uses plain HTTPS.
+struct ClaudeClient: Sendable {
+    static let anthropicEndpoint = "https://api.anthropic.com/v1/messages"
+
+    enum Credential: Sendable {
+        case apiKey(String)
+        case bearer(String)
+    }
+
+    enum Failure: LocalizedError {
+        case badEndpoint
+        case http(status: Int, body: String)
+        case refusal
+        case missingText
+
+        var errorDescription: String? {
+            switch self {
+            case .badEndpoint: "The Claude endpoint address is invalid."
+            case .http(let status, let body): "Claude returned status \(status): \(body)"
+            case .refusal: "Claude declined to answer."
+            case .missingText: "Claude's response had no text."
+            }
+        }
+    }
+
+    let endpoint: String
+    let credential: Credential
+    let model: String
+
+    /// The credential saved on this device: a gateway token if one is saved, otherwise an Anthropic API key.
+    static func saved(endpoint: String, model: String) -> ClaudeClient? {
+        if let token = KeychainStore.read(KeychainStore.claudeGatewayAccount), !token.isEmpty {
+            return ClaudeClient(endpoint: endpoint, credential: .bearer(token), model: model)
+        }
+        if let key = KeychainStore.read(KeychainStore.anthropicAccount), !key.isEmpty {
+            return ClaudeClient(endpoint: endpoint, credential: .apiKey(key), model: model)
+        }
+        return nil
+    }
+
+    private struct MessagesResponse: Decodable {
+        struct Block: Decodable {
+            let type: String
+            let text: String?
+        }
+
+        let content: [Block]
+        let stopReason: String?
+
+        enum CodingKeys: String, CodingKey {
+            case content
+            case stopReason = "stop_reason"
+        }
+    }
+
+    /// Sends one request with a JSON schema for the answer and returns the answer's text.
+    func structured(system: String, message: String, schema: [String: Any], effort: String = "low", timeout: TimeInterval = 20) async throws -> String {
+        guard let url = URL(string: endpoint) else { throw Failure.badEndpoint }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = timeout
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        switch credential {
+        case .apiKey(let key): request.setValue(key, forHTTPHeaderField: "x-api-key")
+        case .bearer(let token): request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization")
+        }
+        request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
+        request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
+        let body: [String: Any] = [
+            "model": model,
+            "max_tokens": 16000,
+            "system": [["type": "text", "text": system]],
+            "messages": [["role": "user", "content": message]],
+            "output_config": ["effort": effort, "format": ["type": "json_schema", "schema": schema]],
+            "fallbacks": "default",
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { throw Failure.http(status: status, body: String(decoding: data.prefix(300), as: UTF8.self)) }
+        let decoded = try JSONDecoder().decode(MessagesResponse.self, from: data)
+        if decoded.stopReason == "refusal" { throw Failure.refusal }
+        guard let text = decoded.content.first(where: { $0.type == "text" })?.text else { throw Failure.missingText }
+        return text
+    }
+}

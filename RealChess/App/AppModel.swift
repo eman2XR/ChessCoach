@@ -584,8 +584,15 @@ final class AppModel {
         var uci = precomputed
         var gift = false
         var trained = false
+        // With the option on, Claude picks among Stockfish's candidates and says why, so it knows its own move.
+        var claudeSay: String?
+        if settings.claudeChoosesMoves, let chosen = await claudeChoosesMove() {
+            uci = chosen.uci
+            claudeSay = chosen.say
+            trained = true
+        }
         // In a practice game the training opponent gets the first say, even over a reply chosen in advance.
-        if let theme = activeLesson?.trainerTheme, let move = await trainerMove(theme: theme) {
+        if claudeSay == nil, let theme = activeLesson?.trainerTheme, let move = await trainerMove(theme: theme) {
             uci = move.uci
             gift = move.gift
             trained = true
@@ -604,6 +611,7 @@ final class AppModel {
             playBestNext = false
             playingBest = true
             gameLog.append("Best move on request: \(best) instead of \(uci ?? "none")")
+            if best != uci { claudeSay = nil }
             uci = best
             gift = false
         }
@@ -614,10 +622,16 @@ final class AppModel {
             gameLog.append("Mate: played \(mating), mate in \(moves), instead of \(uci ?? "none")")
             uci = mating
             gift = false
+            claudeSay = nil
         }
         var thoughtAloud = false
-        // A chance left on purpose isn't talked about, or the coach would give it away.
-        if let uci, !gift, coach.conversationOn, playingBest || shouldThinkAloud(about: uci) {
+        if let say = claudeSay {
+            // Claude's own reason for the move it chose, said before it is played.
+            await coach.say(say)
+            thoughtAloud = true
+            lastThinkAloudPly = game.moves.count
+        } else if let uci, !gift, coach.conversationOn, playingBest || shouldThinkAloud(about: uci) {
+            // A chance left on purpose isn't talked about, or the coach would give it away.
             await thinkAloud(before: uci, showingBest: playingBest)
             thoughtAloud = true
             lastThinkAloudPly = game.moves.count
@@ -1764,6 +1778,39 @@ final class AppModel {
         }
         let data = (try? JSONSerialization.data(withJSONObject: result)) ?? Data()
         return String(decoding: data, as: UTF8.self)
+    }
+
+    /// Claude's pick from Stockfish's top five, with what it says before playing it. Nil when Claude isn't set up,
+    /// fails, or the engine has a forced mate (which is always played).
+    private func claudeChoosesMove() async -> (uci: String, say: String)? {
+        guard let client = ClaudeClient.saved(endpoint: settings.claudeEndpoint, model: settings.claudeModel) else {
+            gameLog.append("Claude chooses moves is on, but no Claude credential is saved; the engine chooses")
+            return nil
+        }
+        guard let analysis = await analysis(of: game.fen, multiPV: 5) else { return nil }
+        if case .mate(let moves)? = analysis.best?.score, moves > 0, moves <= 3 { return nil }
+        let candidates = CoachMoveChoice.candidates(from: analysis)
+        guard candidates.count > 1 else { return nil }
+        let message = CoachMoveChoice.message(notes: PerspectiveRewriter.labeled(gameNotesText(), coach: game.playerSide.opponent),
+                                              candidates: candidates, studentRating: library.latestChessComRating ?? settings.adaptiveRating,
+                                              theme: activeLesson?.trainerTheme)
+        let started = Date.now
+        do {
+            let text = try await client.structured(system: CoachMoveChoice.system, message: message,
+                                                   schema: CoachMoveChoice.jsonSchema(for: candidates))
+            let choice = try JSONDecoder().decode(CoachMoveChoice.Choice.self, from: Data(text.utf8))
+            let seconds = String(format: "%.1f", Date.now.timeIntervalSince(started))
+            guard let picked = CoachMoveChoice.chosen(choice, from: candidates) else {
+                gameLog.append("Claude chose \(choice.move), which isn't a candidate; the engine chooses")
+                return nil
+            }
+            let rank = (candidates.firstIndex { $0.uci == picked.uci } ?? 0) + 1
+            gameLog.append("Claude chose \(picked.san), candidate \(rank) of \(candidates.count), in \(seconds) s: \(choice.say)")
+            return (picked.uci, choice.say)
+        } catch {
+            gameLog.append("Claude couldn't choose a move (\(error.localizedDescription)); the engine chooses")
+            return nil
+        }
     }
 
     /// Whether the opponent should think its move through out loud: always, never, or for moves that matter.
