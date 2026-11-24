@@ -265,7 +265,7 @@ final class RealtimeConversation {
                         "input": [
                             "format": ["type": "audio/pcm", "rate": 24_000],
                             "transcription": ["model": "gpt-4o-mini-transcribe"],
-                            "turn_detection": ["type": "semantic_vad", "eagerness": "low", "create_response": true, "interrupt_response": true],
+                            "turn_detection": ["type": "semantic_vad", "eagerness": "medium", "create_response": true, "interrupt_response": true],
                         ],
                         "output": [
                             "format": ["type": "audio/pcm", "rate": 24_000],
@@ -598,6 +598,13 @@ final class RealtimeConversation {
         try? await send(["type": "response.create"])
         responseActive = true
         state = .thinking
+        let reply = replyNumber
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard let self, self.replyNumber == reply, self.isConnected else { return }
+            self.gameLog.append("Conversation: no reply 5 seconds after a tool call; asking again")
+            try? await self.send(["type": "response.create"])
+        }
     }
 
     /// Finds square names such as "f3" in what the coach has said so far and reports new ones.

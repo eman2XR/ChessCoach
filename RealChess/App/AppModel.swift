@@ -599,6 +599,14 @@ final class AppModel {
         if uci == nil {
             uci = await engine.chooseMove(fen: game.fen, elo: opponentElo, movetimeMs: opponentThinkTime)
         }
+        var playingBest = false
+        if playBestNext, let best = await analysis(of: game.fen, multiPV: 1)?.best?.moves.first {
+            playBestNext = false
+            playingBest = true
+            gameLog.append("Best move on request: \(best) instead of \(uci ?? "none")")
+            uci = best
+            gift = false
+        }
         // Playing at the student's level never means passing up a forced mate: a coach who skips one and then
         // denies it makes no sense.
         if let best = await analysis(of: game.fen, multiPV: 1)?.best, case .mate(let moves) = best.score, moves > 0, moves <= 3,
@@ -609,8 +617,8 @@ final class AppModel {
         }
         var thoughtAloud = false
         // A chance left on purpose isn't talked about, or the coach would give it away.
-        if let uci, !gift, coach.conversationOn, shouldThinkAloud(about: uci) {
-            await thinkAloud(before: uci)
+        if let uci, !gift, coach.conversationOn, playingBest || shouldThinkAloud(about: uci) {
+            await thinkAloud(before: uci, showingBest: playingBest)
             thoughtAloud = true
             lastThinkAloudPly = game.moves.count
         }
@@ -846,6 +854,12 @@ final class AppModel {
         case "open_menu":
             menuRequested += 1
             return ["done": "opening the menu beside the board"]
+        case "play_best_move":
+            // The student wants to see what the engine would do: the coach's next move is its strongest, and it says why.
+            playBestNext = true
+            return ["done": game.isPlayerTurn
+                ? "after the student moves, you will play your strongest move and explain what it does"
+                : "you will play your strongest move now and explain what it does"]
         default:
             return ["not_possible": "that isn't something I can do"]
         }
@@ -913,6 +927,8 @@ final class AppModel {
     @ObservationIgnored private var lastThinkAloudPly = -100
     @ObservationIgnored private var lastReport: (fen: String, date: Date)?
     @ObservationIgnored private var lastShownMove: (key: String, date: Date)?
+    /// The student asked to see the engine's move: the coach's next move is its strongest.
+    @ObservationIgnored private var playBestNext = false
     /// The coach's explanation of the student's last move, for when they ask why it was good or bad.
     @ObservationIgnored private var lastStudentMoveWhy: (ply: Int, facts: [String])?
     @ObservationIgnored private var knowledge: KnowledgeBase = .empty
@@ -1671,9 +1687,9 @@ final class AppModel {
                   "note": ["type": "string", "description": "The note, for example \"Wants to reach 1300 in blitz by spring.\""],
                   "kind": ["type": "string", "enum": ["goal", "struggle", "preference", "said"], "description": "What kind of note it is."],
               ], "required": ["note"]]),
-        .init(name: "app_action", description: "Does what the student asks of the app: start a new game, take back their last move, replay the last move, give a hint, go to the next lesson or position, end the lesson, show the answer to a puzzle, play on from a lesson position, or open the menu.",
+        .init(name: "app_action", description: "Does what the student asks of the app: start a new game, take back their last move, replay the last move, give a hint, go to the next lesson or position, end the lesson, show the answer to a puzzle, play on from a lesson position, open the menu, or play your strongest move next (play_best_move) when the student wants to see what the engine would do.",
               parameters: ["type": "object", "properties": [
-                  "action": ["type": "string", "enum": ["new_game", "undo", "replay", "hint", "next", "end_lesson", "show_answer", "play_on", "open_menu"]],
+                  "action": ["type": "string", "enum": ["new_game", "undo", "replay", "hint", "next", "end_lesson", "show_answer", "play_on", "open_menu", "play_best_move"]],
               ], "required": ["action"]]),
         .init(name: "show_move", description: "Shows a move on the board with an arrow and by playing it out briefly. Use it whenever you suggest a move.",
               parameters: ["type": "object", "properties": [
@@ -1695,7 +1711,7 @@ final class AppModel {
             result = puzzleFacts()
         case "best_moves":
             if fen == game.fen, !game.isPlayerTurn, game.outcome == nil {
-                result = ["error": "It is your turn as the student's opponent. Don't reveal your own next move; talk about the idea or the danger instead."]
+                result = ["error": "It is your turn as the student's opponent. Don't reveal your own next move; talk about the idea or the danger instead. If the student asks you to play your strongest move so they can see it, call app_action with play_best_move."]
             } else {
                 result = await bestMoveFacts(in: fen)
             }
@@ -1770,7 +1786,7 @@ final class AppModel {
 
     /// The opponent weighs its move out loud, then the move is played. Stockfish has already chosen the move; the
     /// voice explains the choice and the alternatives it passed over.
-    private func thinkAloud(before uci: String) async {
+    private func thinkAloud(before uci: String, showingBest: Bool = false) async {
         let fen = game.fen
         guard let before = Snapshot(fen: fen), let san = SANFormatter.san(for: uci, from: fen) else { return }
         var facts: [String: Any] = [
@@ -1818,7 +1834,9 @@ final class AppModel {
         var pick = Double.random(in: 0..<pool.map(\.1).reduce(0, +))
         let style = pool.first { pick -= $0.1; return pick < 0 }?.0 ?? .reason
         lastThinkStyle = style
-        let instruction = style.instruction
+        let instruction = showingBest
+            ? "The student asked to see your strongest move. Say that this is the move you'd play at full strength, then explain exactly what it does and what it threatens, from the facts, so they see the problem. Three short sentences at most."
+            : style.instruction
         let recent = coach.recentTexts.suffix(3).map { "\"\($0.prefix(90))\"" }.joined(separator: ", ")
         let message = "[Think] It's your turn to move. You have decided to play this move: \(Self.sentence(facts)). Think out loud before you play it. \(instruction) "
             + "Name every move in words so it can be drawn on the board. Use fresh, specific wording about this position: never say \"weighing\", \"options\", \"flashy\", \"simple\" or \"straightforward\", and don't reuse the phrasing of your recent lines (\(recent)). "
