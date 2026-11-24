@@ -264,9 +264,13 @@ final class CoachSession {
         switch moment.kind {
         case .playerMove:
             guard let quality = moment.assessment?.quality else { return "The student just played \(words)." }
-            let tone = quality.severity >= 2
-                ? "It was not a good move: don't praise it or open with \"nice\" or \"good\"; say kindly what it missed."
-                : "It was a good move."
+            let tone: String = switch quality {
+            case .great: "A great find, the only good move here: praise it warmly and say what made it strong."
+            case .best: "Stockfish's top choice: give real praise, with the reason it works if there is one."
+            case .excellent, .book: "A strong move: a short, genuine word of praise fits."
+            case .good: "A decent move."
+            default: "It was not a good move: don't praise it or open with \"nice\" or \"good\"; say kindly what it missed."
+            }
             return "The student just played \(words). Stockfish's verdict: \(quality.title.lowercased()). \(tone)"
         case .opponentMove:
             return "You, the coach, just played \(words). This is about your own move and the position after it; the student hasn't moved, so don't praise the student for it."

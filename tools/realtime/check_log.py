@@ -11,7 +11,8 @@ import chess
 
 PRAISE = re.compile(r"^(nice|good|great|well (played|done)|excellent|lovely|solid)\b", re.I)
 PIECE_WORDS = {"knight": "N", "bishop": "B", "rook": "R", "queen": "Q", "king": "K", "pawn": ""}
-ANNOUNCE = re.compile(r"(?:I(?:'ll| will)? play|I play|I'll go with|So,? I play|I'm going to play|I'll take with)\s+(?:my\s+)?"
+# "I play X" announces a move; "If I play X" or "I could play X" only weighs a candidate.
+ANNOUNCE = re.compile(r"(?<!If )(?<!if )(?<!could )(?:I(?:'ll| will)? play|I play|I'll go with|So,? I play|I'm going to play|I'll take with)\s+(?:my\s+)?"
                       r"(knight|bishop|rook|queen|king|pawn)\s+(?:from\s+[a-h][1-8]\s+)?(to|takes(?: on)?)\s+([a-h][1-8])", re.I)
 LINE = re.compile(r"^(\d+:\d+:\d+[\s\u202f][AP]M) (.*)$")
 MOVE = re.compile(r"^\d+\. (Player|Opponent): (\S+) \((\w+)\)\. Position after: (.+)$")

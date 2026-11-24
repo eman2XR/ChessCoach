@@ -79,11 +79,17 @@ public struct CoachPolicy: Sendable {
         let since = memory.plies(since: topic, at: ply) ?? Int.max
 
         if topic.hasPrefix("praise") {
+            let sincePraise = memory.plies(since: "praise", at: ply) ?? Int.max
+            // A great find or a winning tactic is always worth a word, just never twice in a row.
+            if topic == "praise:only_move" || topic == "praise:tactic" {
+                return sincePraise < 2 ? .silent : .speak
+            }
             guard verbosity != .quiet else { return .silent }
-            let familyGap = topic == "praise:only_move" ? 6 : (verbosity == .chatty ? 4 : 8)
-            if (memory.plies(since: "praise", at: ply) ?? Int.max) < familyGap { return .silent }
-            if memory.spoke(within: 2, of: ply) { return .silent }
-            return since < 16 ? .silent : .speak
+            let familyGap = verbosity == .chatty ? 3 : 5
+            if sincePraise < familyGap { return .silent }
+            // The plain "top choice" praise is the most common, so it comes less often than praise with a reason.
+            if topic == "praise:best", sincePraise < familyGap * 2 { return .silent }
+            return since < 10 ? .silent : .speak
         }
 
         switch brief.quality {

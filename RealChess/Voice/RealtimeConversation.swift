@@ -89,7 +89,10 @@ final class RealtimeConversation {
     /// The spoken message being played in the current reply. The model sometimes says the same thing twice as
     /// two messages in one reply; only the first is played.
     @ObservationIgnored private var spokenItemID: String?
-    @ObservationIgnored private var droppedRepeat = false
+    @ObservationIgnored private var firstItemText = ""
+    @ObservationIgnored private var playedItems: Set<String> = []
+    @ObservationIgnored private var droppedItems: Set<String> = []
+    @ObservationIgnored private var heldItem: (id: String, text: String, audio: [Data])?
     /// Speaks text with the fallback voice when live audio can't be played.
     @ObservationIgnored var fallbackSpeaker: ((String) async -> Void)?
     @ObservationIgnored private var pendingCalls: [(id: String, name: String, arguments: String)] = []
@@ -309,6 +312,35 @@ final class RealtimeConversation {
     @ObservationIgnored private var appMessageRole = "system"
     @ObservationIgnored private var lastAppMessage: String?
 
+    private func playChunk(_ chunk: Data) {
+        let played = audio.play(chunk)
+        if replyAudioStart == nil { replyAudioStart = Date() }
+        if replyAudioBytes == 0 {
+            gameLog.append("Conversation: reply audio started, engine \(audio.isRunning ? "running" : "stopped"), played \(played)")
+        }
+        replyAudioBytes += chunk.count
+        if !played { replyAudible = false }
+        state = .speaking
+    }
+
+    /// Plays a held second message if it says something new, or drops it and ends the reply if it repeats the first.
+    private func decideHeldItem() {
+        guard let held = heldItem else { return }
+        heldItem = nil
+        let first = String(firstItemText.prefix(160))
+        let opening = String(held.text.prefix(60))
+        let repeats = ReplyVerifier.similarity(first, opening) >= 0.45 || (!opening.isEmpty && first.localizedCaseInsensitiveContains(opening.prefix(25)))
+        if repeats {
+            droppedItems.insert(held.id)
+            gameLog.append("Conversation: dropped a second message that repeated the first")
+            Task { try? await send(["type": "response.cancel"]) }
+        } else {
+            playedItems.insert(held.id)
+            coachText += " " + held.text
+            held.audio.forEach(playChunk)
+        }
+    }
+
     private func sendMessage(_ text: String) async {
         do {
             lastAppMessage = text
@@ -317,7 +349,12 @@ final class RealtimeConversation {
                 "item": ["type": "message", "role": appMessageRole, "content": [["type": "input_text", "text": text]]],
             ])
             nextReplyIsBoardComment = text.hasPrefix("[Board]")
-            if text.hasPrefix("[Say]") {
+            if text.hasPrefix("[Think]") {
+                // Thinking out loud before a move: one message, ending on exactly the chosen move.
+                try await send(["type": "response.create", "response": [
+                    "instructions": "\(instructions)\n\nRight now you are about to play a move, given in the last system message. Think out loud about it as that message asks, in one single message, and end by naming exactly that move in words. Don't name any other move as the one you play, and don't talk about earlier moves.",
+                ]])
+            } else if text.hasPrefix("[Say]") {
                 // A scripted line is read as the coach's own words, and nothing is added to it.
                 let words = text.dropFirst("[Say]".count).trimmingCharacters(in: .whitespaces)
                 try await send(["type": "response.create", "response": [
@@ -393,7 +430,10 @@ final class RealtimeConversation {
         case "response.created":
             responseActive = true
             spokenItemID = nil
-            droppedRepeat = false
+            firstItemText = ""
+            playedItems = []
+            droppedItems = []
+            heldItem = nil
             replyIsBoardComment = nextReplyIsBoardComment
             nextReplyIsBoardComment = false
             coachText = ""
@@ -408,37 +448,37 @@ final class RealtimeConversation {
             onSquaresMentioned?("")
             state = .thinking
         case "response.output_audio.delta", "response.audio.delta":
-            if let item = event["item_id"] as? String {
-                if spokenItemID == nil { spokenItemID = item }
-                if item != spokenItemID {
-                    // A second spoken message in the same reply repeats the first; stop the reply here.
-                    if !droppedRepeat {
-                        droppedRepeat = true
-                        gameLog.append("Conversation: dropped a second spoken message in one reply")
-                        Task { try? await send(["type": "response.cancel"]) }
-                    }
-                    break
-                }
+            guard let delta = event["delta"] as? String, let chunk = Data(base64Encoded: delta) else { break }
+            let item = event["item_id"] as? String ?? spokenItemID ?? "reply"
+            if spokenItemID == nil {
+                spokenItemID = item
+                playedItems.insert(item)
             }
-            if replyStalled { break }
-            if let delta = event["delta"] as? String, let chunk = Data(base64Encoded: delta) {
-                let played = audio.play(chunk)
-                if replyAudioStart == nil { replyAudioStart = Date() }
-                if replyAudioBytes == 0 {
-                    gameLog.append("Conversation: reply audio started, engine \(audio.isRunning ? "running" : "stopped"), played \(played)")
-                }
-                replyAudioBytes += chunk.count
-                if !played { replyAudible = false }
-                state = .speaking
+            if droppedItems.contains(item) || replyStalled { break }
+            if playedItems.contains(item) {
+                playChunk(chunk)
+            } else if heldItem == nil || heldItem?.id == item {
+                // A further message in the same reply waits until its first words show whether it repeats the first.
+                heldItem = (item, heldItem?.text ?? "", (heldItem?.audio ?? []) + [chunk])
             }
         case "response.output_audio_transcript.delta", "response.audio_transcript.delta":
-            if let item = event["item_id"] as? String, let spoken = spokenItemID, item != spoken { break }
-            if let delta = event["delta"] as? String {
+            guard let delta = event["delta"] as? String else { break }
+            let item = event["item_id"] as? String ?? spokenItemID ?? "reply"
+            if playedItems.contains(item) || spokenItemID == nil {
+                if item == spokenItemID || spokenItemID == nil { firstItemText += delta }
                 coachText += delta
                 noteSquares(in: coachText)
+            } else if heldItem?.id == item {
+                heldItem?.text += delta
+                if (heldItem?.text.count ?? 0) >= 40 { decideHeldItem() }
             }
         case "response.output_audio_transcript.done", "response.audio_transcript.done":
-            if let item = event["item_id"] as? String, let spoken = spokenItemID, item != spoken { break }
+            let item = event["item_id"] as? String ?? spokenItemID ?? "reply"
+            if heldItem?.id == item {
+                heldItem?.text = event["transcript"] as? String ?? heldItem?.text ?? ""
+                decideHeldItem()
+            }
+            guard playedItems.contains(item) || spokenItemID == nil else { break }
             let said = (event["transcript"] as? String ?? coachText).trimmingCharacters(in: .whitespacesAndNewlines)
             replySaid = said
             if !said.isEmpty {
@@ -453,6 +493,7 @@ final class RealtimeConversation {
                 pendingCalls.append((id, name, event["arguments"] as? String ?? "{}"))
             }
         case "response.done":
+            if heldItem != nil { decideHeldItem() }
             responseActive = false
             if !pendingCalls.isEmpty {
                 await runPendingCalls()

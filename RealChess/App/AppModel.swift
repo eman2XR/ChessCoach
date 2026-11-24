@@ -1689,7 +1689,7 @@ final class AppModel {
         lastThinkStyle = style
         let instruction = style.instruction
         let recent = coach.recentTexts.suffix(3).map { "\"\($0.prefix(90))\"" }.joined(separator: ", ")
-        let message = "[Board] It's your turn to move. You have decided to play this move: \(Self.sentence(facts)). Think out loud before you play it. \(instruction) "
+        let message = "[Think] It's your turn to move. You have decided to play this move: \(Self.sentence(facts)). Think out loud before you play it. \(instruction) "
             + "Name every move in words so it can be drawn on the board. Use fresh, specific wording about this position: never say \"weighing\", \"options\", \"flashy\", \"simple\" or \"straightforward\", and don't reuse the phrasing of your recent lines (\(recent)). "
             + "Say it once, as a single message. Don't call tools; the move is played as you finish."
         await coach.thinkAloud(message)

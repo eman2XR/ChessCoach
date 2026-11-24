@@ -150,6 +150,17 @@ struct CoachMemoryTests {
         #expect(notebook.recentTips(now: now) == ["strategy:connect_rooks"])
     }
 
+    @Test func aGreatFindIsAlwaysPraised() {
+        var memory = CoachMemory()
+        memory.record(topic: "threat:e4", ply: 20, unprompted: true)
+        var brief = CoachBrief(kind: .playerMove, situation: "The student found the only good move.")
+        brief.topic = "praise:only_move"
+        brief.isConcrete = true
+        #expect(CoachPolicy(verbosity: .normal).decide(brief, memory: memory, ply: 21) == .speak)
+        memory.record(topic: "praise:only_move", ply: 21, unprompted: true)
+        #expect(CoachPolicy(verbosity: .normal).decide(brief, memory: memory, ply: 22) == .silent)
+    }
+
     @Test func memorySummaryMentionsWhatTheStudentSaid() {
         var notebook = CoachNotebook()
         notebook.remember("Wants to stop losing on time.", kind: .goal)

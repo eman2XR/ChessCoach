@@ -344,6 +344,11 @@ public struct BriefBuilder: Sendable {
             brief.facts.append("Good. \(pawn) takes space in the center.")
             brief.highlights = [refs.add(to, phrase: afterDescriber.piece(at: to), role: .idea)]
             brief.topic = "praise:center"
+        } else if moment.assessment?.quality == .best {
+            // A strong move with no single headline reason still deserves to be noticed.
+            brief.facts.append("Good move. That's exactly what Stockfish would play here.")
+            brief.highlights = [refs.add(to, phrase: afterDescriber.piece(at: to), role: .idea)]
+            brief.topic = "praise:best"
         } else {
             return
         }
