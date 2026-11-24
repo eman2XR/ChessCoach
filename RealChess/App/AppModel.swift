@@ -583,6 +583,7 @@ final class AppModel {
         if let uci, !gift, coach.conversationOn, shouldThinkAloud(about: uci) {
             await thinkAloud(before: uci)
             thoughtAloud = true
+            lastThinkAloudPly = game.moves.count
         }
         skipNextOpponentComment = thoughtAloud
         leftChanceOnPurpose = gift
@@ -875,6 +876,7 @@ final class AppModel {
     }
 
     @ObservationIgnored private var lastGiftPly = -100
+    @ObservationIgnored private var lastThinkAloudPly = -100
     @ObservationIgnored private var leftChanceOnPurpose = false
 
     /// What the student's opponents played in each early position of their chess.com games, by position.
@@ -1652,8 +1654,10 @@ final class AppModel {
             let check = before.applying(uci: uci)?.isInCheck(before.sideToMove.opponent) ?? false
             let tactic = TacticsDetector.motifs(for: uci, in: before).contains { $0.kind != .capture && $0.kind != .check }
             let answeringThreat = priorThreatUCI != nil || before.isInCheck(before.sideToMove)
-            // Not like clockwork: most moves that matter, and now and then a quiet one.
-            return capture || check || tactic || answeringThreat ? Double.random(in: 0..<1) < 0.75 : Double.random(in: 0..<1) < 0.12
+            // Not like clockwork, and not on every move: a third of the moves that matter, rarely a quiet one, and
+            // never on two moves in a row.
+            guard game.moves.count - lastThinkAloudPly > 2 else { return false }
+            return capture || check || tactic || answeringThreat ? Double.random(in: 0..<1) < 0.33 : Double.random(in: 0..<1) < 0.05
         }
     }
 

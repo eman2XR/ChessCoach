@@ -45,6 +45,10 @@ public struct CoachMoment: Codable, Sendable {
     public var fen: String
     /// The position before the last move, when there was one.
     public var fenBefore: String?
+    /// Whether the last move was one anyone would make: a recapture, getting out of check, or saving an attacked piece.
+    public var isObviousMove = false
+    /// The student's move took a piece that was free, so it gets a short word rather than big praise.
+    public var tookFreePiece = false
     /// The last move in engine notation.
     public var lastMoveUCI: String?
     public var opening: OpeningInfo?

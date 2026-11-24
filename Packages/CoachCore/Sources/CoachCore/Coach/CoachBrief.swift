@@ -289,6 +289,12 @@ public struct BriefBuilder: Sendable {
                 brief.suggestionFEN = fenBefore
             }
             brief.habit = brief.topic.map(Self.habit(for:))
+        case .great where moment.isObviousMove:
+            // The only good move, but an obvious one, such as a recapture: nothing to praise.
+            brief.situation = "The student made a natural move."
+        case .great where moment.tookFreePiece:
+            brief.situation = "The student took a piece that was free."
+            brief.topic = "praise:free_piece"
         case .great:
             brief.situation = "The student found the only good move."
             brief.topic = "praise:only_move"
@@ -300,7 +306,7 @@ public struct BriefBuilder: Sendable {
             }
         case .book, .best, .excellent, .good:
             brief.situation = "The student played a good move."
-            describePraise(moment, into: &brief, refs: &refs)
+            if !moment.isObviousMove, !moment.tookFreePiece { describePraise(moment, into: &brief, refs: &refs) }
         }
     }
 
@@ -346,7 +352,9 @@ public struct BriefBuilder: Sendable {
             brief.topic = "praise:center"
         } else if moment.assessment?.quality == .best {
             // A strong move with no single headline reason still deserves to be noticed.
-            brief.facts.append("Good move. That's exactly what Stockfish would play here.")
+            let lines = ["Good move. That's exactly what Stockfish would play here.", "That's the engine's choice too.",
+                         "Exactly right.", "Spot on.", "That's the move."]
+            brief.facts.append(lines[(moment.moveNumber + Int(moment.fen.count)) % lines.count])
             brief.highlights = [refs.add(to, phrase: afterDescriber.piece(at: to), role: .idea)]
             brief.topic = "praise:best"
         } else {

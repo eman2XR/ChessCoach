@@ -208,7 +208,7 @@ public struct MomentBuilder: Sendable {
         var seen = Set<String>()
         mentionable = mentionable.filter { seen.insert($0).inserted }
 
-        return CoachMoment(
+        var moment = CoachMoment(
             kind: inputs.kind,
             playerSide: player,
             sideToMove: snapshot.sideToMove,
@@ -246,6 +246,12 @@ public struct MomentBuilder: Sendable {
             result: inputs.result,
             lessonNotes: inputs.lessonNotes
         )
+        if let fenBefore = inputs.fenBefore, let uci = inputs.lastMoveUCI {
+            moment.isObviousMove = MoveObviousness.isObvious(fenBefore: fenBefore, uci: uci,
+                                                             positionBeforeOpponent: inputs.gameFENs.dropLast(2).last)
+            moment.tookFreePiece = !moment.isObviousMove && MoveObviousness.takesFreePiece(fenBefore: fenBefore, uci: uci)
+        }
+        return moment
     }
 
     // MARK: Themes and tags

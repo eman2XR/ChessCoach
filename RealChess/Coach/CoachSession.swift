@@ -192,6 +192,10 @@ final class CoachSession {
         var brief = BriefBuilder.build(from: moment, recentLines: recentTexts, notation: settings.teachNotation, focus: focus, avoid: avoid)
         let decision = unprompted ? CoachPolicy(verbosity: settings.verbosity).decide(brief, memory: memory, ply: ply) : .speak
         guard decision != .silent else { return }
+        // A coach at the board doesn't talk on every move: unprompted comments are spaced out, unless it matters.
+        let matters = moment.assessment?.quality == .blunder || brief.severity >= 4
+            || brief.topic == "praise:only_move" || brief.topic == "praise:tactic"
+        if unprompted, !matters, memory.spoke(within: 3, of: ply) { return }
         if let topic = brief.topic, topic.hasPrefix("strategy") || topic.hasPrefix("principle") || topic == "hint" {
             let squares = Set(brief.refs.filter { $0.role == .idea || $0.role == .yours }.map(\.square))
             var moves: Set<String> = []
@@ -270,17 +274,23 @@ final class CoachSession {
         let words = SpokenNotation.speak(san: san)
         switch moment.kind {
         case .playerMove:
+            if moment.isObviousMove {
+                return "The student just played \(words), a natural move anyone would make (a recapture, getting out of check, or saving a piece). Don't praise it."
+            }
+            if moment.tookFreePiece {
+                return "The student just played \(words), taking a piece that was free. A few plain words at most; no big praise."
+            }
             guard let quality = moment.assessment?.quality else { return "The student just played \(words)." }
             let tone: String = switch quality {
             case .great: "A great find, the only good move here: praise it warmly and say what made it strong."
-            case .best: "Stockfish's top choice: give real praise, with the reason it works if there is one."
-            case .excellent, .book: "A strong move: a short, genuine word of praise fits."
+            case .best: "Stockfish's top choice: a short word of approval, with the reason if it wasn't routine."
+            case .excellent, .book: "A sound move: a few words of approval at most."
             case .good: "A decent move."
             default: "It was not a good move: don't praise it or open with \"nice\" or \"good\"; say kindly what it missed."
             }
             return "The student just played \(words). Stockfish's verdict: \(quality.title.lowercased()). \(tone)"
         case .opponentMove:
-            return "You, the coach, just played \(words). This is about your own move and the position after it; the student hasn't moved, so don't praise the student for it."
+            return "You, the coach, just played \(words). This is about your own move and the position after it; the student hasn't moved. Don't praise anyone for it, and never call your own move nice or good."
         default:
             return ""
         }

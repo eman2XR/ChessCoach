@@ -80,6 +80,10 @@ final class RealtimeConversation {
     /// Whether the reply being made or played was asked for by a board event rather than by the student.
     @ObservationIgnored private var replyIsBoardComment = false
     @ObservationIgnored private var nextReplyIsBoardComment = false
+    /// Replies the app asked for (a board comment, thinking aloud, a line to say) are one message; a second one only
+    /// says the same thing again in other words.
+    @ObservationIgnored private var replyIsAppPrompted = false
+    @ObservationIgnored private var nextReplyIsAppPrompted = false
     /// Whether this reply's audio could be played; when not, its words are spoken with the system voice.
     @ObservationIgnored private var replyAudible = true
     /// Set when this reply's audio stalled: the rest of it is dropped and its words go to the system voice instead.
@@ -331,7 +335,8 @@ final class RealtimeConversation {
         heldItem = nil
         let first = String(firstItemText.prefix(160))
         let opening = String(held.text.prefix(60))
-        let repeats = ReplyVerifier.similarity(first, opening) >= 0.45 || (!opening.isEmpty && first.localizedCaseInsensitiveContains(opening.prefix(25)))
+        let repeats = replyIsAppPrompted || ReplyVerifier.similarity(first, opening) >= 0.45
+            || (!opening.isEmpty && first.localizedCaseInsensitiveContains(opening.prefix(25)))
         if repeats {
             droppedItems.insert(held.id)
             gameLog.append("Conversation: dropped a second message that repeated the first")
@@ -351,6 +356,7 @@ final class RealtimeConversation {
                 "item": ["type": "message", "role": appMessageRole, "content": [["type": "input_text", "text": text]]],
             ])
             nextReplyIsBoardComment = text.hasPrefix("[Board]")
+            nextReplyIsAppPrompted = ["[Board]", "[Think]", "[Say]"].contains { text.hasPrefix($0) }
             if text.hasPrefix("[Think]") {
                 // Thinking out loud before a move: one message, ending on exactly the chosen move.
                 try await send(["type": "response.create", "response": [
@@ -426,6 +432,7 @@ final class RealtimeConversation {
         case "input_audio_buffer.speech_started":
             audio.flushPlayback()
             nextReplyIsBoardComment = false
+            nextReplyIsAppPrompted = false
             state = .listening
         case "conversation.item.input_audio_transcription.completed":
             let said = (event["transcript"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -442,6 +449,8 @@ final class RealtimeConversation {
             heldItem = nil
             replyIsBoardComment = nextReplyIsBoardComment
             nextReplyIsBoardComment = false
+            replyIsAppPrompted = nextReplyIsAppPrompted
+            nextReplyIsAppPrompted = false
             coachText = ""
             replyAudible = true
             replyStalled = false

@@ -127,7 +127,7 @@ public struct CoachPolicy: Sendable {
         if brief.severity >= 2 {
             switch verbosity {
             case .quiet: return brief.severity >= 4 ? .speak : .silent
-            case .normal: return brief.severity >= 3 || !memory.spoke(within: 2, of: ply) ? .speak : .silent
+            case .normal: return brief.severity >= 3 ? .speak : .silent
             case .chatty: return .speak
             }
         }
