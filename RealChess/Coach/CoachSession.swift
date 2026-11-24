@@ -51,6 +51,9 @@ final class CoachSession {
     /// Tips given in recent sessions, left out so the student hears something new; and a callback when a tip is given.
     @ObservationIgnored var recentTips: () -> Set<String> = { [] }
     @ObservationIgnored var onTip: ((String) -> Void)?
+    /// For a student past the beginner stage: opening basics (centre pawns, developing, castling) go without saying.
+    @ObservationIgnored var skipBasics = false
+    static let basicTopics: Set<String> = ["praise:center", "praise:develop", "praise:castle"]
 
     /// Shows a better move on the board: the move in engine notation and the position it is played from.
     @ObservationIgnored var onShowMove: ((String, String) async -> Void)?
@@ -175,6 +178,10 @@ final class CoachSession {
     }
 
     private func deliver(_ moment: CoachMoment, ply: Int, unprompted: Bool) async {
+        if skipBasics, unprompted, let topic = BriefBuilder.build(from: moment, recentLines: [], notation: settings.teachNotation, focus: focus).topic,
+           Self.basicTopics.contains(topic) || topic.hasPrefix("principle") {
+            return
+        }
         if moment.kind == .playerMove {
             let followed = followsAdvice(moment, ply: ply)
             lastAdvice = nil

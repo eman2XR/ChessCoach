@@ -195,6 +195,7 @@ final class AppModel {
             self?.showGuidance(guidance)
         }
         coach.recentTips = { [weak self] in self?.notebookStore.notebook.recentTips() ?? [] }
+        coach.skipBasics = (library.latestChessComRating ?? settings.adaptiveRating) >= 900
         coach.onTip = { [weak self] topic in self?.notebookStore.update { $0.noteTip(topic) } }
         coach.boardContext = { [weak self] in
             guard let self else { return "" }
@@ -440,10 +441,13 @@ final class AppModel {
         if let focus = focusAreas.randomElement(), Double.random(in: 0..<1) < 0.5 {
             notes.append("While we play, keep one thing in mind: \(focus.tip)")
         }
+        // Past the beginner stage the start of a game needs no opening reminder.
+        if notes.isEmpty, coach.skipBasics { notes.append("Have a good game.") }
         await startGame(side: settings.sidePreference.resolve(), notes: notes)
     }
 
     private func startGame(side: Side, notes: [String], fen: String? = nil, line: [String] = []) async {
+        coach.skipBasics = (library.latestChessComRating ?? settings.adaptiveRating) >= 900
         saveGameIfWorthKeeping()
         gameStarted = true
         thinkTimes = [:]
@@ -2044,6 +2048,7 @@ final class AppModel {
             instructions: PromptBuilder.conversationInstructions(
                 learningNotation: settings.teachNotation, style: settings.coachStyle,
                 memory: notebookStore.notebook.summary(records: library.records, focus: focusAreas)
+                    + (coach.skipBasics ? "\nThey are past the beginner stage: they know opening principles (centre pawns, developing pieces, castling), so keep opening comments light and never explain those basics unless they ask." : "")
             ),
             tools: Self.conversationTools
         )
@@ -2062,57 +2067,6 @@ final class AppModel {
         guard let moment = builder.build(MomentInputs(
             kind: .hint, playerSide: game.playerSide, fen: fen, analysisNow: now, threatAnalysis: threat,
             gameFENs: game.fens, previousOpening: currentOpening, hintLevel: level, recentCoachLines: coach.recentTexts
-        ), profile: profileStore.profile) else { return }
-        await coach.respond(to: moment, ply: game.moves.count)
-    }
-
-    func startListening() async {
-        coach.stopSpeaking()
-        do {
-            try await coach.listener.start()
-        } catch {
-            statusMessage = error.localizedDescription
-            logger.error("Listening failed: \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
-    func stopListeningAndAsk() async {
-        let question = await coach.listener.stop()
-        guard !question.isEmpty else { return }
-        await ask(question)
-    }
-
-    func ask(_ question: String) async {
-        let fen = game.fen
-        let playerToMove = game.isPlayerTurn
-        let now = playerToMove ? await analysis(of: fen, multiPV: 3) : nil
-        var checks: [CandidateCheck] = []
-        if let now {
-            var candidates: [(san: String, uci: String)] = SpokenMoveParser.candidates(in: question, fen: fen).prefix(2).map { ($0.san, $0.uci) }
-            if candidates.isEmpty, let kind = SpokenMoveParser.mentionedPieceKind(in: question) {
-                let moves = game.legalMoves(for: kind)
-                if moves.isEmpty {
-                    await coach.say("Your \(kind.rawValue) can't move right now.")
-                    return
-                }
-                if let best = await engine.analyze(fen: fen, multiPV: 1, movetimeMs: 600, searchMoves: moves)?.best?.moves.first,
-                   let san = SANFormatter.san(for: best, from: fen) {
-                    candidates = [(san, best)]
-                }
-            }
-            for candidate in candidates {
-                guard let afterFEN = fenAfter(candidate.uci, from: fen) else { continue }
-                let after = await analysis(of: afterFEN, multiPV: 1)
-                let assessment = MoveClassifier.assess(before: now, after: after, playedUCI: candidate.uci)
-                let reply = after?.best.flatMap { LineStoryteller.story(fen: afterFEN, uci: $0.moves, score: $0.score) }
-                checks.append(CandidateCheck(san: candidate.san, uci: candidate.uci, assessment: assessment, reply: reply))
-            }
-        }
-        let threat = playerToMove ? await threatAnalysis(of: fen) : nil
-        guard let moment = builder.build(MomentInputs(
-            kind: .question, playerSide: game.playerSide, fen: fen, analysisNow: now, threatAnalysis: threat,
-            gameFENs: game.fens, previousOpening: currentOpening, question: question, candidates: checks,
-            recentCoachLines: coach.recentTexts
         ), profile: profileStore.profile) else { return }
         await coach.respond(to: moment, ply: game.moves.count)
     }

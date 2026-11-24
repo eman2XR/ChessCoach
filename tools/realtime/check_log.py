@@ -61,7 +61,7 @@ def main():
             continue
         if text.startswith("Conversation: dropped a second"):
             problems.append(f"{text[:60]} at {time}")
-        if not text.startswith("Coach (OpenAI realtime): "):
+        if not text.startswith("Coach ("):
             continue
         said = text.split(": ", 1)[1]
         if re.search(r"\bthe (student|coach)\b", said, re.I):

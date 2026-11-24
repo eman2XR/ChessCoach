@@ -283,10 +283,9 @@ struct CoachPanelView: View {
     private var controls: some View {
         HStack(spacing: 6) {
             controlButton("Hint", "lightbulb", disabled: !model.canPlayerMove) { await model.requestHint() }
+            // Questions are asked by talking to the live voice; without it there's nothing to ask.
             if model.coach.conversationOn {
                 microphoneButton
-            } else {
-                askButton
             }
             controlButton("Undo", "arrow.uturn.backward", disabled: !model.canTakeBack) { await model.takeBack() }
             controlButton("Replay", "gobackward", disabled: !model.canReplay) { await model.replayLastMove() }
@@ -368,29 +367,6 @@ struct CoachPanelView: View {
             }
             .accessibilityLabel("Report a problem")
             .accessibilityHint("Tap to save this moment, or hold and describe the problem")
-    }
-
-    private var askButton: some View {
-        VStack(spacing: 4) {
-            Image(systemName: "mic.fill").font(.title3)
-            Text(model.coach.listener.isListening ? "Listening" : "Ask").font(.caption2).lineLimit(1)
-        }
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .padding(.vertical, 6)
-            .background(model.coach.listener.isListening ? AnyShapeStyle(.red.opacity(0.55)) : AnyShapeStyle(.thinMaterial), in: .rect(cornerRadius: 14))
-            .contentShape(.rect(cornerRadius: 14))
-            .hoverEffect()
-            .onLongPressGesture(minimumDuration: 0.15, maximumDistance: 80) {
-            } onPressingChanged: { pressing in
-                Task {
-                    if pressing {
-                        await model.startListening()
-                    } else {
-                        await model.stopListeningAndAsk()
-                    }
-                }
-            }
-            .accessibilityLabel("Hold to ask the coach")
     }
 }
 
