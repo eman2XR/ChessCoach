@@ -41,41 +41,63 @@ struct QualityBadge: View {
     }
 }
 
-/// The player's last move next to Stockfish's top choices in the same position. Tapping a row shows that move on
-/// the board.
+/// A move next to Stockfish's top choices in the same position, for the player's move or the coach's. Scores are
+/// always from the player's side. Tapping a row shows that move on the board.
 struct MoveReviewCard: View {
     @Environment(AppModel.self) private var model
     let review: MoveReview
+    var byCoach = false
+    /// The rating is hidden until the player replies.
+    var held = false
+    /// Switches between the player's last move and the coach's, when both exist.
+    var showsCoach: Binding<Bool>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
-                QualityBadge(quality: review.quality)
+                if !held { QualityBadge(quality: review.quality) }
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("You played \(review.san)")
+                    Text("\(byCoach ? "Coach" : "You") played \(review.san)")
                         .font(.callout.weight(.semibold))
-                    Text(review.rankDescription)
+                    Text(held ? "Rated after your reply" : review.rankDescription)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text("Tap a move to see it")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                if let showsCoach {
+                    Picker("Move", selection: showsCoach) {
+                        Text("You").tag(false)
+                        Text("Coach").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 150)
+                } else {
+                    Text("Tap a move to see it")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
             }
             VStack(spacing: 2) {
-                ForEach(Array(review.options.enumerated()), id: \.offset) { index, option in
-                    row(rank: "\(index + 1)", san: option.san, uci: option.uci, score: option.score,
-                        highlight: option.isPlayed ? review.quality.color : nil)
-                }
-                if review.rank == nil, let score = review.playedScore {
-                    row(rank: "You", san: review.san, uci: review.uci, score: score, highlight: review.quality.color)
+                if !held {
+                    ForEach(Array(review.options.enumerated()), id: \.offset) { index, option in
+                        row(rank: "\(index + 1)", san: option.san, uci: option.uci, score: playerSide(option.score),
+                            highlight: option.isPlayed ? review.quality.color : nil)
+                    }
+                    if review.rank == nil, let score = review.playedScore {
+                        row(rank: byCoach ? "Coach" : "You", san: review.san, uci: review.uci, score: playerSide(score),
+                            highlight: review.quality.color)
+                    }
                 }
                 Spacer(minLength: 0)
             }
         }
         .padding(10)
         .background(.black.opacity(0.12), in: .rect(cornerRadius: 14))
+    }
+
+    /// Scores come from the side that moved; the coach's are turned around so they read from the player's side.
+    private func playerSide(_ score: EngineScore) -> EngineScore {
+        byCoach ? score.negated : score
     }
 
     private func row(rank: String, san: String, uci: String, score: EngineScore, highlight: Color?) -> some View {

@@ -6,6 +6,7 @@ struct CoachPanelView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
     @State private var reportPressed = false
+    @AppStorage("showsCoachMoveRating") private var showsCoachMove = false
 
     /// The panel keeps one size: every part has a fixed slot, and long replies shrink to fit their bubble.
     static let panelSize = CGSize(width: 540, height: 660)
@@ -28,8 +29,8 @@ struct CoachPanelView: View {
             VStack(alignment: .leading, spacing: 0) {
                 if let lesson = model.activeLesson, lesson.kind != .themedGame {
                     lessonCard(lesson)
-                } else if model.settings.rateMoves, let review = model.reviews.last {
-                    MoveReviewCard(review: review)
+                } else if model.settings.rateMoves, model.reviews.last != nil || model.coachReviews.last != nil {
+                    moveRating
                 } else if let lesson = model.activeLesson {
                     lessonCard(lesson)
                 }
@@ -125,6 +126,19 @@ struct CoachPanelView: View {
             return model.coach.conversation.studentText
         }
         return nil
+    }
+
+    /// Stockfish's rating of the player's last move, or of the coach's, with a switch between them.
+    @ViewBuilder private var moveRating: some View {
+        let mine = model.reviews.last
+        let coach = model.coachReviews.last
+        let switchable = mine != nil && coach != nil
+        if let coach, showsCoachMove || mine == nil {
+            MoveReviewCard(review: coach, byCoach: true, held: model.isRatingHeld(coach),
+                           showsCoach: switchable ? $showsCoachMove : nil)
+        } else if let mine {
+            MoveReviewCard(review: mine, showsCoach: switchable ? $showsCoachMove : nil)
+        }
     }
 
     /// What the coach and the game are doing right now.

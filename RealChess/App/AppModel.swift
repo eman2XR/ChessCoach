@@ -120,6 +120,10 @@ final class AppModel {
     private(set) var currentOpening: OpeningInfo?
     /// How each of the player's moves this game compares with Stockfish's top choices.
     private(set) var reviews: [MoveReview] = []
+    /// Stockfish's rating of each of the coach's moves this game.
+    private(set) var coachReviews: [MoveReview] = []
+    /// The coach's move that left a chance on purpose, whose rating waits until the student replies.
+    private(set) var heldCoachRatingPly: Int?
 
     var gameAccuracy: Double? { MoveReviewer.accuracy(of: reviews) }
 
@@ -464,6 +468,8 @@ final class AppModel {
         statusMessage = nil
         coach.reset()
         reviews = []
+        coachReviews = []
+        heldCoachRatingPly = nil
 
         // Practice games can start from a position in the student's own games, or follow an opening line first.
         if let fen, game.start(from: fen, playerSide: side) {
@@ -629,6 +635,7 @@ final class AppModel {
         priorThreatUCI = moment?.threat?.uci.first
         isBusy = false
         turnStartedAt = .now
+        if let opponentMove { rateCoachMove(opponentMove, after: now) }
 
         guard let moment else { return }
         if opponentMove != nil {
@@ -669,6 +676,7 @@ final class AppModel {
         coach.clearGuidance()
         if game.takeBack(plies: 2) {
             reviews.removeAll { $0.ply > game.moves.count }
+            coachReviews.removeAll { $0.ply > game.moves.count }
             boardScene.reset(to: game.placement)
         }
         boardScene.showLastMove(settings.highlightLastMove ? game.moves.last : nil)
@@ -1018,6 +1026,8 @@ final class AppModel {
         coach.focus = nil
         coach.reset()
         reviews = []
+        coachReviews = []
+        heldCoachRatingPly = nil
         analysisCache = [:]
         threatCache = [:]
         hintLevels = [:]
@@ -2166,6 +2176,26 @@ final class AppModel {
         guard let result = await engine.analyze(fen: fen, multiPV: multiPV, movetimeMs: 800) else { return nil }
         analysisCache[fen] = CachedAnalysis(analysis: result, multiPV: multiPV)
         return result
+    }
+
+    /// Rates the coach's move the way the student's moves are rated, while the student thinks. A chance left on
+    /// purpose keeps its rating hidden until the student has replied, so the rating doesn't give it away.
+    private func rateCoachMove(_ move: AppliedMove, after: EngineAnalysis?) {
+        let ply = game.moves.count
+        heldCoachRatingPly = leftChanceOnPurpose ? ply : nil
+        Task {
+            guard let before = await analysis(of: move.fenBefore, multiPV: 3), game.moves.count >= ply,
+                  game.moves.indices.contains(ply - 1), game.moves[ply - 1].uci == move.uci else { return }
+            let terminal = game.moves.count == ply ? game.outcome?.terminal : nil
+            let assessment = MoveClassifier.assess(before: before, after: after, playedUCI: move.uci, terminal: terminal)
+            coachReviews.removeAll { $0.ply >= ply }
+            coachReviews.append(MoveReviewer.review(ply: ply, assessment: assessment, before: before, after: after, terminal: terminal))
+        }
+    }
+
+    /// Whether a coach move's rating is still hidden because the student hasn't replied to it yet.
+    func isRatingHeld(_ review: MoveReview) -> Bool {
+        review.ply == heldCoachRatingPly && game.moves.count == review.ply
     }
 
     private func threatAnalysis(of fen: String) async -> EngineAnalysis? {

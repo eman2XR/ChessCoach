@@ -340,6 +340,29 @@ private struct BoardTab: View {
 private struct HistoryTab: View {
     @Environment(AppModel.self) private var model
 
+    /// One rated move: its number, the move, Stockfish's verdict, and the best move when it was something else.
+    private func reviewRow(_ review: MoveReview) -> some View {
+        HStack(spacing: 12) {
+            Text("\((review.ply + 1) / 2).")
+                .font(.body.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(width: 34, alignment: .trailing)
+            Text(review.san)
+                .font(.body.monospaced().weight(.semibold))
+                .frame(width: 70, alignment: .leading)
+            QualityBadge(quality: review.quality)
+            Spacer()
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(review.rankDescription).font(.callout)
+                if review.rank != 1, let best = review.options.first {
+                    Text("Best was \(best.san), \(SpokenNotation.speak(san: best.san))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -351,31 +374,28 @@ private struct HistoryTab: View {
                             LabeledContent("Accuracy", value: "\(Int(accuracy.rounded()))%")
                         }
                         ForEach(model.reviews.reversed()) { review in
-                            HStack(spacing: 12) {
-                                Text("\((review.ply + 1) / 2).")
-                                    .font(.body.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 34, alignment: .trailing)
-                                Text(review.san)
-                                    .font(.body.monospaced().weight(.semibold))
-                                    .frame(width: 70, alignment: .leading)
-                                QualityBadge(quality: review.quality)
-                                Spacer()
-                                VStack(alignment: .trailing, spacing: 2) {
-                                    Text(review.rankDescription).font(.callout)
-                                    if review.rank != 1, let best = review.options.first {
-                                        Text("Best was \(best.san), \(SpokenNotation.speak(san: best.san))")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
+                            reviewRow(review)
                         }
                     }
                 } header: {
                     Text("Your moves this game")
                 } footer: {
                     Text("Each move is compared with Stockfish's top three choices in the same position. Scores are in pawns from your side: +1.0 means you are about a pawn ahead.")
+                }
+                if !model.coachReviews.isEmpty {
+                    Section {
+                        ForEach(model.coachReviews.reversed()) { review in
+                            if model.isRatingHeld(review) {
+                                LabeledContent("\((review.ply + 1) / 2). \(review.san)", value: "Rated after your reply")
+                            } else {
+                                reviewRow(review)
+                            }
+                        }
+                    } header: {
+                        Text("The coach's moves this game")
+                    } footer: {
+                        Text("The coach plays at your level, so many of its moves are deliberately not Stockfish's best.")
+                    }
                 }
 
                 Section("What was said") {
