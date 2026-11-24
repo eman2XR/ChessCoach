@@ -294,6 +294,10 @@ private struct CoachTab: View {
                     TextField("Claude endpoint", text: $settings.claudeEndpoint)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
+                    HStack {
+                        Button("Use GenAIBridge") { settings.claudeEndpoint = ClaudeClient.genAIBridgeEndpoint }
+                        Button("Use Anthropic API") { settings.claudeEndpoint = ClaudeClient.anthropicEndpoint }
+                    }
                     if hasGatewayToken {
                         LabeledContent("Gateway token", value: "Saved")
                         Button("Remove token", role: .destructive) {
@@ -312,7 +316,7 @@ private struct CoachTab: View {
                 } header: {
                     Text("Claude as the opponent")
                 } footer: {
-                    Text("Stockfish proposes its five best moves; Claude picks one that suits you and says why before playing it. It uses the Claude model above, with the Anthropic key, or with a gateway token sent as a bearer token to the endpoint. If Claude is unavailable, the engine chooses as before.")
+                    Text("Stockfish proposes its five best moves; Claude picks one that suits you and says why before playing it. It uses the Claude model above. GenAIBridge, Apple's internal gateway to Floodgate, needs no key when it runs on this device; the Anthropic API uses the key above. If Claude is unavailable, the engine chooses as before.")
                 }
 
                 Section {

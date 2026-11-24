@@ -5,10 +5,14 @@ import Foundation
 /// the same API with a bearer token. Swift has no official Anthropic SDK, so this uses plain HTTPS.
 struct ClaudeClient: Sendable {
     static let anthropicEndpoint = "https://api.anthropic.com/v1/messages"
+    /// GenAIBridge, Apple's internal local gateway to Floodgate: it signs requests itself, so no key is needed.
+    static let genAIBridgeEndpoint = "http://localhost:11211/api/anthropic/v1/messages"
 
     enum Credential: Sendable {
         case apiKey(String)
         case bearer(String)
+        /// A local gateway that adds its own authentication.
+        case gateway
     }
 
     enum Failure: LocalizedError {
@@ -33,6 +37,9 @@ struct ClaudeClient: Sendable {
 
     /// The credential saved on this device: a gateway token if one is saved, otherwise an Anthropic API key.
     static func saved(endpoint: String, model: String) -> ClaudeClient? {
+        if let host = URL(string: endpoint)?.host, ["localhost", "127.0.0.1"].contains(host) {
+            return ClaudeClient(endpoint: endpoint, credential: .gateway, model: model)
+        }
         if let token = KeychainStore.read(KeychainStore.claudeGatewayAccount), !token.isEmpty {
             return ClaudeClient(endpoint: endpoint, credential: .bearer(token), model: model)
         }
@@ -64,20 +71,26 @@ struct ClaudeClient: Sendable {
         request.httpMethod = "POST"
         request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "content-type")
-        switch credential {
-        case .apiKey(let key): request.setValue(key, forHTTPHeaderField: "x-api-key")
-        case .bearer(let token): request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization")
-        }
-        request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
-        request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "model": model,
             "max_tokens": 16000,
             "system": [["type": "text", "text": system]],
             "messages": [["role": "user", "content": message]],
             "output_config": ["effort": effort, "format": ["type": "json_schema", "schema": schema]],
-            "fallbacks": "default",
         ]
+        switch credential {
+        case .apiKey(let key): request.setValue(key, forHTTPHeaderField: "x-api-key")
+        case .bearer(let token): request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization")
+        case .gateway: break
+        }
+        if case .gateway = credential {
+            // GenAIBridge forwards to Floodgate, which takes the original API version and no beta features.
+            request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        } else {
+            request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
+            request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
+            body["fallbacks"] = "default"
+        }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
