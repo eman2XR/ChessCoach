@@ -300,6 +300,8 @@ final class AppModel {
             boardScene.orient(for: game.playerSide)
             boardScene.reset(to: game.placement)
             refreshBoardDecorations()
+        } else if UserDefaults.standard.string(forKey: "RealChessDemoTrainer") != nil {
+            applyDemoSetupIfRequested()
         } else if !Self.isDemoLaunch, settings.openToPlan, let top = activities.first {
             // The board opens on the most useful thing to work on, with a word about why.
             let greeting = greetingLine()
@@ -579,6 +581,7 @@ final class AppModel {
             thoughtAloud = true
         }
         skipNextOpponentComment = thoughtAloud
+        leftChanceOnPurpose = gift
         guard let uci, let applied = game.play(uci: uci) else {
             logger.error("The engine's move \(uci ?? "none", privacy: .public) was rejected in \(self.game.fen, privacy: .public)")
             gameLog.append("The engine's move \(uci ?? "none") was rejected in \(game.fen)")
@@ -608,6 +611,7 @@ final class AppModel {
         let beforeOpponent = opponentMove.flatMap { analysisCache[$0.fenBefore]?.analysis }
         if let opponentMove {
             lastOpponentFacts = opponentMoveFacts(opponentMove, threat: threat)
+            if leftChanceOnPurpose { lastOpponentFacts["left_a_chance_on_purpose"] = true }
             if coach.conversationOn {
                 coach.conversation.addContext("[Board] Your move: " + Self.sentence(lastOpponentFacts) + "\nBoard now: " + boardText(game.fen))
             }
@@ -624,7 +628,14 @@ final class AppModel {
         guard let moment else { return }
         if opponentMove != nil {
             // When the opponent already explained this move out loud, only a real threat is worth more words.
-            if !skipNextOpponentComment || moment.threat != nil {
+            // A chance left on purpose isn't commented on, so the coach doesn't give it away. In a game that trains
+            // spotting threats, the coach doesn't explain its own threat either: now and then it only asks.
+            let trainsThreats = ["allowed_tactic", "missed_threat", "allowed_mate", "back_rank"].contains(activeLesson?.trainerTheme ?? "")
+            if trainsThreats {
+                if moment.threat != nil, Double.random(in: 0..<1) < 0.4 {
+                    await coach.say(["What does my last move attack?", "Before you move: what am I threatening?", "Look at my last move. What does it want?"].randomElement() ?? "")
+                }
+            } else if !leftChanceOnPurpose, !skipNextOpponentComment || moment.threat != nil {
                 await coach.consider(moment, ply: game.moves.count)
             }
             skipNextOpponentComment = false
@@ -860,6 +871,7 @@ final class AppModel {
     }
 
     @ObservationIgnored private var lastGiftPly = -100
+    @ObservationIgnored private var leftChanceOnPurpose = false
 
     /// What the student's opponents played in each early position of their chess.com games, by position.
     private var opponentBook: [String: [String: Int]] {
@@ -1789,7 +1801,7 @@ final class AppModel {
             "turn": snapshot.sideToMove == student ? "student" : "coach",
             "student_plays": student.rawValue,
             "coach_plays": coach.rawValue,
-            "coach_pieces": pieces(coach),
+            "your_pieces_as_the_coach": pieces(coach),
             "student_pieces": pieces(student),
             "coach_can_capture": coachOptions.captures,
             "student_can_capture": studentOptions.captures,

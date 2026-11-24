@@ -43,7 +43,7 @@ def board_now(fen, coach):
     pieces = board(fen)
     mine = ", ".join(f"{kind} {square}" for square, (color, kind) in sorted(pieces.items()) if color == coach)
     theirs = ", ".join(f"{kind} {square}" for square, (color, kind) in sorted(pieces.items()) if color != coach)
-    return json.dumps({"coach_plays": coach, "coach_pieces": mine, "student_pieces": theirs})
+    return json.dumps({"coach_plays": coach, "your_pieces_as_the_coach": mine, "student_pieces": theirs})
 
 
 async def ask(ws, scenario, instructions):
