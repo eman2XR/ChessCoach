@@ -1,0 +1,64 @@
+{
+ "id": "2026-11-24-finish-won-endgames",
+ "date": "2026-11-24",
+ "title": "Finish the won endgame",
+ "summary": "7 of your last 60 games reached a winning endgame where the win slipped at least once; 2 ended in draws. The winning move was usually a capture or a check.",
+ "theme": "endgame_technique",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "Seven times this week you reached an endgame you were winning and let the win slip at least once; against Jacinto2001 and cobrazkill it ended in a draw. Most of the time the winning move was a capture or a check, and you played a quick king or pawn move instead. When you're ahead in an endgame, take two seconds for every check and capture first, then make the quiet move.",
+ "goal": "Find the best move.",
+ "fen": "8/R4n2/1p2kPp1/6P1/2r1p2P/2P1K3/PP6/8 w - - 1 40",
+ "solution": [
+  "a7e7"
+ ],
+ "explanation": "Rook to e7 is check, and your opponent's king can't take the rook because your pawn on f6 guards it. Wherever the king goes, it leaves the knight on f7 with no defender, and rook takes f7 wins a whole piece. Rook to a6 went after a pawn instead, and the knight got away to d6.",
+ "firstIntro": "From your game against Bangyoy yesterday, move 40: a rook endgame you were winning. You played rook to a6 after about seven seconds. Find a better move.",
+ "played": "Ra6",
+ "examples": [
+  {
+   "fen": "7k/7p/8/p3RP2/1b6/8/4n1PP/6K1 w - - 3 41",
+   "solution": [
+    "e5e2"
+   ],
+   "played": "Kf1",
+   "intro": "From your game against Jacinto2001 on Saturday, move 41. You were winning, and you played king to f1 after six seconds. The game ended in a draw. Find a better move.",
+   "explanation": "Your opponent's knight on e2 had no defender: the bishop on b4 doesn't guard it, so rook takes e2 simply wins it. King to f1 attacked the knight a second time, but your opponent just moved it to d4, and the extra piece was never won."
+  },
+  {
+   "fen": "8/6p1/3Np1kp/3nP3/1p1n1P2/5NKP/8/8 w - - 0 44",
+   "solution": [
+    "f3d4"
+   ],
+   "played": "Nc4",
+   "intro": "From your game against cobrazkill on Friday, move 44. You were winning, and you played knight to c4 in under two seconds. That game ended in a draw. Find a better move.",
+   "explanation": "Knight takes d4 wins a whole knight, because nothing guards it. Knight to c4 left it standing, and it jumped to f5 with check and took your pawn on f4, which turned a won game into a lost one."
+  },
+  {
+   "fen": "r7/3P4/3kP3/8/4K3/p7/8/R7 w - - 1 49",
+   "solution": [
+    "a1a3"
+   ],
+   "played": "Kf5",
+   "intro": "From your game against RyzenJheim on Friday, move 49. You were winning, and you played king to f5 in about two seconds. Find a better move.",
+   "explanation": "Rook takes a3 wins the pawn, even though your opponent's rook on a8 seems to guard it: if that rook takes back, your pawn on d7 becomes a queen with check. King to f5 let your opponent's rook check you from f8, and then your opponent's king picked off both of your advanced pawns, so the game was level again."
+  },
+  {
+   "fen": "6k1/8/R4K2/1p6/1P6/P6r/8/8 b - - 1 52",
+   "solution": [
+    "h3h6"
+   ],
+   "intro": "A puzzle from Lichess, rated about 1070, in a rook endgame like yours. You have the black pieces. Find the best move.",
+   "explanation": "Rook to h6 is check along the sixth row, and your opponent's king can't stay on that row. Once it steps off, your rook takes the rook on a6. Look for a check that lines up the king with a piece behind it."
+  },
+  {
+   "fen": "8/8/6p1/5pkp/r7/P3R2K/5PPP/8 b - - 1 47",
+   "solution": [
+    "a4h4"
+   ],
+   "intro": "One more from Lichess, rated about 1170. You have the black pieces. Find the best move.",
+   "explanation": "Rook to h4 is check, and your king guards the rook, so your opponent's king has to go to g3. Then pawn to f4 is check again and attacks the rook on e3 at the same time, and after the king moves, pawn takes e3 wins the rook. Two checks in a row won a whole rook."
+  }
+ ]
+}
