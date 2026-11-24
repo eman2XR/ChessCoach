@@ -14,5 +14,13 @@
   "summary": "Pirc, kings on opposite sides: Black's attack arrived first. Six moments, from strategy to the win you missed.",
   "theme": "game_review",
   "file": "lessons/2026-11-23-review-mathieuchessplayer.json"
+ },
+ {
+  "id": "2026-11-24-finish-won-endgames",
+  "date": "2026-11-24",
+  "title": "Finish the won endgame",
+  "summary": "7 of your last 60 games reached a winning endgame where the win slipped at least once; 2 ended in draws. The winning move was usually a capture or a check.",
+  "theme": "endgame_technique",
+  "file": "lessons/2026-11-24-finish-won-endgames.json"
  }
 ]
