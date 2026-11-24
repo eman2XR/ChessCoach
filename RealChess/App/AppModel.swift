@@ -472,6 +472,7 @@ final class AppModel {
         reviews = []
         giftPlies = []
         coachReviews = []
+        coachMoveChoosers = [:]
         heldCoachRatingPly = nil
 
         // Practice games can start from a position in the student's own games, or follow an opening line first.
@@ -647,6 +648,7 @@ final class AppModel {
         }
         record(applied, by: "Opponent")
         if gift { giftPlies.insert(game.moves.count) }
+        coachMoveChoosers[game.moves.count] = claudeSay != nil ? (lastClaudeChoice ?? "Chosen by Claude") : "Chosen by Stockfish"
         let drift = await boardScene.apply(applied, settling: false, placement: game.placement)
         reportDrift(drift, after: "the opponent's move")
         playCheckSound(after: applied)
@@ -941,6 +943,9 @@ final class AppModel {
     @ObservationIgnored private var lastThinkAloudPly = -100
     @ObservationIgnored private var lastReport: (fen: String, date: Date)?
     @ObservationIgnored private var lastShownMove: (key: String, date: Date)?
+    /// Who chose each of the coach's moves, by ply, shown on the coach's move card.
+    private(set) var coachMoveChoosers: [Int: String] = [:]
+    @ObservationIgnored private var lastClaudeChoice: String?
     /// The student asked to see the engine's move: the coach's next move is its strongest.
     @ObservationIgnored private var playBestNext = false
     /// The coach's explanation of the student's last move, for when they ask why it was good or bad.
@@ -1091,6 +1096,7 @@ final class AppModel {
         reviews = []
         giftPlies = []
         coachReviews = []
+        coachMoveChoosers = [:]
         heldCoachRatingPly = nil
         analysisCache = [:]
         threatCache = [:]
@@ -1808,6 +1814,7 @@ final class AppModel {
             }
             let rank = (candidates.firstIndex { $0.uci == picked.uci } ?? 0) + 1
             gameLog.append("Claude chose \(picked.san), candidate \(rank) of \(candidates.count), in \(seconds) s: \(choice.say)")
+            lastClaudeChoice = "Chosen by Claude: candidate \(rank) of \(candidates.count), \(seconds) s"
             return (picked.uci, choice.say)
         } catch {
             gameLog.append("Claude couldn't choose a move (\(error.localizedDescription)); the engine chooses")

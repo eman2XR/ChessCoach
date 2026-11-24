@@ -135,7 +135,7 @@ struct CoachPanelView: View {
         let switchable = mine != nil && coach != nil
         if let coach, showsCoachMove || mine == nil {
             MoveReviewCard(review: coach, byCoach: true, held: model.isRatingHeld(coach),
-                           showsCoach: switchable ? $showsCoachMove : nil)
+                           showsCoach: switchable ? $showsCoachMove : nil, chooser: model.coachMoveChoosers[coach.ply])
         } else if let mine {
             MoveReviewCard(review: mine, showsCoach: switchable ? $showsCoachMove : nil)
         }

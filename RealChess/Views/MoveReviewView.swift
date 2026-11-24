@@ -51,6 +51,8 @@ struct MoveReviewCard: View {
     var held = false
     /// Switches between the player's last move and the coach's, when both exist.
     var showsCoach: Binding<Bool>?
+    /// Who chose the coach's move: Claude or Stockfish.
+    var chooser: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -62,6 +64,11 @@ struct MoveReviewCard: View {
                     Text(held ? "Rated after your reply" : review.rankDescription)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    if let chooser {
+                        Text(chooser)
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
                 }
                 Spacer()
                 if let showsCoach {
