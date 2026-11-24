@@ -141,6 +141,11 @@ final class GameSession {
         }
     }
 
+    /// Every legal move of the player's pieces in engine notation.
+    var legalMoveUCIs: [String] {
+        PieceKind.allCases.flatMap { legalMoves(for: $0) }
+    }
+
     /// Plays a move in engine notation. Returns nil if it is not legal.
     @discardableResult
     func play(uci: String) -> AppliedMove? {

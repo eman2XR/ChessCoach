@@ -70,7 +70,8 @@ final class RealtimeConversation {
     var isConnected: Bool { socket != nil }
     var isSpeaking: Bool { state == .speaking }
     /// True while a reply is being made or played, so board comments wait their turn.
-    var isBusy: Bool { responseActive || audio.isPlaying }
+    /// Busy while a reply is being made, its tools are being answered, or its audio is still playing.
+    var isBusy: Bool { responseActive || audio.isPlaying || state == .checking || !pendingCalls.isEmpty }
 
     @ObservationIgnored private var socket: URLSessionWebSocketTask?
     @ObservationIgnored private var receiver: Task<Void, Never>?
@@ -107,7 +108,11 @@ final class RealtimeConversation {
 
     /// The saved key with anything that can't be part of a key removed, such as invisible characters from a paste.
     static var savedKey: String? {
-        KeychainStore.read(KeychainStore.openAIAccount).map(cleanedKey).flatMap { $0.isEmpty ? nil : $0 }
+        #if DEBUG
+        // For automated tests in the simulator, the key can come from the launch environment instead of the keychain.
+        if let key = ProcessInfo.processInfo.environment["REALCHESS_OPENAI_KEY"].map(cleanedKey), !key.isEmpty { return key }
+        #endif
+        return KeychainStore.read(KeychainStore.openAIAccount).map(cleanedKey).flatMap { $0.isEmpty ? nil : $0 }
     }
 
     static func cleanedKey(_ text: String) -> String {

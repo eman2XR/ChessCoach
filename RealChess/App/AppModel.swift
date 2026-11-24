@@ -835,7 +835,13 @@ final class AppModel {
                     try? await Task.sleep(for: .seconds(3))
                     guard game.outcome == nil else { break }
                     guard canPlayerMove else { continue }
-                    if let move = await engine.chooseMove(fen: game.fen, elo: 1300, movetimeMs: 300) { await playerMoved(uci: move) }
+                    // Mostly sensible moves, with a bad one now and then so the coach has mistakes to react to.
+                    let blunder = Double.random(in: 0..<1) < 0.2
+                    let move = blunder ? game.legalMoveUCIs.randomElement() : await engine.chooseMove(fen: game.fen, elo: 1300, movetimeMs: 300)
+                    if let move {
+                        if blunder { gameLog.append("Test: the student plays a random move") }
+                        await playerMoved(uci: move)
+                    }
                 }
                 gameLog.append("Plan test: practice game ended after \(game.moves.count) moves")
                 return

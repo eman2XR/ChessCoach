@@ -202,7 +202,7 @@ final class CoachSession {
             memory.record(topic: brief.topic, ply: ply, unprompted: unprompted)
             if let topic = brief.topic, topic.hasPrefix("strategy:") { onTip?(topic) }
             onGuidanceChange?(nil)
-            var message = "[Board] " + PromptBuilder.userMessage(for: brief)
+            var message = "[Board] " + Self.header(for: moment) + "\n" + PromptBuilder.userMessage(for: brief)
             if let board = boardContext?() { message += "\nBoard now: " + board }
             if let uci = brief.suggestionUCI, brief.kind == .playerMove { message += "\nbetter_move_uci: \(uci)" }
             await speakInConversation(message)
@@ -239,11 +239,39 @@ final class CoachSession {
     /// Sends a message into the live conversation and waits until the coach has finished answering it.
     private func speakInConversation(_ message: String) async {
         conversation.comment(message)
-        // Scripted lines such as lesson intros can be long; board comments shouldn't hold up the game.
-        let deadline = ContinuousClock.now + .seconds(message.hasPrefix("[Say]") ? 30 : 12)
+        // Scripted lines such as lesson intros can be long; board comments shouldn't hold up the game for long.
+        let deadline = ContinuousClock.now + .seconds(message.hasPrefix("[Say]") ? 30 : 15)
         try? await Task.sleep(for: .milliseconds(300))
-        while conversation.isBusy, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(150))
+        // Done means quiet for a moment: between a tool call and the answer the coach is briefly idle.
+        var quietSince: ContinuousClock.Instant?
+        while ContinuousClock.now < deadline {
+            if conversation.isBusy {
+                quietSince = nil
+            } else if let since = quietSince, ContinuousClock.now - since >= .milliseconds(700) {
+                return
+            } else if quietSince == nil {
+                quietSince = .now
+            }
+            try? await Task.sleep(for: .milliseconds(120))
+        }
+    }
+
+    /// A plain first line for a board update: who moved, what, and how Stockfish rates it, so the voice reacts to
+    /// the right side's move in the right tone.
+    static func header(for moment: CoachMoment) -> String {
+        guard let san = moment.lastMove else { return "" }
+        let words = SpokenNotation.speak(san: san)
+        switch moment.kind {
+        case .playerMove:
+            guard let quality = moment.assessment?.quality else { return "The student just played \(words)." }
+            let tone = quality.severity >= 2
+                ? "It was not a good move: don't praise it or open with \"nice\" or \"good\"; say kindly what it missed."
+                : "It was a good move."
+            return "The student just played \(words). Stockfish's verdict: \(quality.title.lowercased()). \(tone)"
+        case .opponentMove:
+            return "You, the coach, just played \(words). This is about your own move and the position after it; the student hasn't moved, so don't praise the student for it."
+        default:
+            return ""
         }
     }
 

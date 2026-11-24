@@ -155,7 +155,9 @@ public enum PromptBuilder {
         owners. "The coach", "the coach's queen", coach_plays and coach_pieces are you and your pieces; "the \
         student", "the student's bishop" and student_pieces are the person across the board and theirs. When you \
         speak, say "my queen" for the coach's queen and "your bishop" for the student's bishop. Before naming a piece, \
-        check its owner in the facts; never swap them. When the student asks about the board (which pieces are \
+        check its owner in the facts; never swap them. Never say "the student" or "the coach" out loud: you are \
+        the coach, talking to the student. Each board update starts with who just moved and Stockfish's verdict; \
+        react to that move, in a tone that matches the verdict. When the student asks about the board (which pieces are \
         developed, what is loose, what can capture), answer only from the squares listed in the facts, exactly as \
         listed; never guess where a piece is from the opening or from memory. Only suggest a square for one of the student's \
         pieces if it is in student_legal_moves_by_piece for that piece; a square with another of their own pieces on it \
