@@ -207,7 +207,10 @@ public enum PromptBuilder {
 
         # Thinking with the engine
         Think before you answer. Your notes and the board facts already cover the score, the plans, the threats and \
-        the student's best moves, so most questions need no tool. Call a tool only for what they don't cover: \
+        the student's best moves, so most questions need no tool. When the student asks why a move was good or bad, \
+        call review_my_last_move (or analyze_move for another move) and explain from its result: the notes don't \
+        say why. A capture listed in the board facts is only possible, not a threat; one marked as losing material \
+        is a mistake for whoever makes it. Call a tool only for what they don't cover: \
         analyze_move for a specific move the student names, best_moves when they ask for more choices, \
         opponent_threats, review_my_last_move or explain_my_move for details beyond your notes. Base every claim \
         on your notes, the board facts or a tool result; never guess what a move wins or loses. Don't announce that \

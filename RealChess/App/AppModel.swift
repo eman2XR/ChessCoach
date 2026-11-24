@@ -538,6 +538,10 @@ final class AppModel {
         )
 
         let moment = builder.build(inputs, profile: profileStore.profile)
+        if let moment {
+            let brief = BriefBuilder.build(from: moment, recentLines: [], notation: settings.teachNotation)
+            lastStudentMoveWhy = (game.moves.count, brief.facts + [brief.suggestion.map { "Better was to \($0)." }].compactMap { $0 })
+        }
         if let before {
             let assessment = moment?.assessment ?? MoveClassifier.assess(before: before, after: after, playedUCI: applied.uci, terminal: terminal)
             let review = MoveReviewer.review(ply: game.moves.count, assessment: assessment, before: before, after: after, terminal: terminal)
@@ -909,6 +913,8 @@ final class AppModel {
     @ObservationIgnored private var lastThinkAloudPly = -100
     @ObservationIgnored private var lastReport: (fen: String, date: Date)?
     @ObservationIgnored private var lastShownMove: (key: String, date: Date)?
+    /// The coach's explanation of the student's last move, for when they ask why it was good or bad.
+    @ObservationIgnored private var lastStudentMoveWhy: (ply: Int, facts: [String])?
     @ObservationIgnored private var knowledge: KnowledgeBase = .empty
     /// Plies of the coach's moves that left a chance on purpose, so its notes know which slips were deliberate.
     @ObservationIgnored private var giftPlies: Set<Int> = []
@@ -1698,7 +1704,7 @@ final class AppModel {
         case "opponent_threats":
             result = await threatFacts()
         case "review_my_last_move":
-            result = lastMoveFacts()
+            result = await lastMoveFacts()
         case "explain_my_move":
             result = lastOpponentFacts.isEmpty ? ["error": "You haven't moved yet this game."] : lastOpponentFacts
         case "app_action":
@@ -1864,7 +1870,13 @@ final class AppModel {
                 for to in scratch.legalTargets(from: from) {
                     let uci = Squares.name(from) + Squares.name(to)
                     if let victim = position[to] {
-                        captures.append("\(mover.kind.rawValue) \(Squares.name(from)) takes \(victim.kind.rawValue) \(Squares.name(to))")
+                        var text = "\(mover.kind.rawValue) \(Squares.name(from)) takes \(victim.kind.rawValue) \(Squares.name(to))"
+                        // Taking a defended piece with a more valuable one loses material, like a queen taking a guarded pawn.
+                        if mover.kind.value > victim.kind.value,
+                           position.applying(uci: uci).map({ !$0.attackers(of: to, by: side.opponent).isEmpty }) == true {
+                            text += " (the \(victim.kind.rawValue) is defended, so this loses the \(mover.kind.rawValue))"
+                        }
+                        captures.append(text)
                     }
                     if position.applying(uci: uci)?.isInCheck(side.opponent) == true {
                         checks.append("\(mover.kind.rawValue) \(Squares.name(from)) to \(Squares.name(to))")
@@ -2146,15 +2158,28 @@ final class AppModel {
         ]
     }
 
-    private func lastMoveFacts() -> [String: Any] {
+    private func lastMoveFacts() async -> [String: Any] {
         guard let review = reviews.last else { return ["error": "The student hasn't moved yet this game."] }
-        return [
+        var facts: [String: Any] = [
             "move": review.san,
             "verdict": review.quality.title,
             "rank": review.rankDescription,
             "stockfish_top_moves": review.options.map { "\($0.san) \($0.score.shortDescription)" },
             "coach_said": coach.latest?.text ?? "",
         ]
+        if let why = lastStudentMoveWhy, why.ply == review.ply { facts["why"] = why.facts }
+        // What follows the move, and what the better move does, so "why was that bad?" has a concrete answer.
+        let detail = await moveFacts(review.san, in: review.fen)
+        for key in ["what_the_coach_can_do_then", "coach_best_reply", "allows_checkmate", "best_move_instead", "best_move_instead_in_words"] {
+            if let value = detail[key] { facts[key] = value }
+        }
+        if let best = review.options.first, best.uci != review.uci,
+           let after = fenAfter(best.uci, from: review.fen), let line = await analysis(of: after, multiPV: 1)?.best,
+           let story = LineStoryteller.story(fen: review.fen, uci: [best.uci] + line.moves, score: line.score.negated),
+           let idea = BriefBuilder(notation: settings.teachNotation).explanation(of: story, from: review.fen, student: game.playerSide) {
+            facts["what_the_better_move_does"] = idea
+        }
+        return facts
     }
 
     /// Engine notation for a move given as SAN or as from and to squares, if it is legal in `fen`.

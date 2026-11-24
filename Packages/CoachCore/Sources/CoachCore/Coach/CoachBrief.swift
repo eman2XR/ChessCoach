@@ -280,9 +280,40 @@ public struct BriefBuilder: Sendable {
 
             if brief.topic == nil, assessment.quality == .mistake || assessment.quality == .blunder {
                 let drop = Int((assessment.loss).rounded())
-                brief.facts.append(drop >= 25
-                    ? "That move made your position a lot worse, though not because of one quick trick."
-                    : "That move made your position worse, though not because of one quick trick.")
+                let worse = drop >= 25 ? "That move made your position a lot worse" : "That move made your position worse"
+                // No single trick, but the opponent's best reply still says what the move allowed.
+                if let refutation = moment.refutation,
+                   let explained = explain(refutation, startFEN: moment.fen, student: student, tense: .can, refs: &refs) {
+                    brief.facts.append(worse + ": now " + PlainDescriber.clause(explained.text))
+                    brief.highlights = explained.ids
+                    brief.arrow = explained.arrow
+                    brief.isConcrete = true
+                } else if let reply = moment.refutation?.uci.first, let replied = after.applying(uci: reply),
+                          let from = Squares.parse(reply.prefix(2)), let to = Squares.parse(reply.dropFirst(2).prefix(2)) {
+                    // The reply as a plain move, with the student's pieces it goes after.
+                    let now = describer(after, student)
+                    let mover = now.piece(at: from)
+                    let destination = notation ? Squares.name(to) : now.place(to)
+                    let targets = replied.squares(of: student).filter { square in
+                        guard let piece = replied[square], piece.kind != .pawn, piece.kind != .king else { return false }
+                        return replied.attackers(of: square, by: student.opponent).contains(to)
+                    }
+                    let fromID = refs.add(from, phrase: mover, role: .danger)
+                    let toID = refs.add(to, phrase: destination, role: .danger)
+                    var text = worse + ": now \(mover) can go to \(destination)"
+                    if let target = targets.first {
+                        let phrase = describer(replied, student).piece(at: target)
+                        brief.highlights = [fromID, refs.add(target, phrase: phrase, role: .yours)]
+                        text += ", aiming at \(phrase)"
+                    } else {
+                        brief.highlights = [fromID]
+                    }
+                    brief.facts.append(text + ".")
+                    brief.arrow = ArrowRef(fromID: fromID, toID: toID, role: .danger)
+                    brief.isConcrete = true
+                } else {
+                    brief.facts.append(worse + ", though not because of one quick trick.")
+                }
                 brief.topic = "position_worse"
             }
 
