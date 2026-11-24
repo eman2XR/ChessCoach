@@ -192,10 +192,6 @@ final class CoachSession {
         var brief = BriefBuilder.build(from: moment, recentLines: recentTexts, notation: settings.teachNotation, focus: focus, avoid: avoid)
         let decision = unprompted ? CoachPolicy(verbosity: settings.verbosity).decide(brief, memory: memory, ply: ply) : .speak
         guard decision != .silent else { return }
-        // A coach at the board doesn't talk on every move: unprompted comments are spaced out, unless it matters.
-        let matters = moment.assessment?.quality == .blunder || brief.severity >= 4
-            || brief.topic == "praise:only_move" || brief.topic == "praise:tactic"
-        if unprompted, !matters, memory.spoke(within: 3, of: ply) { return }
         if let topic = brief.topic, topic.hasPrefix("strategy") || topic.hasPrefix("principle") || topic == "hint" {
             let squares = Set(brief.refs.filter { $0.role == .idea || $0.role == .yours }.map(\.square))
             var moves: Set<String> = []
@@ -224,7 +220,9 @@ final class CoachSession {
         let (reply, source) = await makeReply(for: brief)
         isThinking = false
 
-        let text = reply.say.trimmingCharacters(in: .whitespacesAndNewlines)
+        // The coach is also the opponent, so its pieces are "my" pieces, as the live voice says them.
+        let text = PerspectiveRewriter.firstPerson(reply.say, coach: moment.playerSide.opponent)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         memory.record(topic: brief.topic, ply: ply, unprompted: unprompted)
         if let topic = brief.topic, topic.hasPrefix("strategy:") { onTip?(topic) }

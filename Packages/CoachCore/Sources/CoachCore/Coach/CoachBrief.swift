@@ -91,6 +91,8 @@ public struct BriefBuilder: Sendable {
         case can
         case could
         case threatens
+        /// The student's move that was just played, told as something they did.
+        case played
     }
 
     struct Explanation {
@@ -295,6 +297,11 @@ public struct BriefBuilder: Sendable {
         case .great where moment.tookFreePiece:
             brief.situation = "The student took a piece that was free."
             brief.topic = "praise:free_piece"
+            if let fenBefore = moment.fenBefore, let uci = moment.lastMoveUCI, let before = Snapshot(fen: fenBefore),
+               let to = Squares.parse(uci.dropFirst(2).prefix(2)), let victim = before[to] {
+                brief.isConcrete = true
+                brief.facts.append("\(victim.side.rawValue)'s \(victim.kind.rawValue) on \(Squares.name(to)) was loose, so taking it was right.")
+            }
         case .great:
             brief.situation = "The student found the only good move."
             brief.topic = "praise:only_move"
@@ -327,8 +334,9 @@ public struct BriefBuilder: Sendable {
         if let played = moment.playedLine,
            let lead = LineStoryteller.leadMotif(played.motifs, for: played.side),
            MomentBuilder.tacticalKinds.contains(lead.motif.kind),
-           let explained = explain(played, startFEN: fenBefore, student: student, tense: .can, refs: &refs) {
-            brief.facts.append("Nice move. " + explained.text)
+           let explained = explain(played, startFEN: fenBefore, student: student, tense: .played, refs: &refs) {
+            let openers = ["Good move.", "Well played.", "Good idea.", "Sharp."]
+            brief.facts.append(openers[(moment.moveNumber + moment.fen.count) % openers.count] + " " + explained.text)
             brief.highlights = explained.ids
             brief.topic = "praise:tactic"
         } else if mover.kind == .king, abs(Squares.file(to) - Squares.file(from)) == 2 {
@@ -664,13 +672,15 @@ public struct BriefBuilder: Sendable {
         case .can: "can"
         case .could: "could"
         case .threatens: "is threatening to"
+        case .played: ""
         }
         var gain = ""
         if story.materialSwing >= 2, Self.gainKinds.contains(lead.motif.kind), story.side == mover.side {
             gain = Self.gainSuffix(swing: story.materialSwing, captured: capturedKind)
         }
         return Explanation(
-            text: PlainDescriber.sentence("\(subject) \(verb) \(approach)\(base)\(gain)") + ".",
+            text: tense == .played ? "You used \(subject) to \(approach)\(base)\(gain)."
+                : PlainDescriber.sentence("\(subject) \(verb) \(approach)\(base)\(gain)") + ".",
             ids: ids,
             arrow: ArrowRef(fromID: ids[0], toID: destinationID, role: moverRole),
             kind: lead.motif.kind,
@@ -703,6 +713,7 @@ public struct BriefBuilder: Sendable {
         case .can: moverIsStudent ? "You can force checkmate, starting with \(subject)." : "\(opponent) can now force checkmate, starting with \(theirs)."
         case .could: "You had a way to force checkmate, starting with \(subject)."
         case .threatens: "\(opponent) is threatening checkmate with \(theirs)."
+        case .played: "That move starts a forced checkmate."
         }
         return Explanation(text: text, ids: ids, arrow: ArrowRef(fromID: subjectID, toID: toID, role: role), kind: .checkmate)
     }

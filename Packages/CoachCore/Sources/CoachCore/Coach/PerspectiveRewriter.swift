@@ -61,6 +61,13 @@ public enum PerspectiveRewriter {
             (#"\b[Tt]he opponent's\b"#, "my"),
             (#"\byour opponent\b"#, "me"),
             (#"\bthe opponent\b"#, "me"),
+            // The coach's side named as a player.
+            ("\\b\(mine.capitalized) is threatening ([^.!?]*?) with their\\b", "I'm threatening $1 with my"),
+            ("\\b\(mine.capitalized) threatens ([^.!?]*?) with their\\b", "I threaten $1 with my"),
+            ("\\b\(mine.capitalized) is threatening\\b", "I'm threatening"),
+            ("\\b\(mine.capitalized) threatens\\b", "I threaten"),
+            ("\\b\(mine.capitalized) wants\\b", "I want"),
+            ("\\b\(mine.capitalized) can\\b", "I can"),
             // Pieces named by color.
             ("\\b[Tt]he \(mine) (king|queen|rook|bishop|knight|pawn)", "my $1"),
             ("\\b[Tt]he \(theirs) (king|queen|rook|bishop|knight|pawn)", "your $1"),

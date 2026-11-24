@@ -31,4 +31,13 @@ struct PerspectiveRewriterTests {
     @Test func leavesOtherTextAlone() {
         #expect(PerspectiveRewriter.firstPerson("Knight to f3 develops a piece.", coach: .black) == "Knight to f3 develops a piece.")
     }
+
+    @Test func builtInCoachLinesBecomeFirstPerson() {
+        #expect(PerspectiveRewriter.firstPerson("Black's pawn on c5 takes your pawn on d4. Can you take back safely?", coach: .black)
+            == "My pawn on c5 takes your pawn on d4. Can you take back safely?")
+        #expect(PerspectiveRewriter.firstPerson("Look at this. Black is threatening checkmate with their queen on c5. Can you stop it?", coach: .black)
+            == "Look at this. I'm threatening checkmate with my queen on c5. Can you stop it?")
+        #expect(PerspectiveRewriter.firstPerson("Good capture. Taking black's bishop on b4 wins material.", coach: .black)
+            == "Good capture. Taking my bishop on b4 wins material.")
+    }
 }

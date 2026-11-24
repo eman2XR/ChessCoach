@@ -64,14 +64,32 @@ public struct CoachPolicy: Sendable {
     }
 
     public func decide(_ brief: CoachBrief, memory: CoachMemory, ply: Int) -> SpeechDecision {
+        let decision: SpeechDecision
         switch brief.kind {
         case .hint, .question, .gameStart, .gameOver:
             return .speak
         case .playerMove:
-            return decidePlayerMove(brief, memory: memory, ply: ply)
+            decision = decidePlayerMove(brief, memory: memory, ply: ply)
         case .opponentMove:
-            return decideOpponentMove(brief, memory: memory, ply: ply)
+            decision = decideOpponentMove(brief, memory: memory, ply: ply)
         }
+        // A coach at the board doesn't talk on every move: comments are spaced out, unless the moment matters.
+        if decision != .silent, !Self.matters(brief), memory.spoke(within: paceGap, of: ply) { return .silent }
+        return decision
+    }
+
+    /// Half-moves to wait after an unprompted comment before the next one about something that isn't urgent.
+    var paceGap: Int {
+        switch verbosity {
+        case .quiet: 5
+        case .normal: 3
+        case .chatty: 2
+        }
+    }
+
+    /// Blunders, serious threats and real finds are worth a word even right after another comment.
+    static func matters(_ brief: CoachBrief) -> Bool {
+        brief.quality == .blunder || brief.severity >= 4 || brief.topic == "praise:only_move" || brief.topic == "praise:tactic"
     }
 
     func decidePlayerMove(_ brief: CoachBrief, memory: CoachMemory, ply: Int) -> SpeechDecision {
@@ -80,9 +98,9 @@ public struct CoachPolicy: Sendable {
 
         if topic.hasPrefix("praise") {
             let sincePraise = memory.plies(since: "praise", at: ply) ?? Int.max
-            // A great find or a winning tactic is always worth a word, just never twice in a row.
+            // A great find or a winning tactic is worth a word even in a quiet stretch, but not on every move.
             if topic == "praise:only_move" || topic == "praise:tactic" {
-                return sincePraise < 2 ? .silent : .speak
+                return sincePraise < 4 ? .silent : .speak
             }
             guard verbosity != .quiet else { return .silent }
             let familyGap = verbosity == .chatty ? 3 : 5

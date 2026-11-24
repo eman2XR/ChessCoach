@@ -58,6 +58,9 @@ struct GameSummary {
     var repeatedLines = 0
     var modelReplies = 0
     var discardedModelReplies = 0
+    var praise: [String: Int] = [:]
+    var praisedObviousMoves = 0
+    var commentsInARow = 0
     var result = "unfinished"
 }
 
@@ -76,6 +79,7 @@ final class GameRunner {
     private var cache: [String: (analysis: EngineAnalysis, multiPV: Int)] = [:]
     private var spoken: [String] = []
     private var studentMovesSinceLine = 0
+    private var lastUnpromptedPly: Int?
     private var failed = false
     private(set) var summary: GameSummary
 
@@ -267,6 +271,15 @@ final class GameRunner {
         }
         spoken.append(text)
         if unprompted { summary.unprompted += 1 } else { summary.prompted += 1 }
+        if let topic = outcome.brief.topic, topic.hasPrefix("praise") {
+            summary.praise[topic, default: 0] += 1
+            if moment.isObviousMove || (moment.tookFreePiece && topic != "praise:free_piece") {
+                summary.praisedObviousMoves += 1
+                print("         !! praise for an obvious move")
+            }
+        }
+        if unprompted, let last = lastUnpromptedPly, ply - last == 1 { summary.commentsInARow += 1 }
+        if unprompted { lastUnpromptedPly = ply }
         if outcome.decision == .remind { summary.reminders += 1 }
         if unprompted {
             summary.longestSilence = max(summary.longestSilence, studentMovesSinceLine)
@@ -424,6 +437,9 @@ do {
     for (index, summary) in summaries.enumerated() {
         let errors = MoveQuality.allCases.filter { $0.isError }.map { "\($0.rawValue) \(summary.errors[$0] ?? 0)" }.joined(separator: ", ")
         print("Game \(index + 1) (\(summary.student.rawValue)): \(summary.result), \(summary.studentMoves) student moves; errors: \(errors)")
+        let praise = summary.praise.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
+        print(String(format: "  pace: %.1f unprompted comments per 10 half-moves, %d right after another, praise: %@, %d for obvious moves",
+                     Double(summary.unprompted) * 10 / Double(max(1, summary.plies)), summary.commentsInARow, praise as NSString, summary.praisedObviousMoves))
         print("  coach: \(summary.unprompted) unprompted, \(summary.prompted) prompted, \(summary.reminders) reminders, longest silence \(summary.longestSilence) student moves, silent on \(summary.silentOnSeriousError) mistakes or blunders")
         print("  checks: \(summary.notationLeaks) notation leaks, \(summary.repeatedLines) repeated lines, \(summary.modelReplies) model replies, \(summary.discardedModelReplies) discarded")
     }

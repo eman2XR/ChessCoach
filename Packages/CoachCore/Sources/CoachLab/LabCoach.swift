@@ -54,7 +54,8 @@ final class LabCoach {
                 discarded = ["\(error)"]
             }
         }
-        let final = reply ?? PlainCoach.reply(for: brief, variant: variant)
+        var final = reply ?? PlainCoach.reply(for: brief, variant: variant)
+        final.say = PerspectiveRewriter.firstPerson(final.say, coach: moment.playerSide.opponent)
         variant += 1
         memory.record(topic: brief.topic, ply: ply, unprompted: unprompted)
         recent.append(final.say)
