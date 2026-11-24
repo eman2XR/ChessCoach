@@ -122,17 +122,49 @@ extension ClaudeClient.Credential {
     }
 }
 
-/// GenAIBridge's client in this process, signed in once with AppleConnect.
+/// GenAIBridge's client in this process, signed in once with AppleConnect. Each step has a time limit, so a
+/// sign-in that waits or a request that hangs falls back to the engine instead of stalling the game.
 @MainActor
 enum InAppBridge {
+    enum Failure: LocalizedError {
+        case timedOut(String)
+
+        var errorDescription: String? {
+            switch self {
+            case .timedOut(let step): "GenAIBridge timed out while \(step)"
+            }
+        }
+    }
+
     private static let client = GenAIBridgeClient()
     private static var signedIn = false
+    /// Where each step got to, for the game log.
+    static var onStep: ((String) -> Void)?
 
     static func send(_ body: [String: Any]) async throws -> (Data, URLResponse) {
         if !signedIn {
-            try await client.authenticate()
+            onStep?("GenAIBridge: signing in with AppleConnect")
+            let started = Date.now
+            try await withTimeout(20, step: "signing in with AppleConnect") { try await client.authenticate() }
             signedIn = true
+            onStep?("GenAIBridge: signed in after \(String(format: "%.1f", Date.now.timeIntervalSince(started))) s")
         }
-        return try await client.data(for: body, from: .anthropicMessages)
+        return try await withTimeout(25, step: "waiting for Floodgate") {
+            try await client.data(for: body, from: .anthropicMessages)
+        }
+    }
+
+    /// Runs `work`, or throws once `seconds` pass first.
+    private static func withTimeout<T: Sendable>(_ seconds: Double, step: String, _ work: @escaping @MainActor () async throws -> T) async throws -> T {
+        try await withThrowingTaskGroup(of: T.self) { group in
+            group.addTask { @MainActor in try await work() }
+            group.addTask {
+                try await Task.sleep(for: .seconds(seconds))
+                throw Failure.timedOut(step)
+            }
+            guard let first = try await group.next() else { throw Failure.timedOut(step) }
+            group.cancelAll()
+            return first
+        }
     }
 }

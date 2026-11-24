@@ -1795,6 +1795,8 @@ final class AppModel {
                                               candidates: candidates, studentRating: library.latestChessComRating ?? settings.adaptiveRating,
                                               theme: activeLesson?.trainerTheme)
         let started = Date.now
+        InAppBridge.onStep = { [weak self] step in self?.gameLog.append(step) }
+        gameLog.append("Claude: choosing the coach's move from \(candidates.count) candidates")
         do {
             let text = try await client.structured(system: CoachMoveChoice.system, message: message,
                                                    schema: CoachMoveChoice.jsonSchema(for: candidates))
