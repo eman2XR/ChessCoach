@@ -84,6 +84,11 @@ final class RealtimeConversation {
     /// says the same thing again in other words.
     @ObservationIgnored private var replyIsAppPrompted = false
     @ObservationIgnored private var nextReplyIsAppPrompted = false
+    @ObservationIgnored private var lastThirdPersonReminder: Date?
+    /// Context items that replace each other, by key, with the ID the server gave the latest one.
+    @ObservationIgnored private var keyedItems: [String: String] = [:]
+    @ObservationIgnored private var pendingKeyedItems: [(key: String, text: String)] = []
+    @ObservationIgnored private var loggedReplacement = false
     /// Whether this reply's audio could be played; when not, its words are spoken with the system voice.
     @ObservationIgnored private var replyAudible = true
     /// Set when this reply's audio stalled: the rest of it is dropped and its words go to the system voice instead.
@@ -205,16 +210,28 @@ final class RealtimeConversation {
     }
 
     /// Adds something to the conversation the coach should know, such as a move it just made, without asking it
-    /// to say anything.
-    func addContext(_ message: String) {
+    /// to say anything. With a key, the item replaces the last one with the same key, so stale boards and old notes
+    /// don't pile up in the model's context and push out what was said earlier in the game.
+    func addContext(_ message: String, replacing key: String? = nil) {
         guard isConnected else { return }
         let message = fromCoachSeat(message)
+        if let key { pendingKeyedItems.append((key, message)) }
         Task {
             try? await send([
                 "type": "conversation.item.create",
                 "item": ["type": "message", "role": self.appMessageRole, "content": [["type": "input_text", "text": message]]],
             ])
         }
+    }
+
+    /// When the voice says "the student" or "the coach" out loud, it is reminded quietly, without being asked to
+    /// reply, so the rest of the game is spoken to the student directly.
+    private func remindIfSpokeInThirdPerson(_ said: String) {
+        guard said.range(of: #"\bthe (student|coach)\b"#, options: [.regularExpression, .caseInsensitive]) != nil else { return }
+        gameLog.append("Conversation: the coach said \"the student\" or \"the coach\" out loud")
+        if let last = lastThirdPersonReminder, Date.now.timeIntervalSince(last) < 120 { return }
+        lastThirdPersonReminder = .now
+        addContext("Reminder for you only, not to be answered or mentioned: you just spoke about \"the student\" or \"the coach\" as if someone else were listening. The person across the board is the student and you are the coach: say \"you\" and \"your\" to them and \"I\" and \"my\" for yourself, from now on.")
     }
 
     // MARK: Session
@@ -335,7 +352,8 @@ final class RealtimeConversation {
         heldItem = nil
         let first = String(firstItemText.prefix(160))
         let opening = String(held.text.prefix(60))
-        let repeats = replyIsAppPrompted || ReplyVerifier.similarity(first, opening) >= 0.45
+        let firstIsPreamble = firstItemText.count < 90
+        let repeats = (replyIsAppPrompted && !firstIsPreamble) || ReplyVerifier.similarity(first, opening) >= 0.45
             || (!opening.isEmpty && first.localizedCaseInsensitiveContains(opening.prefix(25)))
         if repeats {
             droppedItems.insert(held.id)
@@ -357,16 +375,26 @@ final class RealtimeConversation {
             ])
             nextReplyIsBoardComment = text.hasPrefix("[Board]")
             nextReplyIsAppPrompted = ["[Board]", "[Think]", "[Say]"].contains { text.hasPrefix($0) }
+            // The facts name owners ("the student's bishop") only so the voice knows whose piece is whose.
+            let speakDirectly = "Talk to the student directly, across the board: \"you\" and \"your bishop\" for them and their pieces, \"I\" and \"my queen\" for you and yours. The facts say \"the student\" and \"the coach\" only to show who owns what; never say \"the student\", \"the coach\", \"the facts\" or \"the position notes\" out loud."
             if text.hasPrefix("[Think]") {
-                // Thinking out loud before a move: one message, ending on exactly the chosen move.
+                // Thinking out loud before a move: one message, ending on exactly the chosen move. No tools: a tool
+                // call would split the thought into two replies, and the move is played on the board right after.
                 try await send(["type": "response.create", "response": [
-                    "instructions": "\(instructions)\n\nRight now you are about to play a move, given in the last system message. Think out loud about it as that message asks, in one single message, and end by naming exactly that move in words. Don't name any other move as the one you play, and don't talk about earlier moves.",
+                    "instructions": "\(instructions)\n\nRight now you are about to play a move, given in the last system message. Think out loud about it as that message asks, in one single message, and end by naming exactly that move in words. Start straight with the thought itself, not with \"let me think\" or a comment on the student's move. Don't name any other move as the one you play, and don't talk about earlier moves. \(speakDirectly)",
+                    "tool_choice": "none",
                 ]])
             } else if text.hasPrefix("[Say]") {
                 // A scripted line is read as the coach's own words, and nothing is added to it.
                 let words = text.dropFirst("[Say]".count).trimmingCharacters(in: .whitespaces)
                 try await send(["type": "response.create", "response": [
-                    "instructions": "\(instructions)\n\nRight now, say exactly these words as your own, in your usual voice, and nothing else: \(words)",
+                    "instructions": "\(instructions)\n\nRight now, say exactly these words as your own, in your usual voice, and nothing else: \(words)\nDon't add anything of your own: no hints, pieces, squares or moves.",
+                    "tool_choice": "none",
+                ]])
+            } else if text.hasPrefix("[Board]") {
+                // A board comment repeats the engine's facts in plain words; anything added is a guess.
+                try await send(["type": "response.create", "response": [
+                    "instructions": "\(instructions)\n\nRight now, comment on the last [Board] message in one or two short sentences. Use only what it tells you, retold the way you'd say it across the board: no other moves, squares, pieces or \"what if\" positions. If it says what the student could have done, say it was before their move. \(speakDirectly)",
                 ]])
             } else {
                 try await send(["type": "response.create"])
@@ -421,7 +449,24 @@ final class RealtimeConversation {
               let event = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let type = event["type"] as? String else { return }
         switch type {
+        case "conversation.item.added", "conversation.item.created", "conversation.item.done":
+            // The server's ID for a keyed context item; the one it replaces is deleted.
+            if let item = event["item"] as? [String: Any], let id = item["id"] as? String,
+               let text = (item["content"] as? [[String: Any]])?.first?["text"] as? String,
+               let index = pendingKeyedItems.firstIndex(where: { $0.text == text }) {
+                let key = pendingKeyedItems.remove(at: index).key
+                if let old = keyedItems[key] {
+                    Task { try? await send(["type": "conversation.item.delete", "item_id": old]) }
+                    if !loggedReplacement {
+                        loggedReplacement = true
+                        gameLog.append("Conversation: replaced the previous \(key) item in the context")
+                    }
+                }
+                keyedItems[key] = id
+            }
         case "session.created":
+            keyedItems = [:]
+            pendingKeyedItems = []
             gameLog.append("Conversation: session created")
             await configure()
         case "session.updated":
@@ -498,6 +543,7 @@ final class RealtimeConversation {
             replySaid = said
             if !said.isEmpty {
                 onCoachLine?(said)
+                remindIfSpokeInThirdPerson(said)
                 if !replyAudible || replyAudioBytes == 0 {
                     gameLog.append("Conversation: live audio was not playable (\(replyAudioBytes) bytes); using the system voice")
                     Task { await fallbackSpeaker?(said) }

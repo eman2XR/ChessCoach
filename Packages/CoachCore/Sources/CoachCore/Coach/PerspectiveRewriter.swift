@@ -12,7 +12,7 @@ public enum PerspectiveRewriter {
         let student = coach.opponent
         let mine = coach.rawValue
         let theirs = student.rawValue
-        let pieces = "(king|queen|rook|bishop|knight|pawn|pieces|piece|pawns|rooks|bishops|knights)"
+        let pieces = "(king|queen|rook|bishop|knight|pawn|pawns|rooks|bishops|knights)"
         let rules: [(String, String)] = [
             (#"\b[Aa]fter every move your opponent makes\b"#, "After every move the coach makes"),
             (#"\b[Yy]our opponent's\b"#, "the coach's"),
@@ -26,6 +26,11 @@ public enum PerspectiveRewriter {
             ("\\b\(theirs.capitalized)'s\\b", "the student's"),
             ("\\b\(theirs)'s\\b", "the student's"),
             ("\\b[Yy]our \(pieces)\\b", "the student's $1"),
+            ("\\b[Yy]our own \(pieces)\\b", "the student's own $1"),
+            ("\\b[Yy]our pieces\\b", "the student's pieces"),
+            // A side named as a player: "White can now force checkmate".
+            ("\\b\(mine.capitalized) (can|could|is|threatens|wants|has|will)\\b", "the coach $1"),
+            ("\\b\(theirs.capitalized) (can|could|is|threatens|wants|has|will)\\b", "the student $1"),
             ("\\b[Yy]our king's\\b", "the student's king's"),
         ]
         var result = text
@@ -57,6 +62,7 @@ public enum PerspectiveRewriter {
             (#"\byour opponent wants\b"#, "I want"),
             (#"\byour opponent has\b"#, "I have"),
             (#"\byour opponent is\b"#, "I am"),
+            (#"\byour opponent (won|wins|played|plays|will|took|takes)\b"#, "I $1"),
             (#"\b[Yy]our opponent's\b"#, "my"),
             (#"\b[Tt]he opponent's\b"#, "my"),
             (#"\byour opponent\b"#, "me"),

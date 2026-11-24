@@ -233,6 +233,10 @@ public struct BriefBuilder: Sendable {
                                                                                  tradeFor: hanging.squares.first.flatMap(Squares.parse) == movedTo ? capturedByMove : nil) {
                 apply(explained, to: &brief)
                 brief.topic = "hanging_piece"
+            } else if let refutation = moment.refutation, !(refutation.deliversMate || Self.isMate(refutation.score)),
+                      let trapped = trappedFact(refutation, after: after, student: student, refs: &refs) {
+                apply(trapped, to: &brief)
+                brief.topic = "allowed_trap"
             } else if let refutation = moment.refutation {
                 if refutation.deliversMate || Self.isMate(refutation.score) {
                     if var explained = mateFact(refutation, startFEN: moment.fen, student: student, tense: .can, refs: &refs) {
@@ -291,6 +295,9 @@ public struct BriefBuilder: Sendable {
                 brief.suggestionFEN = fenBefore
             }
             brief.habit = brief.topic.map(Self.habit(for:))
+        case _ where GameStanding.studentIsLost(moment.playerScore):
+            // In a lost position the best try is still lost: no praise for it. (Errors are handled above.)
+            brief.situation = "The student made the most stubborn defence in a lost position."
         case .great where moment.isObviousMove:
             // The only good move, but an obvious one, such as a recapture: nothing to praise.
             brief.situation = "The student made a natural move."
@@ -361,7 +368,7 @@ public struct BriefBuilder: Sendable {
             brief.topic = "praise:center"
         } else if moment.assessment?.quality == .best {
             // A strong move with no single headline reason still deserves to be noticed.
-            let lines = ["Good move. That's exactly what Stockfish would play here.", "That's the engine's choice too.",
+            let lines = ["Good move. That's exactly what I'd have played.", "That's the move I was hoping you'd miss.",
                          "Exactly right.", "Spot on.", "That's the move."]
             brief.facts.append(lines[(moment.moveNumber + Int(moment.fen.count)) % lines.count])
             brief.highlights = [refs.add(to, phrase: afterDescriber.piece(at: to), role: .idea)]
@@ -422,19 +429,21 @@ public struct BriefBuilder: Sendable {
         let student = moment.playerSide
         let current = describer(snapshot, student)
         let mine = moment.features.features(for: student)
+        // Once the game is decided, general advice about castling, development or strategy is beside the point.
+        let decided = moment.playerScore.map { abs(GameStanding.centipawns($0)) >= 300 } ?? false
 
-        if moment.phase != .endgame, !mine.hasCastled, mine.canStillCastle, snapshot.plyCount >= 14,
+        if !decided, moment.phase != .endgame, !mine.hasCastled, mine.canStillCastle, snapshot.plyCount >= 14,
            let king = snapshot.kingSquare(of: student) {
             brief.facts.append("Your king is still in the middle of the board. Castling soon would keep it safe.")
             brief.highlights = [refs.add(king, phrase: current.piece(at: king), role: .yours)]
             brief.topic = "principle:castle"
-        } else if moment.phase == .opening, snapshot.plyCount >= 12, mine.undevelopedMinors.count >= 2,
+        } else if !decided, moment.phase == .opening, snapshot.plyCount >= 12, mine.undevelopedMinors.count >= 2,
                   let name = mine.undevelopedMinors.first, let home = Squares.parse(name) {
             let phrase = current.piece(at: home)
             brief.facts.append("You still have pieces at home, like \(phrase). Getting them into the game comes first.")
             brief.highlights = [refs.add(home, phrase: phrase, role: .yours)]
             brief.topic = "principle:develop"
-        } else if !Self.hasTacticalChance(moment), let tip = strategyTip(for: moment, snapshot: snapshot) {
+        } else if !decided, !Self.hasTacticalChance(moment), let tip = strategyTip(for: moment, snapshot: snapshot) {
             apply(tip, to: &brief, refs: &refs)
             brief.severity = 1
             return
@@ -850,6 +859,22 @@ public struct BriefBuilder: Sendable {
         brief.highlights = explanation.ids
         brief.arrow = explanation.arrow
         brief.isConcrete = true
+    }
+
+    /// The reply attacks a piece that has nowhere safe to go, such as a queen with every square covered.
+    func trappedFact(_ refutation: LineStory, after: Snapshot, student: Side, refs: inout RefCollector) -> Explanation? {
+        guard let reply = refutation.uci.first, let replied = after.applying(uci: reply),
+              let trapped = TacticsDetector.trappedPieces(of: student, in: replied).first, let kind = replied[trapped]?.kind,
+              let from = Squares.parse(reply.prefix(2)), let to = Squares.parse(reply.dropFirst(2).prefix(2)) else { return nil }
+        let now = describer(after, student)
+        let attacker = now.piece(at: from)
+        let victim = describer(replied, student).piece(at: trapped)
+        let destination = notation ? Squares.name(to) : now.place(to)
+        let fromID = refs.add(from, phrase: attacker, role: .danger)
+        let toID = refs.add(to, phrase: destination, role: .danger)
+        let victimID = refs.add(trapped, phrase: victim, role: .yours)
+        return Explanation(text: "Now \(attacker) can go to \(destination) and attack \(victim), and the \(kind.rawValue) has no safe square left.",
+                           ids: [fromID, victimID], arrow: ArrowRef(fromID: fromID, toID: toID, role: .danger), kind: nil)
     }
 
     static func isMate(_ score: EngineScore?) -> Bool {

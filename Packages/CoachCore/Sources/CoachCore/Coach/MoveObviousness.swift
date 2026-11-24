@@ -1,3 +1,4 @@
+import ChessKit
 import Foundation
 
 /// Moves any club player makes without having to find them: taking back a piece that was just captured, getting
@@ -9,6 +10,8 @@ public enum MoveObviousness {
               let to = Squares.parse(uci.dropFirst(2).prefix(2)), let mover = before[from] else { return false }
         let side = mover.side
         if before.isInCheck(side) { return true }
+        // The only legal move is no find at all.
+        if legalMoveCount(fenBefore) == 1 { return true }
         // Taking back on the square where the opponent just took one of our pieces.
         if let victim = before[to], victim.side != side,
            let earlier = positionBeforeOpponent.flatMap({ Snapshot(fen: $0) }), let was = earlier[to], was.side == side {
@@ -19,6 +22,13 @@ public enum MoveObviousness {
             return true
         }
         return false
+    }
+
+    /// How many legal moves the side to move has.
+    static func legalMoveCount(_ fen: String) -> Int {
+        guard let position = Position(fen: fen) else { return 0 }
+        let board = Board(position: position)
+        return position.pieces.filter { $0.color == position.sideToMove }.reduce(0) { $0 + board.legalMoves(forPieceAt: $1.square).count }
     }
 
     /// Taking a piece that was simply free: undefended, or attacked by something cheaper. Worth a word, not a fuss.

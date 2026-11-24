@@ -32,6 +32,22 @@ struct PerspectiveRewriterTests {
         #expect(PerspectiveRewriter.firstPerson("Knight to f3 develops a piece.", coach: .black) == "Knight to f3 develops a piece.")
     }
 
+    @Test func theCoachWinningIsSaidInTheFirstPerson() {
+        #expect(PerspectiveRewriter.firstPerson("Checkmate, your opponent won. Good game.", coach: .black) == "Checkmate, I won. Good game.")
+    }
+
+    @Test func theSideTheStudentPlaysIsLeftAlone() {
+        #expect(PerspectiveRewriter.labeled("You have the white pieces, so you move first.", coach: .black)
+            == "You have the white pieces, so you move first.")
+        #expect(PerspectiveRewriter.labeled("The bishop on e1 is boxed in by your own pawns.", coach: .black)
+            == "The bishop on e1 is boxed in by the student's own pawns.")
+    }
+
+    @Test func aSideNamedAsAPlayerGetsAnOwner() {
+        #expect(PerspectiveRewriter.labeled("White can now force checkmate, starting with their queen.", coach: .white)
+            == "The coach can now force checkmate, starting with their queen.")
+    }
+
     @Test func builtInCoachLinesBecomeFirstPerson() {
         #expect(PerspectiveRewriter.firstPerson("Black's pawn on c5 takes your pawn on d4. Can you take back safely?", coach: .black)
             == "My pawn on c5 takes your pawn on d4. Can you take back safely?")

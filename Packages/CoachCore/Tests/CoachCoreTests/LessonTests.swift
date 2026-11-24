@@ -62,7 +62,8 @@ struct LessonTests {
             EngineLine(rank: 2, depth: 10, score: .centipawns(20), moves: ["d2d4"]),
             EngineLine(rank: 3, depth: 10, score: .centipawns(-150), moves: ["g2g4"]),
         ])
-        var random = SystemRandomNumberGenerator()
+        // A fixed seed, so the counts below don't depend on luck.
+        var random = SplitMix(state: 42)
         var picks: [String: Int] = [:]
         for _ in 0..<400 {
             let move = OpponentPicker.choose(from: analysis, rating: 600, using: &random) ?? ""
@@ -126,5 +127,18 @@ struct CurriculumTests {
         let first = try #require(ordered.first)
         #expect((first.minRating ?? 0) <= 1150 && 1150 <= (first.maxRating ?? 3000))
         #expect(ordered.count == lessons.count)
+    }
+}
+
+/// A small seeded random number generator for repeatable tests.
+struct SplitMix: RandomNumberGenerator {
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var value = state
+        value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
+        return value ^ (value >> 31)
     }
 }

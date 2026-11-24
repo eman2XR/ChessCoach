@@ -38,4 +38,27 @@ struct MoveObviousnessTests {
         let fen = "2r1r1k1/3n1p1p/ppq3p1/2b1P3/1B3PP1/P3NQ1P/1PPR4/1K5R w - - 2 27"
         #expect(!MoveObviousness.takesFreePiece(fenBefore: fen, uci: "f3c6"))
     }
+
+    @Test func theOnlyLegalMoveIsObvious() {
+        // Black's king on h8 can only go to g8; nothing else can move.
+        let fen = "7k/8/6K1/8/8/8/8/1R6 b - - 0 1"
+        #expect(MoveObviousness.legalMoveCount(fen) == 1)
+        #expect(MoveObviousness.isObvious(fenBefore: fen, uci: "h8g8", positionBeforeOpponent: nil))
+    }
+}
+
+@Suite("Trapped pieces")
+struct TrappedPieceTests {
+    @Test func aQueenWithEverySquareCoveredIsTrapped() throws {
+        // The knight on f5 attacks the queen on g3: h3 and f3 are covered by the bishop on g4, h4 by the knight,
+        // f4 by the pawn on e5, and taking on e5 or g4 loses the queen.
+        let snapshot = try #require(Snapshot(fen: "1q1r1rk1/pp2bppp/5n2/4pnN1/6b1/1BNPB1Q1/PPP2PPP/R3R1K1 w - - 10 15"))
+        #expect(TacticsDetector.trappedPieces(of: .white, in: snapshot) == [Squares.parse("g3")!])
+    }
+
+    @Test func aQueenWithASafeSquareIsNotTrapped() throws {
+        // The same idea with the king on h1: the queen can step back to g1.
+        let snapshot = try #require(Snapshot(fen: "1q1r1rk1/pp2bppp/5n2/4pnN1/6b1/1BNP2Q1/PPP2PPP/R1B1R2K w - - 9 15"))
+        #expect(TacticsDetector.trappedPieces(of: .white, in: snapshot).isEmpty)
+    }
 }

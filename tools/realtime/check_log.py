@@ -64,8 +64,16 @@ def main():
         if not text.startswith("Coach ("):
             continue
         said = text.split(": ", 1)[1]
+        if text.startswith("Coach (You)"):
+            continue
         if re.search(r"\bthe (student|coach)\b", said, re.I):
             problems.append(f"label said aloud: {said[:120]}")
+        if re.search(r"\blet me (check|look|see|think|take a)", said, re.I):
+            problems.append(f"announced checking: {said[:120]}")
+        if re.search(r"\b(stockfish|the engine|the computer)\b", said, re.I):
+            problems.append(f"quoted the engine: {said[:120]}")
+        if re.search(r"\bwell done\b", said, re.I) and re.search(r"\b(I've won|I won|checkmate)\b", said, re.I):
+            problems.append(f"cheered its own win: {said[:120]}")
         if pending_bad and PRAISE.match(said):
             problems.append(f"praise after a {last_player_quality.lower()}: {said[:120]}")
         pending_bad = False

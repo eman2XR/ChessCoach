@@ -20,6 +20,10 @@ struct LabOptions {
     var mistakesReport: (pgn: String, cache: String, out: String)?
     var verifyLesson: String?
     var perspectiveAudit: Int?
+    var brief: [String]?
+    var notesAudit: (pgn: String, games: Int)?
+    /// Print what the live voice would get: each board message it is asked to speak about, and its game notes.
+    var voice = false
     var opponentElo = 1500
     var verbosity: Verbosity = .normal
     var maxPlies = 100
@@ -81,6 +85,8 @@ final class GameRunner {
     private var studentMovesSinceLine = 0
     private var lastUnpromptedPly: Int?
     private var failed = false
+    private var turns: [GameNotes.Turn] = []
+    static let knowledge = (try? KnowledgeBase.loadBundled()) ?? .empty
     private(set) var summary: GameSummary
 
     init(student: Side, engine: UCIEngine, builder: MomentBuilder, coach: LabCoach, options: LabOptions, random: SeededGenerator) {
@@ -127,7 +133,19 @@ final class GameRunner {
         }
         await speak(builder.build(MomentInputs(kind: .gameOver, playerSide: student, fen: fen, gameFENs: fens, result: summary.result), profile: profile), unprompted: false)
         summary.plies = ply
+        if options.voice { printNotes() }
         return summary
+    }
+
+    /// The live voice's notes on the game at this point.
+    private func printNotes() {
+        let features = Snapshot(fen: fen).map(FeatureExtractor.features(of:))
+        let notes = GameNotes.text(GameNotes.Inputs(
+            playerSide: student, fen: fen, turns: turns, opening: currentOpening?.name,
+            openingIdeas: currentOpening.flatMap { Self.knowledge.ideas(forOpeningNamed: $0.family) },
+            endgameGuide: features?.endgameType.flatMap { Self.knowledge.guide(for: $0) },
+            lines: terminal == nil ? analysis(fen, multiPV: 3)?.lines ?? [] : []))
+        print("       NOTES:\n         " + notes.replacingOccurrences(of: "\n", with: "\n         "))
     }
 
     // MARK: Turns
@@ -153,6 +171,8 @@ final class GameRunner {
 
         let before = analysis(fenBefore, multiPV: 3)
         let after = terminal == nil ? analysis(fen, multiPV: 1) : nil
+        turns.append(GameNotes.Turn(moveNumber: Int(fenBefore.split(separator: " ").last ?? "1") ?? 1, side: student, san: san,
+                                    scoreAfter: after?.best?.score.negated, quality: nil))
         let moment = builder.build(MomentInputs(
             kind: .playerMove, playerSide: student, fen: fen, fenBefore: fenBefore, lastMoveUCI: uci,
             analysisBefore: before, analysisNow: after, priorThreatUCI: priorThreat, terminal: terminal,
@@ -182,6 +202,9 @@ final class GameRunner {
             return
         }
         print(String(format: "%3d. opponent %-8@", ply, san as NSString))
+        turns.append(GameNotes.Turn(moveNumber: Int(fenBefore.split(separator: " ").last ?? "1") ?? 1, side: student.opponent, san: san,
+                                    scoreAfter: terminal == nil ? analysis(fen, multiPV: 3)?.best?.score : nil))
+        if options.voice, ply % 12 == 0 { printNotes() }
         if terminal == nil {
             await prepareTurn(after: (fenBefore, uci))
         }
@@ -249,6 +272,10 @@ final class GameRunner {
             return
         }
         let text = reply.say
+        if options.voice {
+            let message = "[Board] " + BoardHeader.text(for: moment) + "\n" + PromptBuilder.userMessage(for: outcome.brief)
+            print("       VOICE GETS: " + PerspectiveRewriter.labeled(message, coach: student.opponent).replacingOccurrences(of: "\n", with: "\n         "))
+        }
         print("       COACH [\(moment.kind.rawValue), \(outcome.decision.rawValue), \(outcome.brief.topic ?? "-"), \(outcome.source)]")
         print("         \"\(text)\"")
         let lights = reply.highlight.compactMap { outcome.brief.ref(id: $0) }.map { "\($0.phrase) (\($0.role.rawValue))" }
@@ -351,6 +378,7 @@ while !arguments.isEmpty {
     case "--model": options.model = value()
     case "--seed": options.seed = UInt64(value()) ?? options.seed
     case "--notation": options.notation = true
+    case "--voice": options.voice = true
     case "--print-conversation-instructions":
         print(PromptBuilder.conversationInstructions(learningNotation: true, style: PromptBuilder.CoachStyle(rawValue: value()) ?? .grandmaster))
         exit(0)
@@ -359,6 +387,8 @@ while !arguments.isEmpty {
     case "--mistakes-report": options.mistakesReport = (value(), value(), value())
     case "--verify-lesson": options.verifyLesson = value()
     case "--perspective-audit": options.perspectiveAudit = Int(value()) ?? 5
+    case "--brief": options.brief = [value(), value(), value()]
+    case "--notes-audit": options.notesAudit = (value(), Int(value()) ?? 3)
     case "--plan":
         printTrainingPlan(libraryPath: value())
         exit(0)
@@ -381,6 +411,27 @@ do {
         smallNetwork: networks.appendingPathComponent("nn-37f18f62d772.nnue")
     )
     let builder = MomentBuilder(book: try? OpeningBook.loadBundled(), knowledge: (try? KnowledgeBase.loadBundled()) ?? .empty)
+    if let audit = options.notesAudit {
+        notesAudit(pgnPath: audit.pgn, user: options.user, games: audit.games, engine: engine,
+                   knowledge: (try? KnowledgeBase.loadBundled()) ?? .empty, samples: 9)
+        exit(0)
+    }
+    if let args = options.brief {
+        // The facts the live voice gets about the student's move: --brief FEN_BEFORE UCI [FEN_BEFORE_COACH_MOVE]
+        let fenBefore = args[0], uci = args[1]
+        guard let snapshot = Snapshot(fen: fenBefore), let fen = snapshot.applying(uci: uci)?.fen else { print("Illegal move"); exit(1) }
+        let before = EngineAnalysis(fen: fenBefore, lines: engine.search(fen: fenBefore, multiPV: 3, movetime: 800).lines)
+        let now = EngineAnalysis(fen: fen, lines: engine.search(fen: fen, multiPV: 3, movetime: 800).lines)
+        let fens = (args[2].isEmpty ? [] : [args[2]]) + [fenBefore, fen]
+        guard let moment = builder.build(MomentInputs(kind: .playerMove, playerSide: snapshot.sideToMove, fen: fen, fenBefore: fenBefore,
+                                                      lastMoveUCI: uci, analysisBefore: before, analysisNow: now, gameFENs: fens),
+                                         profile: StudentProfile()) else { print("No moment"); exit(1) }
+        let brief = BriefBuilder.build(from: moment, recentLines: [], notation: true)
+        print("quality \(moment.assessment?.quality.rawValue ?? "-"), obvious \(moment.isObviousMove), free piece \(moment.tookFreePiece), topic \(brief.topic ?? "-")")
+        print(PerspectiveRewriter.labeled(PromptBuilder.userMessage(for: brief), coach: snapshot.sideToMove.opponent))
+        if let suggestion = brief.suggestion { print("better move: \(suggestion)") }
+        exit(0)
+    }
     if let games = options.perspectiveAudit {
         perspectiveAudit(games: games, engine: engine, builder: builder)
         exit(0)

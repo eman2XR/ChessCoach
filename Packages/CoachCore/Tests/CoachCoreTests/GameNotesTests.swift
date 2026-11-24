@@ -1,0 +1,92 @@
+import Testing
+@testable import CoachCore
+
+@Suite("Game notes")
+struct GameNotesTests {
+    @Test func materialIsSaidFromTheSeats() {
+        // White (the coach) has a rook for Black's bishop and pawn.
+        let snapshot = Snapshot(fen: "4k3/8/8/8/8/8/8/R3K3 w - - 0 1")!
+        #expect(GameNotes.material(snapshot, student: .black) == "the coach is up a rook.")
+        let trade = Snapshot(fen: "4k3/p7/8/8/8/8/1b6/R3K3 w - - 0 1")!
+        #expect(GameNotes.material(trade, student: .black) == "the coach is up 1 point: an extra rook, against an extra bishop and pawn for the student.")
+        #expect(GameNotes.material(Snapshot(fen: Snapshot.startingFEN)!, student: .white) == "even.")
+    }
+
+    @Test func aSwingThatIsUndoneIsNotATurningPoint() {
+        let turns = [
+            GameNotes.Turn(moveNumber: 10, side: .white, san: "Qd4", scoreAfter: .centipawns(-500), quality: .blunder),
+            GameNotes.Turn(moveNumber: 10, side: .black, san: "a6", scoreAfter: .centipawns(0)),
+            GameNotes.Turn(moveNumber: 11, side: .white, san: "Nf3", scoreAfter: .centipawns(0)),
+            GameNotes.Turn(moveNumber: 11, side: .black, san: "h6", scoreAfter: .centipawns(10)),
+        ]
+        #expect(GameNotes.turningPoints(turns, student: .white).isEmpty)
+        let lasting = [
+            GameNotes.Turn(moveNumber: 10, side: .white, san: "Qd4", scoreAfter: .centipawns(-500), quality: .blunder),
+            GameNotes.Turn(moveNumber: 10, side: .black, san: "Nxd4", scoreAfter: .centipawns(-520)),
+            GameNotes.Turn(moveNumber: 11, side: .white, san: "Nf3", scoreAfter: .centipawns(-510)),
+        ]
+        let points = GameNotes.turningPoints(lasting, student: .white)
+        #expect(points.count == 1)
+        #expect(points.first?.text == "Move 10, the student played queen to d4, a blunder: from about equal to the coach winning.")
+    }
+
+    @Test func aChanceLeftAndTakenIsOneTurningPoint() {
+        let turns = [
+            GameNotes.Turn(moveNumber: 18, side: .black, san: "Qa3", scoreAfter: .centipawns(160), leftAChance: true),
+            GameNotes.Turn(moveNumber: 19, side: .white, san: "bxa3", scoreAfter: .centipawns(450)),
+            GameNotes.Turn(moveNumber: 19, side: .black, san: "Nf6", scoreAfter: .centipawns(460)),
+            GameNotes.Turn(moveNumber: 20, side: .white, san: "Nf3", scoreAfter: .centipawns(455)),
+        ]
+        let points = GameNotes.turningPoints(turns, student: .white)
+        #expect(points.map(\.text) == ["Move 19, the student played pawn takes a3: from about equal to the student winning (taking the chance you left on purpose)."])
+    }
+
+    @Test func guideTextIsMadeNeutral() {
+        #expect(GameNotes.impersonal("Put your rook behind passed pawns, your own or your opponent's.")
+            == "Put the rook behind passed pawns, either side's.")
+    }
+
+    @Test func notesNeverUsePronounsForPieces() {
+        let fen = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3"
+        let notes = GameNotes.text(GameNotes.Inputs(playerSide: .white, fen: fen, turns: [], opening: "King's Pawn Game",
+                                                    lines: [EngineLine(rank: 1, depth: 12, score: .centipawns(30), moves: ["f1b5"])]))
+        #expect(notes.contains("Score: Opening; the position is about equal (+0.3 for the student)."))
+        #expect(notes.contains("The student's best moves now"))
+        #expect(notes.range(of: #"\b(my|your) (king|queen|rook|bishop|knight|pawn)"#, options: .regularExpression) == nil)
+    }
+}
+
+@Suite("Praise and the score")
+struct PraiseAndScoreTests {
+    static let builder = MomentBuilder(book: nil, knowledge: .empty)
+
+    /// The student's top move, d3 to f4, in a position Stockfish scores at `scoreAfter` for the student.
+    func bestMove(scoreAfter: Int) throws -> CoachBrief {
+        let fenBefore = "4k3/8/3p4/8/8/3N4/8/4K3 w - - 0 1"
+        let fenAfter = "4k3/8/3p4/8/5N2/8/8/4K3 b - - 1 1"
+        let inputs = MomentInputs(
+            kind: .playerMove, playerSide: .white, fen: fenAfter, fenBefore: fenBefore, lastMoveUCI: "d3f4",
+            analysisBefore: EngineAnalysis(fen: fenBefore, lines: [
+                EngineLine(rank: 1, depth: 18, score: .centipawns(scoreAfter), moves: ["d3f4", "e8e7"]),
+                EngineLine(rank: 2, depth: 18, score: .centipawns(scoreAfter - 150), moves: ["d3b4", "e8e7"]),
+            ]),
+            analysisNow: EngineAnalysis(fen: fenAfter, lines: [
+                EngineLine(rank: 1, depth: 18, score: .centipawns(-scoreAfter), moves: ["e8e7", "e1e2"]),
+            ]),
+            gameFENs: [fenBefore, fenAfter]
+        )
+        let moment = try #require(Self.builder.build(inputs, profile: StudentProfile()))
+        return BriefBuilder.build(from: moment, recentLines: [])
+    }
+
+    @Test func aGoodMoveInAPlayableGameIsPraised() throws {
+        let brief = try bestMove(scoreAfter: 40)
+        #expect(brief.topic?.hasPrefix("praise") == true)
+    }
+
+    @Test func theBestTryInALostGameIsNotPraised() throws {
+        let brief = try bestMove(scoreAfter: -900)
+        #expect(brief.topic == nil)
+        #expect(brief.situation.contains("lost position"))
+    }
+}

@@ -49,6 +49,8 @@ public struct CoachMoment: Codable, Sendable {
     public var isObviousMove = false
     /// The student's move took a piece that was free, so it gets a short word rather than big praise.
     public var tookFreePiece = false
+    /// Stockfish's evaluation of the position now, from the student's side.
+    public var playerScore: EngineScore?
     /// The last move in engine notation.
     public var lastMoveUCI: String?
     public var opening: OpeningInfo?

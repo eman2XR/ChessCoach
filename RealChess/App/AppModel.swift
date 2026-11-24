@@ -278,6 +278,7 @@ final class AppModel {
             ((try? OpeningBook.loadBundled()), (try? KnowledgeBase.loadBundled()) ?? .empty)
         }.value
         builder = MomentBuilder(book: loaded.0, knowledge: loaded.1)
+        knowledge = loaded.1
         if !library.records.isEmpty { rebuildLessons() }
         logger.info("Loaded \(loaded.0?.count ?? 0) opening positions")
     }
@@ -468,6 +469,7 @@ final class AppModel {
         statusMessage = nil
         coach.reset()
         reviews = []
+        giftPlies = []
         coachReviews = []
         heldCoachRatingPly = nil
 
@@ -485,6 +487,12 @@ final class AppModel {
         boardScene.orient(for: side)
         boardScene.reset(to: game.placement)
         refreshBoardDecorations()
+        // A new game gets its own board and notes at once, so nothing from a lesson or the last game carries over.
+        if coach.conversationOn {
+            coach.conversation.addContext("[Board] A new game is on the board. Board now: " + boardText(game.fen), replacing: "student-move")
+            coach.conversation.addContext("[Board] No move of yours has been played in this game yet.", replacing: "coach-move")
+            coach.conversation.addContext(gameNotesText(), replacing: "notes")
+        }
 
         if let moment = builder.build(MomentInputs(kind: .gameStart, playerSide: side, fen: game.fen, gameFENs: game.fens, lessonNotes: notes), profile: profileStore.profile) {
             Task { await coach.respond(to: moment, ply: 0) }
@@ -538,8 +546,10 @@ final class AppModel {
                 var note = "[Board] The student played \(review.san) (\(SpokenNotation.speak(san: review.san))), rated \(review.quality.title.lowercased()), \(review.rankDescription.lowercased())."
                 if review.rank != 1, let best = review.options.first { note += " Stockfish preferred \(best.san)." }
                 note += "\nBoard now: " + boardText(applied.fenAfter)
-                coach.conversation.addContext(note)
+                coach.conversation.addContext(note, replacing: "student-move")
+                coach.conversation.addContext(gameNotesText(), replacing: "notes")
             }
+            logNotesForTesting()
             moveThemes[game.moves.count] = moment?.mistakeThemes ?? []
             gameLog.append("Review: \(review.san) \(review.quality.title), \(review.rankDescription), top: \(review.options.map { "\($0.san) \($0.score.shortDescription)" }.joined(separator: ", "))")
         }
@@ -584,6 +594,14 @@ final class AppModel {
         if uci == nil {
             uci = await engine.chooseMove(fen: game.fen, elo: opponentElo, movetimeMs: opponentThinkTime)
         }
+        // Playing at the student's level never means passing up a forced mate: a coach who skips one and then
+        // denies it makes no sense.
+        if let best = await analysis(of: game.fen, multiPV: 1)?.best, case .mate(let moves) = best.score, moves > 0, moves <= 3,
+           let mating = best.moves.first, mating != uci {
+            gameLog.append("Mate: played \(mating), mate in \(moves), instead of \(uci ?? "none")")
+            uci = mating
+            gift = false
+        }
         var thoughtAloud = false
         // A chance left on purpose isn't talked about, or the coach would give it away.
         if let uci, !gift, coach.conversationOn, shouldThinkAloud(about: uci) {
@@ -601,6 +619,7 @@ final class AppModel {
             return
         }
         record(applied, by: "Opponent")
+        if gift { giftPlies.insert(game.moves.count) }
         let drift = await boardScene.apply(applied, settling: false, placement: game.placement)
         reportDrift(drift, after: "the opponent's move")
         playCheckSound(after: applied)
@@ -624,8 +643,10 @@ final class AppModel {
             lastOpponentFacts = opponentMoveFacts(opponentMove, threat: threat)
             if leftChanceOnPurpose { lastOpponentFacts["left_a_chance_on_purpose"] = true }
             if coach.conversationOn {
-                coach.conversation.addContext("[Board] Your move: " + Self.sentence(lastOpponentFacts) + "\nBoard now: " + boardText(game.fen))
+                coach.conversation.addContext("[Board] Your move: " + Self.sentence(lastOpponentFacts) + "\nBoard now: " + boardText(game.fen), replacing: "coach-move")
+                coach.conversation.addContext(gameNotesText(), replacing: "notes")
             }
+            logNotesForTesting()
         }
         let moment = builder.build(MomentInputs(
             kind: .opponentMove, playerSide: game.playerSide, fen: fen, fenBefore: opponentMove?.fenBefore,
@@ -885,6 +906,10 @@ final class AppModel {
 
     @ObservationIgnored private var lastGiftPly = -100
     @ObservationIgnored private var lastThinkAloudPly = -100
+    @ObservationIgnored private var lastReport: (fen: String, date: Date)?
+    @ObservationIgnored private var knowledge: KnowledgeBase = .empty
+    /// Plies of the coach's moves that left a chance on purpose, so its notes know which slips were deliberate.
+    @ObservationIgnored private var giftPlies: Set<Int> = []
     @ObservationIgnored private var leftChanceOnPurpose = false
 
     /// What the student's opponents played in each early position of their chess.com games, by position.
@@ -1026,6 +1051,7 @@ final class AppModel {
         coach.focus = nil
         coach.reset()
         reviews = []
+        giftPlies = []
         coachReviews = []
         heldCoachRatingPly = nil
         analysisCache = [:]
@@ -1053,6 +1079,11 @@ final class AppModel {
         boardScene.reset(to: game.placement)
         refreshBoardDecorations()
         gameLog.append("Lesson: \(lesson.title)")
+        if coach.conversationOn {
+            coach.conversation.addContext("[Board] The lesson position now on the board: \(lesson.title), position \(lesson.exampleIndex + 1) of \(lesson.exampleCount). Board now: " + boardText(game.fen), replacing: "student-move")
+            coach.conversation.addContext("[Board] No move of yours is on the board in this lesson position.", replacing: "coach-move")
+            coach.conversation.addContext("[Game] Your notes: this is a lesson puzzle, not a game in progress, and these notes replace any earlier ones. The student is finding the move. When they ask for help, call app_action with hint: the app's hints come from the answer. Talk only about pieces and squares in the board facts above; nothing from earlier positions applies.", replacing: "notes")
+        }
         isBusy = false
         if lesson.kind == .drill {
             await speakShowingPlayedMove(lesson.intro, lesson: lesson)
@@ -1168,15 +1199,52 @@ final class AppModel {
 
         lessonAttempts += 1
         await undoLessonMove()
-        switch lessonAttempts {
-        case 1:
-            Task { await coach.say("Not quite. That move doesn't fix the problem. Look again.") }
-        case 2, 3:
-            isBusy = false
-            await coach.say("Not that one either. Here's a hint.")
-            await requestHint()
-        default:
+        guard lessonAttempts < 4 else {
             await revealLessonAnswer()
+            return
+        }
+        // Each wrong try brings the next hint, built from the answer, so the voice never has to guess one.
+        let openers = ["Not quite.", "Not that one either.", "Still not it."]
+        let hint = await nextPuzzleHint() ?? "Look again."
+        isBusy = false
+        Task { await coach.say(openers[min(lessonAttempts, openers.count) - 1] + " " + hint) }
+    }
+
+    /// The next hint for the puzzle on the board, one level further than the last.
+    private func nextPuzzleHint() async -> String? {
+        let fen = game.fen
+        let level = min(3, (hintLevels[fen] ?? 0) + 1)
+        hintLevels[fen] = level
+        return await puzzleHint(level: level)
+    }
+
+    /// Hints for the puzzle on the board, from its answer: first where to look (checks, captures, or the danger),
+    /// then the piece, then what it does.
+    private func puzzleHint(level: Int) async -> String? {
+        guard let lesson = activeLesson, let answer = lesson.solutionUCIs.first, let snapshot = Snapshot(fen: game.fen),
+              let from = Squares.parse(answer.prefix(2)), let to = Squares.parse(answer.dropFirst(2).prefix(2)),
+              let piece = snapshot[from] else { return nil }
+        let phrase = PlainDescriber.sentence(PlainDescriber(snapshot: snapshot, student: game.playerSide, notation: settings.teachNotation).piece(at: from))
+        let captures = snapshot[to] != nil
+        let checks = snapshot.applying(uci: answer)?.isInCheck(game.playerSide.opponent) == true
+        switch level {
+        case 1:
+            if checks { return "Start with your checks." }
+            if captures { return "Start with what you can take." }
+            // A position from the student's own game is often about the danger they missed.
+            if ["review", "focus", "revisit"].contains(lesson.category ?? ""),
+               let passed = snapshot.passingTurn()?.fen, let line = await threatAnalysis(of: game.fen)?.best,
+               let story = LineStoryteller.story(fen: passed, uci: line.moves, score: line.score), story.deliversMate || story.materialSwing >= 2,
+               let threat = BriefBuilder(notation: settings.teachNotation).explanation(of: story, from: passed, student: game.playerSide) {
+                return "Before you move, look at what I can do: " + threat
+            }
+            return "It's a \(piece.kind.rawValue) move."
+        case 2:
+            return "Look at \(phrase.prefix(1).lowercased() + phrase.dropFirst())."
+        default:
+            if checks { return "\(phrase) can give check." }
+            if captures { return "\(phrase) can take something." }
+            return "\(phrase) goes to the \(Squares.fileName(Squares.file(to))) file."
         }
     }
 
@@ -1460,6 +1528,9 @@ final class AppModel {
 
     /// Saves the current position and the coach's last line so the problem can be filed and fixed.
     func report(note: String? = nil) async {
+        // A double tap saves one report, not two.
+        if let last = lastReport, last.fen == game.fen, Date.now.timeIntervalSince(last.date) < 5, note == nil { return }
+        lastReport = (game.fen, .now)
         let line = coach.latest
         reports.add(CoachReport(
             id: UUID().uuidString, date: .now, fen: game.fen, playerSide: game.playerSide,
@@ -1637,7 +1708,9 @@ final class AppModel {
             gameLog.append("Coach remembered (\(kind.rawValue)): \(note)")
             result = ["remembered": true]
         case "show_move":
-            if let uci = parseMove(arguments["move"] as? String ?? "", in: fen) {
+            if isSolvingPuzzle {
+                result = ["error": "Nothing is shown during a lesson puzzle: the student finds the move. If they want help, call app_action with hint."]
+            } else if let uci = parseMove(arguments["move"] as? String ?? "", in: fen) {
                 if fen == game.fen, let from = Squares.parse(uci.prefix(2)) {
                     coach.noteAdvice(squares: [from], moves: [uci], ply: game.moves.count)
                 }
@@ -1683,6 +1756,10 @@ final class AppModel {
         ]
         let ideas = TacticsDetector.motifs(for: uci, in: before).map(\.detail)
         if !ideas.isEmpty { facts["what_it_does"] = ideas }
+        let features = FeatureExtractor.features(of: before)
+        let coachScore = analysisCache[fen]?.analysis.best?.score
+        facts["your_plan"] = GameNotes.plan(for: game.playerSide.opponent, snapshot: before, features: features, score: coachScore, line: nil, guide: nil)
+        facts["how_the_game_stands"] = GameStanding.describe(score: coachScore?.negated, phase: features.phase)
         let describer = PlainDescriber(snapshot: before, student: game.playerSide, notation: settings.teachNotation)
         var choices: [(ThinkStyle, Double)] = [(.reason, 3), (.brief, 1.5), (.plan, 1.5), (.principle, 1)]
 
@@ -1721,6 +1798,7 @@ final class AppModel {
         let recent = coach.recentTexts.suffix(3).map { "\"\($0.prefix(90))\"" }.joined(separator: ", ")
         let message = "[Think] It's your turn to move. You have decided to play this move: \(Self.sentence(facts)). Think out loud before you play it. \(instruction) "
             + "Name every move in words so it can be drawn on the board. Use fresh, specific wording about this position: never say \"weighing\", \"options\", \"flashy\", \"simple\" or \"straightforward\", and don't reuse the phrasing of your recent lines (\(recent)). "
+            + "Where it fits, connect the move to your plan and to how the game stands, as a player who has been in this game from the start. "
             + "Say it once, as a single message. Don't call tools; the move is played as you finish."
         await coach.thinkAloud(message)
     }
@@ -1827,6 +1905,42 @@ final class AppModel {
             "student_checks": studentOptions.checks,
             "loose_or_underdefended": loose,
         ]
+    }
+
+    /// The coach's notes on the game so far: score and phase, material, how the game has gone, the position's
+    /// features, both plans, threats and what was said. Sent after every move, replacing the last notes, so the
+    /// voice knows the whole game without asking the engine.
+    func gameNotesText() -> String {
+        let student = game.playerSide
+        let turns = game.moves.enumerated().map { index, move -> GameNotes.Turn in
+            let ply = index + 1
+            // The cached analysis is from the side to move after the move: the opponent of the mover.
+            let score = analysisCache[move.fenAfter]?.analysis.best.map { move.side == student ? $0.score.negated : $0.score }
+            let quality = (move.side == student ? reviews : coachReviews).first { $0.ply == ply }?.quality
+            return GameNotes.Turn(moveNumber: Int(move.fenBefore.split(separator: " ").last ?? "1") ?? 1, side: move.side, san: move.san,
+                                  scoreAfter: score, quality: quality, leftAChance: giftPlies.contains(ply))
+        }
+        var threats: [String] = []
+        if let passed = Snapshot(fen: game.fen)?.passingTurn()?.fen, let line = threatCache[passed]?.best,
+           let story = LineStoryteller.story(fen: passed, uci: line.moves, score: line.score), story.deliversMate || story.materialSwing >= 2,
+           let why = BriefBuilder(notation: settings.teachNotation).explanation(of: story, from: passed, student: student) {
+            threats.append(why)
+        }
+        let features = Snapshot(fen: game.fen).map(FeatureExtractor.features(of:))
+        return GameNotes.text(GameNotes.Inputs(
+            playerSide: student, fen: game.fen, turns: turns, opening: currentOpening?.name,
+            openingIdeas: currentOpening.flatMap { knowledge.ideas(forOpeningNamed: $0.family) ?? knowledge.ideas(forOpeningNamed: $0.name) },
+            endgameGuide: features?.endgameType.flatMap { knowledge.guide(for: $0) },
+            lines: analysisCache[game.fen]?.analysis.lines ?? [], threats: threats,
+            remarks: coach.lines.suffix(4).map { GameNotes.Remark(byStudent: $0.source == "You", text: $0.text) }
+        ))
+    }
+
+    /// Writes the notes to the game log when testing, so they can be checked without the live voice.
+    private func logNotesForTesting() {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "RealChessLogNotes") { gameLog.append("Notes:\n" + gameNotesText()) }
+        #endif
     }
 
     /// The board facts as compact text for the conversation's context.
@@ -1959,7 +2073,19 @@ final class AppModel {
             "verdict": assessment.quality.title,
             "winning_chances_lost_percent": Int(assessment.loss.rounded()),
         ]
-        if let score = after?.best?.score.negated { facts["evaluation_after_for_mover"] = score.shortDescription }
+        if let score = after?.best?.score.negated {
+            facts["evaluation_after_for_mover"] = score.shortDescription
+            // Mate is the one result that must never be misread, so it is said in plain words.
+            let moverIsStudent = Snapshot(fen: fen)?.sideToMove == game.playerSide
+            if case .mate(let moves) = score, moves < 0, let reply = after?.best?.moves.first,
+               let replySAN = SANFormatter.san(for: reply, from: afterFEN) {
+                facts["allows_checkmate"] = moverIsStudent
+                    ? "Yes. After this move the coach can checkmate the student in \(-moves), starting with \(SpokenNotation.speak(san: replySAN))."
+                    : "Yes. After this move the student can checkmate the coach in \(-moves), starting with \(SpokenNotation.speak(san: replySAN))."
+            } else if case .mate(let moves) = score, moves > 0 {
+                facts["forces_checkmate"] = "Yes, in \(moves)."
+            }
+        }
         if let best = assessment.bestSAN, assessment.bestUCI != uci {
             facts["best_move_instead"] = best
             facts["best_move_instead_in_words"] = SpokenNotation.speak(san: best)
@@ -2029,6 +2155,12 @@ final class AppModel {
         for mention in SpokenMoveParser.mentions(in: trimmed) {
             if let uci = SpokenMoveParser.resolve(mention, in: fen) { return uci }
         }
+        // Two squares, as in "queen from f3 takes bishop on g4": the first is where the piece stands, the last where it goes.
+        let squares = lower.matches(of: /[a-h][1-8]/).map { String($0.output) }
+        if squares.count >= 2, let first = squares.first, let last = squares.last, first != last,
+           GameSession.appliedMove(first + last, from: fen) != nil {
+            return first + last
+        }
         return nil
     }
 
@@ -2093,6 +2225,10 @@ final class AppModel {
 
     func requestHint() async {
         guard canPlayerMove else { return }
+        if isSolvingPuzzle, let hint = await nextPuzzleHint() {
+            await coach.say(hint)
+            return
+        }
         let fen = game.fen
         let level = min(3, (hintLevels[fen] ?? 0) + 1)
         hintLevels[fen] = level

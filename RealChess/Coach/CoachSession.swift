@@ -211,7 +211,11 @@ final class CoachSession {
             onGuidanceChange?(nil)
             var message = "[Board] " + Self.header(for: moment) + "\n" + PromptBuilder.userMessage(for: brief)
             if let board = boardContext?() { message += "\nBoard now: " + board }
-            if let uci = brief.suggestionUCI, brief.kind == .playerMove { message += "\nbetter_move_uci: \(uci)" }
+            // The app replays the better move on the board itself, so the voice never has to find the right position.
+            if let uci = brief.suggestionUCI, let fen = brief.suggestionFEN, brief.kind == .playerMove {
+                message += "\nbetter_move_shown_on_the_board: \(brief.suggestion ?? uci)"
+                Task { await onShowMove?(uci, fen) }
+            }
             await speakInConversation(message)
             return
         }
@@ -265,33 +269,9 @@ final class CoachSession {
         }
     }
 
-    /// A plain first line for a board update: who moved, what, and how Stockfish rates it, so the voice reacts to
-    /// the right side's move in the right tone.
+    /// A plain first line for a board update: who moved, how good it was, and where the game stands.
     static func header(for moment: CoachMoment) -> String {
-        guard let san = moment.lastMove else { return "" }
-        let words = SpokenNotation.speak(san: san)
-        switch moment.kind {
-        case .playerMove:
-            if moment.isObviousMove {
-                return "The student just played \(words), a natural move anyone would make (a recapture, getting out of check, or saving a piece). Don't praise it."
-            }
-            if moment.tookFreePiece {
-                return "The student just played \(words), taking a piece that was free. A few plain words at most; no big praise."
-            }
-            guard let quality = moment.assessment?.quality else { return "The student just played \(words)." }
-            let tone: String = switch quality {
-            case .great: "A great find, the only good move here: praise it warmly and say what made it strong."
-            case .best: "Stockfish's top choice: a short word of approval, with the reason if it wasn't routine."
-            case .excellent, .book: "A sound move: a few words of approval at most."
-            case .good: "A decent move."
-            default: "It was not a good move: don't praise it or open with \"nice\" or \"good\"; say kindly what it missed."
-            }
-            return "The student just played \(words). Stockfish's verdict: \(quality.title.lowercased()). \(tone)"
-        case .opponentMove:
-            return "You, the coach, just played \(words). This is about your own move and the position after it; the student hasn't moved. Don't praise anyone for it, and never call your own move nice or good."
-        default:
-            return ""
-        }
+        BoardHeader.text(for: moment)
     }
 
     private func speak(_ text: String) async {

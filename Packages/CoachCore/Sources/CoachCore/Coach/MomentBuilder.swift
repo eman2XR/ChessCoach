@@ -246,6 +246,7 @@ public struct MomentBuilder: Sendable {
             result: inputs.result,
             lessonNotes: inputs.lessonNotes
         )
+        moment.playerScore = inputs.analysisNow?.best.map { snapshot.sideToMove == player ? $0.score : $0.score.negated }
         if let fenBefore = inputs.fenBefore, let uci = inputs.lastMoveUCI {
             moment.isObviousMove = MoveObviousness.isObvious(fenBefore: fenBefore, uci: uci,
                                                              positionBeforeOpponent: inputs.gameFENs.dropLast(2).last)
