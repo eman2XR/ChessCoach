@@ -32,4 +32,10 @@ struct MoveObviousnessTests {
         let fen = "rn1qkb1r/pp2pppp/8/2Pp4/P3n3/5N1b/1PPBPPPP/RN1QKBR1 w Qkq - 1 7"
         #expect(MoveObviousness.takesFreePiece(fenBefore: fen, uci: "g2h3"))
     }
+
+    @Test func takingADefendedQueenWithTheQueenIsATrade() {
+        // The black queen on c6 is defended by the rook on c8.
+        let fen = "2r1r1k1/3n1p1p/ppq3p1/2b1P3/1B3PP1/P3NQ1P/1PPR4/1K5R w - - 2 27"
+        #expect(!MoveObviousness.takesFreePiece(fenBefore: fen, uci: "f3c6"))
+    }
 }

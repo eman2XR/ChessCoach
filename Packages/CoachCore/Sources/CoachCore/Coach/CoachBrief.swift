@@ -313,7 +313,7 @@ public struct BriefBuilder: Sendable {
             }
         case .book, .best, .excellent, .good:
             brief.situation = "The student played a good move."
-            if !moment.isObviousMove, !moment.tookFreePiece { describePraise(moment, into: &brief, refs: &refs) }
+            if !moment.isObviousMove { describePraise(moment, into: &brief, refs: &refs) }
         }
     }
 
@@ -343,8 +343,9 @@ public struct BriefBuilder: Sendable {
             brief.facts.append("Good. Castling tucks your king away and brings your rook into the game.")
             brief.highlights = [refs.add(to, phrase: afterDescriber.piece(at: to), role: .idea)]
             brief.topic = "praise:castle"
-        } else if let victim = before[to], victim.kind.value >= 3,
+        } else if let victim = before[to], victim.kind.value >= 3, moment.tookFreePiece,
                   moment.assessment?.quality == .best || moment.assessment?.quality == .excellent {
+            // Only a piece that was loose is won; taking a defended one is a trade.
             brief.facts.append("Good capture. Taking \(beforeDescriber.piece(at: to)) wins material.")
             brief.highlights = [refs.add(to, phrase: afterDescriber.piece(at: to), role: .idea)]
             brief.topic = "praise:capture"
