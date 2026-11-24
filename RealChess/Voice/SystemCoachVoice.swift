@@ -60,8 +60,16 @@ final class SystemCoachVoice: NSObject, AVSpeechSynthesizerDelegate {
         utterance.voice = voiceIdentifier.flatMap { AVSpeechSynthesisVoice(identifier: $0) } ?? Self.availableVoices().first
         utterance.rate = rate
         utterance.postUtteranceDelay = 0.1
-        currentUtterance = ObjectIdentifier(utterance)
+        let identifier = ObjectIdentifier(utterance)
+        currentUtterance = identifier
         isSpeaking = true
+        // The synthesizer doesn't always report the end, for example right after the audio session changed; the
+        // game must never wait on it forever.
+        let limit = Double(text.count) * 0.09 / Double(max(0.3, rate * 2)) + 3
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(limit))
+            self?.finish(utterance: identifier)
+        }
         await withCheckedContinuation { continuation in
             self.continuation = continuation
             synthesizer.speak(utterance)

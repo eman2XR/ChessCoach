@@ -95,6 +95,8 @@ final class RealtimeConversation {
     @ObservationIgnored private var heldItem: (id: String, text: String, audio: [Data])?
     /// Speaks text with the fallback voice when live audio can't be played.
     @ObservationIgnored var fallbackSpeaker: ((String) async -> Void)?
+    /// Called when the connection drops on its own, not when the app stops it.
+    @ObservationIgnored var onDisconnected: (() -> Void)?
     @ObservationIgnored private var pendingCalls: [(id: String, name: String, arguments: String)] = []
     @ObservationIgnored private var queuedMessages: [String] = []
     @ObservationIgnored private var instructions = ""
@@ -397,7 +399,11 @@ final class RealtimeConversation {
             } catch {
                 let reason = task.closeReason.flatMap { String(data: $0, encoding: .utf8) } ?? ""
                 note("connection ended: \(error.localizedDescription) \(reason)")
-                if socket === task { stop() }
+                if socket === task {
+                    stop()
+                    // The app reconnects; until then the built-in voice carries on.
+                    onDisconnected?()
+                }
                 return
             }
         }

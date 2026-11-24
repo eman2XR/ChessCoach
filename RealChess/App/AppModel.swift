@@ -2034,12 +2034,33 @@ final class AppModel {
         await startConversationIfEnabled()
     }
 
+    @ObservationIgnored private var reconnectTimes: [Date] = []
+
+    /// Reconnects the live voice after the connection dropped, at most three times in ten minutes.
+    private func reconnectConversation() async {
+        reconnectTimes = reconnectTimes.filter { Date.now.timeIntervalSince($0) < 600 }
+        guard boardOpen, reconnectTimes.count < 3 else {
+            gameLog.append("Conversation: not reconnecting; the built-in voice carries on")
+            return
+        }
+        reconnectTimes.append(.now)
+        try? await Task.sleep(for: .seconds(2))
+        gameLog.append("Conversation: reconnecting after the connection dropped")
+        await startConversationIfEnabled()
+        if coach.conversationOn {
+            coach.conversation.addContext("[Board] The connection dropped for a moment and is back. Current board: \(boardText(game.fen))")
+        }
+    }
+
     /// Starts the live conversation when the realtime voice is on and a key is saved.
     func startConversationIfEnabled() async {
         guard settings.useRealtimeVoice, RealtimeConversation.hasKey else { return }
         let conversation = coach.conversation
         conversation.model = settings.realtimeModel
         conversation.voiceName = settings.realtimeVoiceName
+        conversation.onDisconnected = { [weak self] in
+            Task { @MainActor in await self?.reconnectConversation() }
+        }
         conversation.toolHandler = { [weak self] name, json in
             let arguments = json.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
             return await self?.conversationTool(name, arguments: arguments) ?? "{}"
