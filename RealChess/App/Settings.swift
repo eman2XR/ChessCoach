@@ -207,10 +207,10 @@ final class CoachSettings {
         }
         // The mini model costs about a third as much and handles the coach's tools well.
         if defaults.bool(forKey: "realtimeMiniSet") {
-            realtimeModel = defaults.string(forKey: Keys.realtimeModel) ?? "gpt-realtime-2.1-mini"
+            realtimeModel = defaults.string(forKey: Keys.realtimeModel) ?? RealtimeModels.mini
         } else {
-            realtimeModel = "gpt-realtime-2.1-mini"
-            defaults.set("gpt-realtime-2.1-mini", forKey: Keys.realtimeModel)
+            realtimeModel = RealtimeModels.mini
+            defaults.set(RealtimeModels.mini, forKey: Keys.realtimeModel)
             defaults.set(true, forKey: "realtimeMiniSet")
         }
         coachStyle = PromptBuilder.CoachStyle(rawValue: defaults.string(forKey: Keys.coachStyle) ?? "") ?? .grandmaster
@@ -325,4 +325,10 @@ final class ProfileStore {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? JSONEncoder().encode(profile).write(to: url, options: .atomic)
     }
+}
+
+/// The live voice models the app offers: the standard one and the stronger, more expensive one.
+enum RealtimeModels {
+    static let mini = "gpt-realtime-2.1-mini"
+    static let full = "gpt-realtime-2.1"
 }

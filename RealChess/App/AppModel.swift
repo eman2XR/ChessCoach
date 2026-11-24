@@ -209,6 +209,7 @@ final class AppModel {
             self?.highlightSpoken(text)
         }
         coach.onShowMove = { [weak self] uci, fen in
+            self?.lastShownMove = (fen + uci, .now)
             await self?.showBetterMove(uci, from: fen)
         }
         coach.onLine = { [weak self] line in
@@ -907,6 +908,7 @@ final class AppModel {
     @ObservationIgnored private var lastGiftPly = -100
     @ObservationIgnored private var lastThinkAloudPly = -100
     @ObservationIgnored private var lastReport: (fen: String, date: Date)?
+    @ObservationIgnored private var lastShownMove: (key: String, date: Date)?
     @ObservationIgnored private var knowledge: KnowledgeBase = .empty
     /// Plies of the coach's moves that left a chance on purpose, so its notes know which slips were deliberate.
     @ObservationIgnored private var giftPlies: Set<Int> = []
@@ -1710,14 +1712,30 @@ final class AppModel {
         case "show_move":
             if isSolvingPuzzle {
                 result = ["error": "Nothing is shown during a lesson puzzle: the student finds the move. If they want help, call app_action with hint."]
-            } else if let uci = parseMove(arguments["move"] as? String ?? "", in: fen) {
-                if fen == game.fen, let from = Squares.parse(uci.prefix(2)) {
-                    coach.noteAdvice(squares: [from], moves: [uci], ply: game.moves.count)
-                }
-                Task { await showBetterMove(uci, from: fen) }
-                result = ["shown": true]
             } else {
-                result = ["error": "That move is not legal in this position.", "legal_moves": legalSAN(in: fen)]
+                // A move the voice talks about is often from just before the last move: it is shown from there,
+                // rather than reported as illegal, which the voice would then repeat to the student.
+                let text = arguments["move"] as? String ?? ""
+                let earlier = [game.moves.last?.fenBefore, game.moves.dropLast().last?.fenBefore].compactMap { $0 }
+                let found = ([fen] + earlier.filter { $0 != fen }).lazy.compactMap { position in
+                    self.parseMove(text, in: position).map { (uci: $0, fen: position) }
+                }.first
+                if let found {
+                    if found.fen == game.fen, let from = Squares.parse(found.uci.prefix(2)) {
+                        coach.noteAdvice(squares: [from], moves: [found.uci], ply: game.moves.count)
+                    }
+                    // The app may already be showing this move; showing it twice in a row only confuses.
+                    let key = found.fen + found.uci
+                    if lastShownMove?.key != key || Date.now.timeIntervalSince(lastShownMove?.date ?? .distantPast) > 8 {
+                        lastShownMove = (key, .now)
+                        Task { await showBetterMove(found.uci, from: found.fen) }
+                    }
+                    result = found.fen == fen ? ["shown": true]
+                        : ["shown": true, "shown_from": "the position before the last move, where it was legal"]
+                } else {
+                    result = ["error": "Couldn't show that move. Don't tell the student anything about whether it is legal; if it matters, check it with analyze_move.",
+                              "legal_moves_now": legalSAN(in: fen)]
+                }
             }
         default:
             result = ["error": "Unknown tool \(name)."]

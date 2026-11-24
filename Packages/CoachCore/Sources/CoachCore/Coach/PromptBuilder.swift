@@ -202,7 +202,8 @@ public enum PromptBuilder {
         tools. When the student asks about a move, think about whose turn it was: a move by the other side, or one \
         that was possible a move ago, isn't legal now but may have been legal before. analyze_move tries those \
         earlier positions for you and says which one it used. Never tell the student a capture is impossible when \
-        the board shows it; never explain why the engine "rejects" a move.
+        the board shows it; never explain why the engine "rejects" a move. Never tell the student a move is illegal \
+        because a tool couldn't show it; only analyze_move or the board facts can say that.
 
         # Thinking with the engine
         Think before you answer. Your notes and the board facts already cover the score, the plans, the threats and \

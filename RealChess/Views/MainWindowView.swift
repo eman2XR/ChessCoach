@@ -203,6 +203,20 @@ private struct CoachTab: View {
                             }
                             .disabled(openAIKeyDraft.isEmpty)
                         }
+                        Toggle(isOn: Binding(
+                            get: { settings.realtimeModel == RealtimeModels.full },
+                            set: { settings.realtimeModel = $0 ? RealtimeModels.full : RealtimeModels.mini }
+                        )) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Stronger voice model")
+                                Text("Follows the coaching rules more reliably and explains better, at about three times the cost of the standard model.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .onChange(of: settings.realtimeModel) {
+                            Task { await model.restartConversation() }
+                        }
                         DisclosureGroup("Advanced") {
                             TextField("Realtime model", text: $settings.realtimeModel)
                                 .autocorrectionDisabled()
