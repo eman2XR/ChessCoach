@@ -68,13 +68,26 @@ final class CoachSession {
         let recent = lines.filter { $0.source == "Claude" }.suffix(4).map { line in
             line.kind == .playerMove ? line.text + " (said after the student's move, about a move already played)" : line.text
         }
-        return CoachMoveChoice.cues(joke: joke, recent: recent)
+        return levelGuidance + "\n" + CoachMoveChoice.cues(joke: joke, recent: recent)
     }
     /// Tips given in recent sessions, left out so the student hears something new; and a callback when a tip is given.
     @ObservationIgnored var recentTips: () -> Set<String> = { [] }
     @ObservationIgnored var onTip: ((String) -> Void)?
     /// For a student past the beginner stage: opening basics (centre pawns, developing, castling) go without saying.
-    @ObservationIgnored var skipBasics = false
+    /// The student's level and rating, which set what the coach talks about and how simply.
+    @ObservationIgnored private(set) var playerLevel: PlayerLevel = .beginner
+    @ObservationIgnored private(set) var playerRating = CoachSettings.beginnerRating
+
+    func setLevel(rating: Int) {
+        playerRating = rating
+        playerLevel = PlayerLevel(rating: rating)
+    }
+
+    /// Opening principles and basic praise are left out past the beginner level.
+    var skipBasics: Bool { !playerLevel.wantsBasics }
+
+    /// What every prompt that writes the coach's words is told about the student's level.
+    var levelGuidance: String { playerLevel.guidance(rating: playerRating) }
     static let basicTopics: Set<String> = ["praise:center", "praise:develop", "praise:castle"]
 
     /// Shows a better move on the board: the move in engine notation and the position it is played from.
@@ -254,6 +267,8 @@ final class CoachSession {
         var brief = BriefBuilder.build(from: moment, recentLines: recentTexts, notation: settings.teachNotation, focus: focus, avoid: avoid)
         // A habit tip is worth hearing now and then, not after every slip: at most one every ten half-moves, and
         // never the same one twice in a row.
+        // Advanced players get no habit tips at all.
+        if !playerLevel.wantsHabitTips { brief.habit = nil }
         if let habit = brief.habit {
             if ply - lastHabit.ply < 10 || habit == lastHabit.text {
                 brief.habit = nil

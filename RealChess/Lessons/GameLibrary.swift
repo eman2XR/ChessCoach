@@ -50,7 +50,8 @@ final class GameLibrary {
 
     /// Downloads the player's recent chess.com games, reviews the new ones with the engine, and rebuilds the lessons.
     func importFromChessCom(username: String, count: Int, analyzer: some PositionAnalyzing, builder: MomentBuilder,
-                            rating: Int, notation: Bool, completion: @escaping @MainActor (GameLibrary) -> Void = { _ in }) {
+                            rating: Int, notation: Bool, movetimeMs: Int = 150,
+                            completion: @escaping @MainActor (GameLibrary) -> Void = { _ in }) {
         guard !isImporting else { return }
         importState = .downloading
         importTask = Task {
@@ -58,7 +59,7 @@ final class GameLibrary {
                 let downloaded = try await ChessComClient().recentGames(of: username, count: count)
                 let known = Set(records.filter { $0.reviewVersion == GameReviewer.version }.map(\.id))
                 let fresh = downloaded.filter { !known.contains($0.id) }
-                let reviewer = GameReviewer(builder: builder, movetimeMs: 150)
+                let reviewer = GameReviewer(builder: builder, movetimeMs: movetimeMs)
                 for (index, record) in fresh.enumerated() {
                     importState = .reviewing(game: index + 1, of: fresh.count, fraction: 0)
                     let reviewed = await reviewer.review(record, with: analyzer) { fraction in

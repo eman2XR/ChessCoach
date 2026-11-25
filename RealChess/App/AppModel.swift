@@ -215,7 +215,7 @@ final class AppModel {
             self?.showGuidance(guidance)
         }
         coach.recentTips = { [weak self] in self?.notebookStore.notebook.recentTips() ?? [] }
-        coach.skipBasics = (library.latestChessComRating ?? settings.adaptiveRating) >= 900
+        coach.setLevel(rating: playerRating)
         coach.onTip = { [weak self] topic in self?.notebookStore.update { $0.noteTip(topic) } }
         coach.boardContext = { [weak self] in
             guard let self else { return "" }
@@ -483,7 +483,7 @@ final class AppModel {
     }
 
     private func startGame(side: Side, notes: [String], fen: String? = nil, line: [String] = []) async {
-        coach.skipBasics = (library.latestChessComRating ?? settings.adaptiveRating) >= 900
+        coach.setLevel(rating: playerRating)
         saveGameIfWorthKeeping()
         gameStarted = true
         thinkTimes = [:]
@@ -878,12 +878,12 @@ final class AppModel {
     /// what he found.
     func welcomeWithChessCom(_ username: String) async {
         welcomeStep = .checking
-        if let problem = await linkChessCom(username, count: 10) {
+        if let problem = await linkChessCom(username, count: 5, quick: true) {
             welcomeStep = .failed(problem)
             return
         }
         welcomeStep = .studying
-        await coach.say("Found you. Give me a minute to go through your recent games.")
+        await coach.say("Found you. Give me a few seconds to go through your latest games.")
         while library.isImporting, welcomeStep == .studying {
             try? await Task.sleep(for: .milliseconds(500))
         }
@@ -941,7 +941,7 @@ final class AppModel {
         }
         lines.append(currentOpponentRating >= CoachSettings.eloRange.upperBound
             ? "That's beyond what I can adjust to, so I'll play at my strongest."
-            : "I'll play you at about \(currentOpponentRating) to start, and adjust after every game.")
+            : "I'll play you at about \(Self.shownRating(currentOpponentRating)) Elo to start, and adjust after every game.")
         return lines
     }
 
@@ -974,11 +974,16 @@ final class AppModel {
         gameLog.append("Welcome: goals \(picked.map(\.id)) \(own)")
         finishWelcome()
         activityCache = nil
+        // The welcome studied a few games quickly; more are studied in the background while the player plays.
+        if !settings.chessComUsername.isEmpty { importChessComGames(count: 15) }
         let aims = picked.map(\.aim) + (own.isEmpty ? [] : ["what you told me"])
         let plan = aims.isEmpty
-            ? "Then let's play a first game, so I can see how you play."
+            ? "Then let's start with a game, so I can see how you play."
             : "We'll work on \(aims.count == 1 ? aims[0] : aims.dropLast().joined(separator: ", ") + " and " + aims.last!), and I'll bring in lessons as we go. First, a game, so I can see how you play."
-        welcomeNotes = settings.chessComUsername.isEmpty ? [plan, BriefBuilder.notationIntro] : [plan]
+        // The plan is said right away, so the board doesn't change without a word while the game's greeting is
+        // written.
+        await coach.say(plan)
+        welcomeNotes = settings.chessComUsername.isEmpty ? [BriefBuilder.notationIntro] : []
         await startNewGame()
     }
 
@@ -990,7 +995,7 @@ final class AppModel {
 
     /// Looks the player up on chess.com, sets the coach's level from their rating and starts reviewing their games.
     /// Returns what went wrong, or nil when it worked.
-    func linkChessCom(_ username: String, count: Int = 15) async -> String? {
+    func linkChessCom(_ username: String, count: Int = 15, quick: Bool = false) async -> String? {
         let name = username.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return "Type your chess.com username first." }
         do {
@@ -1000,7 +1005,7 @@ final class AppModel {
                 settings.adaptiveRating = min(CoachSettings.eloRange.upperBound, max(CoachSettings.eloRange.lowerBound, rating - 150))
             }
             gameLog.append("chess.com: linked \(name)")
-            importChessComGames(count: count)
+            importChessComGames(count: count, quick: quick)
             return nil
         } catch let failure as ChessComClient.Failure {
             switch failure {
@@ -1054,18 +1059,20 @@ final class AppModel {
         return "Good to see you. Sit down at the board and we'll play a game."
     }
 
+    /// The coach's rating as it is shown and said: to the nearest 50, since it moves after every game anyway.
+    static func shownRating(_ rating: Int) -> Int {
+        Int((Double(rating) / 50).rounded()) * 50
+    }
+
+    /// The student's own rating as best known: chess.com's, otherwise the level the coach plays at.
+    var playerRating: Int { library.latestChessComRating ?? settings.adaptiveRating }
+
     /// The opponent's level in a few words, for the coach panel and the Today tab.
     var levelTitle: String {
         if settings.opponentFullStrength { return "Full strength" }
         let rating = currentOpponentRating
-        let name = switch rating {
-        case ..<800: "Beginner"
-        case ..<1200: "Improving"
-        case ..<1600: "Club player"
-        case ..<2000: "Strong club player"
-        default: "Expert"
-        }
-        return "\(name), \(rating)"
+        let name = PlayerLevel(rating: rating).title
+        return "\(name), \(Self.shownRating(rating)) Elo"
     }
 
     /// What the level means and where it came from, in the coach's words.
@@ -1073,16 +1080,16 @@ final class AppModel {
         if settings.opponentFullStrength { return "I'm playing at full strength, with no allowances." }
         let rating = currentOpponentRating
         guard settings.adaptiveOpponent else {
-            return "I play at a fixed rating of \(rating). Turn on Adjust to my level in Settings and I'll follow your results instead."
+            return "I play at a fixed rating of \(rating) Elo. Turn on Adjust to my level in Settings and I'll follow your results instead."
         }
         if !settings.chessComUsername.isEmpty {
             let played = library.latestChessComRating.map { ", rated about \($0)" } ?? ""
             if rating >= CoachSettings.eloRange.upperBound {
                 return "You're \(settings.chessComUsername) on chess.com\(played). That's above my adjustable range, so I play at my strongest setting."
             }
-            return "You're \(settings.chessComUsername) on chess.com\(played). I play you at about \(rating) and adjust after every game."
+            return "You're \(settings.chessComUsername) on chess.com\(played). I play you at about \(Self.shownRating(rating)) Elo and adjust after every game."
         }
-        return "You're at beginner level: I play like a \(rating)-rated player and get stronger as you win. Connect chess.com and I'll start from your real level and build lessons from your games."
+        return "You're at beginner level: I play like a \(Self.shownRating(rating)) Elo player and get stronger as you win. Connect chess.com and I'll start from your real level and build lessons from your games."
     }
 
     /// Clears everything the app has learned about the player, so someone new can start fresh. Keys and display
@@ -1115,12 +1122,12 @@ final class AppModel {
     // MARK: Lessons
 
     /// Downloads and reviews the player's recent chess.com games, then rebuilds the lessons.
-    func importChessComGames(count: Int = 15) {
+    func importChessComGames(count: Int = 15, quick: Bool = false) {
         let username = settings.chessComUsername
         guard !username.isEmpty else { return }
         library.importFromChessCom(
             username: username, count: count, analyzer: EngineAnalyzer(engine: engine), builder: builder,
-            rating: currentOpponentRating, notation: settings.teachNotation
+            rating: currentOpponentRating, notation: settings.teachNotation, movetimeMs: quick ? 70 : 150
         ) { [weak self] library in
             guard let self, self.settings.adaptiveOpponent, !library.records.contains(where: { $0.source == .app }),
                   let rating = library.latestChessComRating else { return }
@@ -1738,7 +1745,7 @@ final class AppModel {
         defer { self.coach.isThinking = false }
         do {
             let recent = self.coach.lines.filter { $0.source == "Claude" }.suffix(4).map(\.text)
-            let message = PerspectiveRewriter.labeled(parts.joined(separator: "\n"), coach: coach) + "\n" + CoachMoveChoice.cues(joke: false, recent: recent)
+            let message = PerspectiveRewriter.labeled(parts.joined(separator: "\n"), coach: coach) + "\n" + self.coach.levelGuidance + "\n" + CoachMoveChoice.cues(joke: false, recent: recent)
             let text = try await client.structured(system: onPurpose ? Self.easySystem : Self.admissionSystem, message: message, schema: schema)
             struct Answer: Decodable { let say: String }
             let say = try JSONDecoder().decode(Answer.self, from: Data(text.utf8)).say.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -3019,7 +3026,7 @@ final class AppModel {
             instructions: PromptBuilder.conversationInstructions(
                 learningNotation: settings.teachNotation, style: settings.coachStyle,
                 memory: notebookStore.notebook.summary(records: library.records, focus: focusAreas)
-                    + (coach.skipBasics ? "\nThey are past the beginner stage: they know opening principles (centre pawns, developing pieces, castling), so keep opening comments light and never explain those basics unless they ask." : "")
+                    + "\n" + coach.levelGuidance
             ),
             tools: Self.conversationTools
         )

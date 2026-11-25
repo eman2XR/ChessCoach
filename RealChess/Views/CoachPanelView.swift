@@ -195,15 +195,31 @@ struct CoachPanelView: View {
             ProgressView(value: (Double(game - 1) + fraction) / Double(max(1, total)))
                 .tint(Theme.felt)
         default:
-            cardText("Downloading your recent games from chess.com.")
+            cardText("Downloading your latest games from chess.com.")
             ProgressView().tint(Theme.felt)
         }
-        cardText("I'm checking every move you made and how long you took, to find what costs you the most.")
+        // Each game as it's finished, so the study visibly moves along.
+        let done = model.library.records.filter { $0.source == .chessCom && $0.isReviewed }.suffix(3)
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(done.reversed()), id: \.id) { record in
+                let result = switch record.result {
+                case .win: "won"
+                case .loss: "lost"
+                case .draw: "drew"
+                case .unfinished: "played"
+                }
+                let accuracy = record.accuracy.map { ", \(Int($0.rounded()))% accuracy" } ?? ""
+                Label("You \(result) against \(record.opponentName)\(accuracy)", systemImage: "checkmark.circle.fill")
+                    .font(.callout)
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+            }
+        }
         Spacer(minLength: 0)
         Button("Skip for now") { Task { await model.skipStudying() } }
-            .buttonStyle(.bordered)
+            .buttonStyle(.borderedProminent)
             .tint(Theme.walnut)
-            .foregroundStyle(Theme.ink)
+            .foregroundStyle(Theme.cream)
     }
 
     @ViewBuilder

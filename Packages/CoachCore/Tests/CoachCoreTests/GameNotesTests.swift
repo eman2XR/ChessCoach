@@ -122,3 +122,16 @@ struct CoachMoveChoiceTests {
         #expect(!message.contains("Nf3 (knight to f3), score +0.1, a mistake"))
     }
 }
+
+struct PlayerLevelTests {
+    @Test func levelsFollowTheRating() {
+        #expect(PlayerLevel(rating: 600) == .beginner)
+        #expect(PlayerLevel(rating: 799) == .beginner)
+        #expect(PlayerLevel(rating: 800) == .intermediate)
+        #expect(PlayerLevel(rating: 1399) == .intermediate)
+        #expect(PlayerLevel(rating: 1400) == .advanced)
+        #expect(PlayerLevel.beginner.wantsBasics && !PlayerLevel.intermediate.wantsBasics)
+        #expect(PlayerLevel.intermediate.wantsHabitTips && !PlayerLevel.advanced.wantsHabitTips)
+        #expect(PlayerLevel.advanced.guidance(rating: 1800).contains("rated about 1800"))
+    }
+}

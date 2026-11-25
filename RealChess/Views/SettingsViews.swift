@@ -88,13 +88,13 @@ struct LevelPage: View {
                 if !settings.opponentFullStrength {
                     Toggle("Adjust to my level", isOn: $settings.adaptiveOpponent)
                     if settings.adaptiveOpponent {
-                        LabeledContent("The coach plays at", value: "\(settings.adaptiveRating)")
+                        LabeledContent("The coach plays at", value: "about \(AppModel.shownRating(settings.adaptiveRating)) Elo")
                         if settings.adaptiveRating != CoachSettings.beginnerRating {
                             Button("Start again at beginner level") { settings.adaptiveRating = CoachSettings.beginnerRating }
                         }
                     } else {
                         VStack(alignment: .leading) {
-                            Text("Rating \(settings.opponentElo)")
+                            Text("Rating \(settings.opponentElo) Elo")
                             Slider(
                                 value: Binding(get: { Double(settings.opponentElo) }, set: { settings.opponentElo = Int($0.rounded()) }),
                                 in: Double(CoachSettings.eloRange.lowerBound)...Double(CoachSettings.eloRange.upperBound),
