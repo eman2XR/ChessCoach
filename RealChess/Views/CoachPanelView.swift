@@ -308,6 +308,10 @@ struct CoachPanelView: View {
                     if model.isAskingCoach { await model.finishQuestion() } else { await model.startQuestion() }
                 }
             }
+            // After Play on, a way back into the lesson.
+            if let paused = model.pausedLesson, model.activeLesson == nil {
+                controlButton(paused.hasNextExample ? "Next" : "Next lesson", "forward") { await model.resumeLesson() }
+            }
             controlButton("Undo", "arrow.uturn.backward", disabled: !model.canTakeBack) { await model.takeBack() }
             controlButton("Replay", "gobackward", disabled: !model.canReplay) { await model.replayLastMove() }
             controlButton("New", "arrow.counterclockwise", disabled: model.isReplaying) { await model.startNewGame() }

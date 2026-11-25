@@ -438,6 +438,7 @@ final class AppModel {
     // MARK: Game flow
 
     func startNewGame() async {
+        pausedLesson = nil
         if activeLesson?.kind != .themedGame {
             if let lesson = activeLesson { finishLessonEarly(lesson) }
             endLessonState()
@@ -1083,7 +1084,20 @@ final class AppModel {
         library.rebuildLessons(rating: currentOpponentRating, notation: settings.teachNotation)
     }
 
+    /// The lesson left with Play on, to carry on with afterwards.
+    private(set) var pausedLesson: Lesson?
+
+    /// Goes on with the lesson left with Play on: its next example, or what comes after it.
+    func resumeLesson() async {
+        guard let lesson = pausedLesson else { return }
+        pausedLesson = nil
+        activeLesson = lesson
+        lessonPhase = .solved
+        await nextLesson()
+    }
+
     func startLesson(_ lesson: Lesson) async {
+        pausedLesson = nil
         if lesson.exampleIndex == 0 {
             moveOn(to: "A new activity is starting: \(lesson.title).")
         } else {
@@ -1528,7 +1542,9 @@ final class AppModel {
 
     /// Continues the lesson position as a normal game against the engine.
     func playOnFromLesson() async {
-        guard activeLesson != nil, lessonPhase == .solved || lessonPhase == .revealed else { return }
+        guard let lesson = activeLesson, lessonPhase == .solved || lessonPhase == .revealed else { return }
+        // Kept so the student can go on with the lesson after playing the position out.
+        pausedLesson = lesson
         endLessonState()
         gameSaved = true
         if !game.isPlayerTurn, game.outcome == nil {
