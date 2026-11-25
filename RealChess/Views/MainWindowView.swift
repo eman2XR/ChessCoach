@@ -294,6 +294,7 @@ private struct CoachTab: View {
                         .onChange(of: settings.claudeChoosesMoves) {
                             Task { await model.restartConversation() }
                         }
+                    Toggle("Read aloud with the OpenAI voice", isOn: $settings.claudeReadsWithOpenAIVoice)
                     TextField("Claude endpoint", text: $settings.claudeEndpoint)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)

@@ -100,6 +100,7 @@ final class CoachSettings {
         static let realtimeModel = "realtimeModel"
         static let claudeChoosesMoves = "claudeChoosesMoves"
         static let claudeEndpoint = "claudeEndpoint"
+        static let claudeReadsWithOpenAIVoice = "claudeReadsWithOpenAIVoice"
         static let coachStyle = "coachStyle"
         static let thinkAloud = "thinkAloud"
     }
@@ -150,6 +151,8 @@ final class CoachSettings {
     /// The live voice runs only when it is turned on and Claude isn't the coach: with Claude, Claude writes every
     /// word and the system voice speaks it.
     var liveVoiceActive: Bool { useRealtimeVoice && !claudeChoosesMoves }
+    /// With Claude as the coach, its words are read by OpenAI's text-to-speech voice instead of the system voice.
+    var claudeReadsWithOpenAIVoice: Bool { didSet { defaults.set(claudeReadsWithOpenAIVoice, forKey: Keys.claudeReadsWithOpenAIVoice) } }
     /// Where Claude's Messages API is reached: Anthropic's API, or a gateway that speaks the same API.
     var claudeEndpoint: String { didSet { defaults.set(claudeEndpoint, forKey: Keys.claudeEndpoint) } }
     var coachStyle: PromptBuilder.CoachStyle { didSet { defaults.set(coachStyle.rawValue, forKey: Keys.coachStyle) } }
@@ -223,6 +226,7 @@ final class CoachSettings {
             defaults.set(true, forKey: "realtimeMiniSet")
         }
         claudeChoosesMoves = defaults.bool(forKey: Keys.claudeChoosesMoves)
+        claudeReadsWithOpenAIVoice = defaults.object(forKey: Keys.claudeReadsWithOpenAIVoice) as? Bool ?? true
         claudeEndpoint = defaults.string(forKey: Keys.claudeEndpoint) ?? ClaudeClient.genAIBridgeInApp
         coachStyle = PromptBuilder.CoachStyle(rawValue: defaults.string(forKey: Keys.coachStyle) ?? "") ?? .grandmaster
         thinkAloud = ThinkAloud(rawValue: defaults.string(forKey: Keys.thinkAloud) ?? "") ?? .importantMoves

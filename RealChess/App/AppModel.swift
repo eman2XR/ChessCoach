@@ -208,6 +208,7 @@ final class AppModel {
         coach.onSquaresMentioned = { [weak self] text in
             self?.highlightSpoken(text)
         }
+        coach.onLog = { [weak self] text in self?.gameLog.append(text) }
         coach.onShowMove = { [weak self] uci, fen in
             self?.lastShownMove = (fen + uci, .now)
             await self?.showBetterMove(uci, from: fen)
@@ -628,7 +629,7 @@ final class AppModel {
         var thoughtAloud = false
         if let say = claudeSay {
             // Claude's own reason for the move it chose, said before it is played.
-            await coach.say(say)
+            await coach.say(say, source: "Claude")
             thoughtAloud = true
             lastThinkAloudPly = game.moves.count
         } else if let uci, !gift, coach.conversationOn, playingBest || shouldThinkAloud(about: uci) {
@@ -1584,6 +1585,67 @@ final class AppModel {
         gameLog.append("Report saved: \(note ?? "no note")")
         await coach.say("Thanks. I saved this position and what I said, so it can be looked at.")
     }
+
+    /// True while the microphone is taking down a question for Claude.
+    private(set) var isAskingCoach = false
+
+    /// Starts listening for a question to Claude.
+    func startQuestion() async {
+        coach.stopSpeaking()
+        do {
+            try await coach.listener.start()
+            isAskingCoach = true
+        } catch {
+            statusMessage = error.localizedDescription
+        }
+    }
+
+    /// Stops listening and has Claude answer what was asked, from the game notes, the board and the engine.
+    func finishQuestion() async {
+        guard isAskingCoach else { return }
+        isAskingCoach = false
+        let question = await coach.listener.stop().trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty else { return }
+        gameLog.append("Coach (You): \(question)")
+        guard let client = ClaudeClient.saved(endpoint: settings.claudeEndpoint, model: settings.claudeModel) else { return }
+        let lines = await analysis(of: game.fen, multiPV: 3)?.lines ?? []
+        let engine = lines.compactMap { line -> String? in
+            let san = SANFormatter.san(for: Array(line.moves.prefix(6)), from: game.fen)
+            guard !san.isEmpty else { return nil }
+            let score = game.sideToMove == game.playerSide ? line.score : line.score.negated
+            return "\(san.joined(separator: " ")) (\(score.shortDescription) for the student)"
+        }
+        let message = [
+            PerspectiveRewriter.labeled(gameNotesText(), coach: game.playerSide.opponent),
+            "Board now: " + PerspectiveRewriter.labeled(boardText(game.fen), coach: game.playerSide.opponent),
+            "Stockfish's best lines from here: " + (engine.isEmpty ? "none" : engine.joined(separator: "; ")),
+            "The student asks: \"\(question)\"",
+        ].joined(separator: "\n")
+        let schema: [String: Any] = [
+            "type": "object", "properties": ["say": ["type": "string"]], "required": ["say"], "additionalProperties": false,
+        ]
+        let started = Date.now
+        do {
+            let text = try await client.structured(system: Self.questionSystem, message: message, schema: schema)
+            struct Answer: Decodable { let say: String }
+            let answer = try JSONDecoder().decode(Answer.self, from: Data(text.utf8))
+            gameLog.append("Claude answered in \(String(format: "%.1f", Date.now.timeIntervalSince(started))) s")
+            await coach.say(answer.say, source: "Claude")
+        } catch {
+            gameLog.append("Claude couldn't answer (\(error.localizedDescription))")
+            await coach.say("Sorry, I couldn't think that through just now. Ask me again in a moment.")
+        }
+    }
+
+    static let questionSystem = """
+    You are a chess coach and also the student's opponent, sitting across the board. Answer the student's question \
+    in one to three short spoken sentences, from your notes on the game, the board facts and Stockfish's lines you \
+    are given. Work out on the board what a line shows before you describe it, and never claim anything the board \
+    and lines don't support. The notes name owners as "the coach" and "the student" only so you know whose piece is \
+    whose: speak to the student as "you" and of your own pieces as "my". Say moves in words, for example "knight to \
+    f5", never in notation. Don't mention Stockfish or the engine unless they ask what the computer thinks, and \
+    don't reveal your own next move unless they ask for a hint.
+    """
 
     /// Starts listening for the player's description of a problem.
     func startReportNote() async {

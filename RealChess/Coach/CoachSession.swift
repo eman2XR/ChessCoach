@@ -42,6 +42,9 @@ final class CoachSession {
     let voice = SystemCoachVoice()
     let conversation = RealtimeConversation()
     let listener = CoachListener()
+    let openAISpeech = OpenAISpeech()
+    /// Writes a line to the game log.
+    @ObservationIgnored var onLog: ((String) -> Void)?
 
     /// Called when the coach points at something, or stops pointing.
     @ObservationIgnored var onGuidanceChange: ((CoachGuidance?) -> Void)?
@@ -112,10 +115,11 @@ final class CoachSession {
 
     var latest: CoachLine? { lines.last }
 
-    var isSpeaking: Bool { voice.isSpeaking || conversation.isSpeaking }
+    var isSpeaking: Bool { voice.isSpeaking || conversation.isSpeaking || openAISpeech.isSpeaking }
 
     func stopSpeaking() {
         voice.stop()
+        openAISpeech.stop()
         conversation.interrupt()
     }
 
@@ -144,13 +148,13 @@ final class CoachSession {
     }
 
     /// Speaks a fixed line.
-    func say(_ text: String) async {
+    func say(_ text: String, source: String = "Built-in coach") async {
         await waitForConversation()
         if conversationOn {
             await speakInConversation("[Say] \(text)")
             return
         }
-        let line = CoachLine(text: text, kind: .question, source: "Built-in coach")
+        let line = CoachLine(text: text, kind: .question, source: source)
         lines.append(line)
         onLine?(line)
         await speak(text)
@@ -275,6 +279,18 @@ final class CoachSession {
     }
 
     private func speak(_ text: String) async {
+        // With Claude as the coach, OpenAI's voice reads the text exactly; the system voice is the fallback.
+        if settings.claudeChoosesMoves, settings.claudeReadsWithOpenAIVoice,
+           let key = KeychainStore.read(KeychainStore.openAIAccount), !key.isEmpty {
+            for voiceName in [settings.realtimeVoiceName, "ash"] {
+                do {
+                    try await openAISpeech.speak(text, voice: voiceName, key: key)
+                    return
+                } catch {
+                    onLog?("OpenAI speech with the \(voiceName) voice failed: \(error.localizedDescription)")
+                }
+            }
+        }
         voice.voiceIdentifier = settings.voiceIdentifier
         voice.rate = settings.speechRate
         await voice.speak(text)

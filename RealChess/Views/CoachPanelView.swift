@@ -300,6 +300,11 @@ struct CoachPanelView: View {
             // Questions are asked by talking to the live voice; without it there's nothing to ask.
             if model.coach.conversationOn {
                 microphoneButton
+            } else if model.settings.claudeChoosesMoves {
+                // With Claude as the coach, tap to ask, tap again to send.
+                controlButton(model.isAskingCoach ? "Send" : "Ask", model.isAskingCoach ? "stop.circle" : "mic") {
+                    if model.isAskingCoach { await model.finishQuestion() } else { await model.startQuestion() }
+                }
             }
             controlButton("Undo", "arrow.uturn.backward", disabled: !model.canTakeBack) { await model.takeBack() }
             controlButton("Replay", "gobackward", disabled: !model.canReplay) { await model.replayLastMove() }
