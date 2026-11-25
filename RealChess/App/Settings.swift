@@ -193,9 +193,9 @@ final class CoachSettings {
     var claudeEndpoint: String { didSet { defaults.set(claudeEndpoint, forKey: Keys.claudeEndpoint) } }
     var coachStyle: PromptBuilder.CoachStyle { didSet { defaults.set(coachStyle.rawValue, forKey: Keys.coachStyle) } }
     var thinkAloud: ThinkAloud { didSet { defaults.set(thinkAloud.rawValue, forKey: Keys.thinkAloud) } }
-    static let realtimeVoices = ["cedar", "ash", "ballad", "echo", "verse", "alloy", "marin", "coral", "sage", "shimmer"]
+    static let realtimeVoices = ["echo", "cedar", "ash", "ballad", "verse", "alloy", "marin", "coral", "sage", "shimmer"]
     /// Voices for reading Claude's words: the live voices plus those only the text-to-speech model has.
-    static let readingVoices = ["cedar", "onyx", "fable", "ash", "ballad", "echo", "verse", "alloy", "marin", "nova", "coral", "sage", "shimmer"]
+    static let readingVoices = ["echo", "cedar", "onyx", "fable", "ash", "ballad", "verse", "alloy", "marin", "nova", "coral", "sage", "shimmer"]
 
     static func voiceDescription(_ voice: String) -> String {
         switch voice {
@@ -205,7 +205,7 @@ final class CoachSettings {
         case "nova": "Nova · bright female, reading only"
         case "ash": "Ash · male"
         case "ballad": "Ballad · male, British"
-        case "echo": "Echo · male"
+        case "echo": "Echo · male, the default"
         case "verse": "Verse · male"
         case "alloy": "Alloy · neutral"
         case "marin": "Marin · female"
@@ -252,10 +252,10 @@ final class CoachSettings {
         boardTilt = defaults.object(forKey: Keys.boardTilt) as? Double ?? 0
         useRealtimeVoice = defaults.object(forKey: Keys.realtime) as? Bool ?? true
         if defaults.bool(forKey: "grandmasterVoiceSet") {
-            realtimeVoiceName = defaults.string(forKey: Keys.realtimeVoice) ?? "cedar"
+            realtimeVoiceName = defaults.string(forKey: Keys.realtimeVoice) ?? "echo"
         } else {
-            realtimeVoiceName = "cedar"
-            defaults.set("cedar", forKey: Keys.realtimeVoice)
+            realtimeVoiceName = "echo"
+            defaults.set("echo", forKey: Keys.realtimeVoice)
             defaults.set(true, forKey: "grandmasterVoiceSet")
         }
         // The mini model costs about a third as much and handles the coach's tools well.

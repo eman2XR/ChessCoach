@@ -107,4 +107,18 @@ struct CoachMoveChoiceTests {
         let message = CoachMoveChoice.message(notes: "[Game] notes", candidates: candidates, studentRating: 1130, theme: "endgame_technique")
         #expect(message.contains("1. e4 (pawn to e4), score +0.3, line: e4 e5"))
     }
+
+    @Test func weakerCandidatesArePricedAgainstTheBestMove() {
+        let analysis = EngineAnalysis(fen: Snapshot.startingFEN, lines: [
+            EngineLine(rank: 3, depth: 12, score: .centipawns(10), moves: ["g1f3"]),
+            EngineLine(rank: 4, depth: 12, score: .centipawns(-150), moves: ["f2f3"]),
+        ])
+        let candidates = CoachMoveChoice.candidates(from: analysis, student: .black, best: .centipawns(40))
+        #expect(candidates.map(\.cost) == [30, 190])
+        #expect(candidates.map(\.isMistake) == [false, true])
+        let message = CoachMoveChoice.message(notes: "", candidates: candidates, studentRating: 1130, theme: nil, bestSAN: "e4")
+        #expect(message.contains("The strongest move here, e4, is above the student's level"))
+        #expect(message.contains("2. f3 (pawn to f3), score -1.5, a mistake: about 1.9 pawns worse than the best move"))
+        #expect(!message.contains("Nf3 (knight to f3), score +0.1, a mistake"))
+    }
 }

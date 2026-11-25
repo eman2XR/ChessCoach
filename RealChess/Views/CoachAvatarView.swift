@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The coach's face, drawn like a pen-and-ink sketch with watercolor washes: an original chess coach in a tweed
-/// jacket and bow tie. The ink lines are redrawn a few times a second, like hand-drawn animation, and his face
+/// The coach's face, drawn like a pen-and-ink sketch with watercolor washes: an original chess coach in his
+/// seventies, white-haired and calm, in a tweed jacket and bow tie. The ink lines are redrawn a few times a second, like hand-drawn animation, and his face
 /// reacts to the student's moves.
 struct CoachAvatarView: View {
     enum Mood {
@@ -138,7 +138,9 @@ struct CoachAvatarView: View {
     // MARK: Drawing
 
     private static let skin = Color(red: 0.94, green: 0.76, blue: 0.62)
-    private static let hair = Color(red: 0.60, green: 0.60, blue: 0.64)
+    private static let hair = Color(red: 0.90, green: 0.89, blue: 0.88)
+    private static let beardColor = Color(red: 0.93, green: 0.92, blue: 0.90)
+    private static let moustacheColor = Color(red: 0.86, green: 0.85, blue: 0.83)
     private static let tweed = Color(red: 0.52, green: 0.39, blue: 0.26)
     private static let waistcoat = Color(red: 0.22, green: 0.40, blue: 0.31)
     private static let bowTie = Color(red: 0.74, green: 0.18, blue: 0.17)
@@ -271,46 +273,51 @@ struct CoachAvatarView: View {
     private func drawHair(_ c: inout GraphicsContext, _ pen: Pen) {
         let outer = [CGPoint(x: 25, y: 46), CGPoint(x: 24, y: 34), CGPoint(x: 28, y: 22), CGPoint(x: 38, y: 13.5), CGPoint(x: 50, y: 11),
                      CGPoint(x: 62, y: 12), CGPoint(x: 72, y: 20), CGPoint(x: 76, y: 32), CGPoint(x: 75, y: 44)]
-        let hairline = [CGPoint(x: 72, y: 36), CGPoint(x: 67, y: 28.5), CGPoint(x: 57, y: 25.5), CGPoint(x: 46, y: 25.5),
-                        CGPoint(x: 36, y: 27.5), CGPoint(x: 30, y: 32), CGPoint(x: 27.5, y: 39)]
-        pen.wash(&c, outer + hairline, Self.hair, opacity: 0.6, salt: 80)
-        pen.stroke(&c, outer, width: 1.1, salt: 81)
-        pen.stroke(&c, hairline, width: 0.8, salt: 82)
+        // Receding at the temples, with a high forehead.
+        let hairline = [CGPoint(x: 73, y: 38), CGPoint(x: 70, y: 26), CGPoint(x: 62, y: 19), CGPoint(x: 50, y: 18),
+                        CGPoint(x: 38, y: 19.5), CGPoint(x: 30, y: 26), CGPoint(x: 27, y: 39)]
+        pen.wash(&c, outer + hairline, Self.hair, opacity: 0.9, salt: 80)
+        pen.stroke(&c, outer, width: 0.9, salt: 81, opacity: 0.75)
+        pen.stroke(&c, hairline, width: 0.6, salt: 82, opacity: 0.55)
         // Swept back, a few strands at a time.
-        for (index, strand) in [[CGPoint(x: 33, y: 27), CGPoint(x: 39, y: 19), CGPoint(x: 50, y: 15.5)],
-                                [CGPoint(x: 44, y: 25), CGPoint(x: 52, y: 18.5), CGPoint(x: 63, y: 17)],
-                                [CGPoint(x: 56, y: 25), CGPoint(x: 64, y: 21), CGPoint(x: 71, y: 25)]].enumerated() {
-            pen.stroke(&c, strand, width: 0.6, salt: 83 + index, opacity: 0.7)
+        for (index, strand) in [[CGPoint(x: 31, y: 24), CGPoint(x: 38, y: 16), CGPoint(x: 49, y: 13.5)],
+                                [CGPoint(x: 45, y: 17), CGPoint(x: 53, y: 13.5), CGPoint(x: 63, y: 14.5)],
+                                [CGPoint(x: 60, y: 17.5), CGPoint(x: 67, y: 18), CGPoint(x: 72, y: 24)]].enumerated() {
+            pen.stroke(&c, strand, width: 0.5, salt: 83 + index, opacity: 0.45)
+        }
+        // Lines across the forehead.
+        for (index, y) in [27.5, 31.0].enumerated() {
+            pen.stroke(&c, [CGPoint(x: 40, y: y + 0.8), CGPoint(x: 50, y: y), CGPoint(x: 60, y: y + 0.8)], width: 0.5, salt: 87 + index, opacity: 0.35)
         }
         // Sideburns as short flicks.
         for side in [-1.0, 1.0] {
             for row in 0..<4 {
                 let y = 38 + Double(row) * 4.5
                 let x = 50 + side * 23.2
-                pen.stroke(&c, [CGPoint(x: x, y: y), CGPoint(x: x - side * 1.4, y: y + 3)], width: 0.6, salt: 90 + row + (side < 0 ? 0 : 5), opacity: 0.7)
+                pen.stroke(&c, [CGPoint(x: x, y: y), CGPoint(x: x - side * 1.4, y: y + 3)], width: 0.5, salt: 90 + row + (side < 0 ? 0 : 5), opacity: 0.45)
             }
         }
     }
 
     private func drawBeard(_ c: inout GraphicsContext, _ pen: Pen, face: Face) {
-        let jaw = [CGPoint(x: 27, y: 58), CGPoint(x: 29, y: 71), CGPoint(x: 36, y: 81), CGPoint(x: 50, y: 85.5), CGPoint(x: 64, y: 81),
-                   CGPoint(x: 71, y: 71), CGPoint(x: 73, y: 58)]
+        let jaw = [CGPoint(x: 26.5, y: 57), CGPoint(x: 28, y: 72), CGPoint(x: 35, y: 84), CGPoint(x: 50, y: 89.5), CGPoint(x: 65, y: 84),
+                   CGPoint(x: 72, y: 72), CGPoint(x: 73.5, y: 57)]
         let mouthHole = [CGPoint(x: 64, y: 66), CGPoint(x: 56, y: 64), CGPoint(x: 44, y: 64), CGPoint(x: 36, y: 66)]
-        pen.wash(&c, jaw + mouthHole, Color(red: 0.55, green: 0.54, blue: 0.56), opacity: 0.55, salt: 100)
-        pen.stroke(&c, jaw, width: 1.1, salt: 101)
-        // Salt-and-pepper flicks.
+        pen.wash(&c, jaw + mouthHole, Self.beardColor, opacity: 0.95, salt: 100)
+        pen.stroke(&c, jaw, width: 0.9, salt: 101, opacity: 0.7)
+        // Soft grey flicks in the white beard.
         for index in 0..<30 {
             let u = Double(index) / 30
             let x = 31 + u * 38 + sin(Double(index) * 7.3) * 2
             let depth = 1 - abs(u - 0.5) * 2
             let y = 69 + depth * 10 * abs(sin(Double(index) * 3.1)) + abs(u - 0.5) * 2
-            pen.stroke(&c, [CGPoint(x: x, y: y), CGPoint(x: x + 0.4, y: y + 1.6)], width: 0.45, salt: 110 + index, opacity: 0.55)
+            pen.stroke(&c, [CGPoint(x: x, y: y), CGPoint(x: x + 0.4, y: y + 1.6)], width: 0.4, salt: 110 + index, opacity: 0.3)
         }
         let lift = face.smile * 0.9
         let moustache = [CGPoint(x: 38.5, y: 67 - lift), CGPoint(x: 44, y: 63.2), CGPoint(x: 50, y: 62.6), CGPoint(x: 56, y: 63.2),
                          CGPoint(x: 61.5, y: 67 - lift), CGPoint(x: 56, y: 65.8), CGPoint(x: 50, y: 66.3), CGPoint(x: 44, y: 65.8)]
-        pen.wash(&c, moustache, Color(red: 0.50, green: 0.49, blue: 0.51), opacity: 0.8, salt: 150, spread: 0.4)
-        pen.stroke(&c, moustache, closed: true, width: 0.9, salt: 151)
+        pen.wash(&c, moustache, Self.moustacheColor, opacity: 1, salt: 150, spread: 0.4)
+        pen.stroke(&c, moustache, closed: true, width: 0.7, salt: 151, opacity: 0.7)
     }
 
     private func drawEyes(_ c: inout GraphicsContext, _ pen: Pen, face: Face, time: TimeInterval) {
@@ -333,11 +340,16 @@ struct CoachAvatarView: View {
             pen.stroke(&c, [CGPoint(x: center.x - 3.4, y: center.y - 0.4 + lid), CGPoint(x: center.x, y: center.y - 2.6 + lid),
                             CGPoint(x: center.x + 3.4, y: center.y - 0.4 + lid)], width: 0.7, salt: 161, opacity: 0.8)
             // Smile lines at the corners of the eyes.
-            if face.smile > 0.6 {
-                let outward: CGFloat = center.x < 50 ? -1 : 1
-                pen.stroke(&c, [CGPoint(x: center.x + outward * 4.2, y: center.y + 0.2), CGPoint(x: center.x + outward * 5.6, y: center.y + 1.6)],
-                           width: 0.5, salt: 162, opacity: Double(face.smile - 0.5))
-            }
+            // Laughter lines at the corners of the eyes, deeper when he smiles.
+            let outward: CGFloat = center.x < 50 ? -1 : 1
+            let lines = 0.3 + 0.5 * Double(max(0, face.smile))
+            pen.stroke(&c, [CGPoint(x: center.x + outward * 4.2, y: center.y + 0.2), CGPoint(x: center.x + outward * 5.8, y: center.y + 1.6)],
+                       width: 0.45, salt: 162, opacity: lines)
+            pen.stroke(&c, [CGPoint(x: center.x + outward * 4.2, y: center.y - 0.6), CGPoint(x: center.x + outward * 5.8, y: center.y - 1.4)],
+                       width: 0.45, salt: 163, opacity: lines * 0.8)
+            // Soft bags under the eyes.
+            pen.stroke(&c, [CGPoint(x: center.x - 2.6, y: center.y + 3.2), CGPoint(x: center.x, y: center.y + 4), CGPoint(x: center.x + 2.6, y: center.y + 3.2)],
+                       width: 0.4, salt: 164, opacity: 0.3)
         }
     }
 
@@ -350,7 +362,15 @@ struct CoachAvatarView: View {
             let innerY = 36.2 - raise + tilt + face.knit * 2 - face.worry * 2.4
             let outerY = 37.2 - raise + tilt + face.worry * 0.6
             let brow = [CGPoint(x: outerX, y: outerY), CGPoint(x: (outerX + innerX) / 2, y: min(outerY, innerY) - 1.6), CGPoint(x: innerX, y: innerY)]
-            pen.stroke(&c, brow, width: 2.2, salt: side < 0 ? 170 : 175)
+            // Bushy white brows: a pale band, a fine ink edge and a few stray hairs.
+            c.stroke(Ink.smooth(brow, closed: false), with: .color(Self.hair), style: StrokeStyle(lineWidth: 3.4, lineCap: .round))
+            pen.stroke(&c, brow, width: 0.7, salt: side < 0 ? 170 : 175, opacity: 0.6)
+            for index in 0..<4 {
+                let u = 0.2 + Double(index) * 0.2
+                let x = innerX + (outerX - innerX) * u
+                let y = innerY + (outerY - innerY) * u - 1.6 * sin(u * .pi)
+                pen.stroke(&c, [CGPoint(x: x, y: y - 0.6), CGPoint(x: x + side * 1.2, y: y - 2)], width: 0.4, salt: 176 + index, opacity: 0.45)
+            }
         }
     }
 
@@ -371,7 +391,7 @@ struct CoachAvatarView: View {
 
     private func drawMouth(_ c: inout GraphicsContext, _ pen: Pen, face: Face, time: TimeInterval) {
         if mood == .speaking {
-            let open = 0.2 + 0.8 * abs(sin(time * 10) * cos(time * 3.7))
+            let open = 0.2 + 0.7 * abs(sin(time * 7) * cos(time * 2.6))
             let height = 1.2 + 4.4 * open
             let width = 8 + 1.6 * sin(time * 5.1)
             let mouth = Ink.ellipse(CGRect(x: 50 - width / 2, y: 68.6, width: width, height: height), count: 10)

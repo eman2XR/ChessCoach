@@ -41,11 +41,29 @@ final class OpenAISpeech: NSObject {
 
     /// True while a line is playing, so the coach's face can talk.
     private(set) var isSpeaking = false
+    /// Audio received for the current line, in frames, whether the whole line has arrived, and a guess at its
+    /// length from its words, used until it has.
+    @ObservationIgnored private var receivedFrames = 0
+    @ObservationIgnored private var streamDone = false
+    @ObservationIgnored private var estimatedSeconds = 1.0
+
+    /// How far through the current line the voice is, from 0 to 1, or nil when nothing is playing.
+    var spokenFraction: Double? {
+        guard isSpeaking, let nodeTime = node.lastRenderTime, let playerTime = node.playerTime(forNodeTime: nodeTime) else { return nil }
+        let played = Double(playerTime.sampleTime) / Self.sampleRate
+        let received = Double(receivedFrames) / Self.sampleRate
+        let total = streamDone ? received : max(received, estimatedSeconds)
+        return min(1, max(0, played / max(0.1, total)))
+    }
 
     /// Speaks `text` and returns when it has been read out, or when it is stopped.
     func speak(_ text: String, voice: String, key: String, style: String = OpenAISpeech.defaultStyle) async throws {
         stop()
         let mine = generation
+        receivedFrames = 0
+        streamDone = false
+        // A calm voice reads about two and a half words a second.
+        estimatedSeconds = Double(text.split(separator: " ").count) / 2.4 + 0.5
         guard let url = Self.endpoint, let format else { return }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -89,6 +107,7 @@ final class OpenAISpeech: NSObject {
             }
         }
         guard mine == generation else { return }
+        streamDone = true
         if pending.count >= 2 {
             schedule(pending, format: format)
             scheduled += 1
@@ -136,6 +155,7 @@ final class OpenAISpeech: NSObject {
         guard frames > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)),
               let channel = buffer.floatChannelData?[0] else { return }
         buffer.frameLength = AVAudioFrameCount(frames)
+        receivedFrames += frames
         data.withUnsafeBytes { raw in
             let samples = raw.bindMemory(to: Int16.self)
             for index in 0..<frames { channel[index] = Float(Int16(littleEndian: samples[index])) / 32_768 }

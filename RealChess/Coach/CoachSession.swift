@@ -118,6 +118,32 @@ final class CoachSession {
 
     var isSpeaking: Bool { voice.isSpeaking || conversation.isSpeaking || openAISpeech.isSpeaking }
 
+    /// How far through the line being read the voice is, from 0 to 1, or nil when no line is being read.
+    var spokenFraction: Double? {
+        if openAISpeech.isSpeaking { return openAISpeech.spokenFraction }
+        if voice.isSpeaking { return voice.spokenFraction }
+        return nil
+    }
+
+    /// The context a piece of work belongs to: the lesson position or game it started in. A line from an older
+    /// context than the current one is dropped, so a slow answer about the last lesson is never spoken in the next.
+    @TaskLocal static var context: Int?
+    /// Bumped whenever the board moves on to a new lesson, position or game.
+    @ObservationIgnored private(set) var epoch = 0
+
+    /// Starts a new context: stops speaking and drops anything still being prepared for the old one.
+    func newContext() {
+        epoch += 1
+        stopSpeaking()
+        clearGuidance()
+    }
+
+    /// Whether the work running now belongs to a context the board has moved past.
+    private var isStale: Bool {
+        guard let context = Self.context else { return false }
+        return context != epoch
+    }
+
     func stopSpeaking() {
         voice.stop()
         openAISpeech.stop()
@@ -150,7 +176,9 @@ final class CoachSession {
 
     /// Speaks a fixed line.
     func say(_ text: String, source: String = "Built-in coach") async {
+        guard !isStale else { return }
         await waitForConversation()
+        guard !isStale else { return }
         if conversationOn {
             await speakInConversation("[Say] \(text)")
             return
@@ -183,6 +211,7 @@ final class CoachSession {
     }
 
     private func deliver(_ moment: CoachMoment, ply: Int, unprompted: Bool) async {
+        guard !isStale else { return }
         if skipBasics, unprompted, let topic = BriefBuilder.build(from: moment, recentLines: [], notation: settings.teachNotation, focus: focus).topic,
            Self.basicTopics.contains(topic) || topic.hasPrefix("principle") {
             return
@@ -231,6 +260,7 @@ final class CoachSession {
         isThinking = true
         let (reply, source) = await makeReply(for: brief)
         isThinking = false
+        guard !isStale else { return }
 
         // The coach is also the opponent, so its pieces are "my" pieces, as the live voice says them.
         let text = PerspectiveRewriter.firstPerson(reply.say, coach: moment.playerSide.opponent)
@@ -283,6 +313,9 @@ final class CoachSession {
     }
 
     private func speak(_ text: String) async {
+        guard !isStale else { return }
+        // While the student is talking to the coach, a line that arrives is shown but not read over them.
+        guard !listener.isListening else { return }
         // With Claude as the coach, OpenAI's voice reads the text exactly; the system voice is the fallback.
         if settings.claudeChoosesMoves, settings.claudeReadsWithOpenAIVoice,
            let key = KeychainStore.read(KeychainStore.openAIAccount), !key.isEmpty {

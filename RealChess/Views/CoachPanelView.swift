@@ -92,15 +92,19 @@ struct CoachPanelView: View {
 
     /// One of the coach's lines in a cream card, the latest one full strength.
     private func speechBubble(_ text: String, latest: Bool) -> some View {
-        Text(text)
-            .font(.system(latest ? .title3 : .callout, design: .serif))
-            .foregroundStyle(Theme.ink.opacity(latest ? 1 : 0.7))
-            .lineLimit(latest ? 5 : 1)
-            .minimumScaleFactor(latest ? 0.65 : 0.9)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .fixedSize(horizontal: false, vertical: !latest)
+        Group {
+            if latest {
+                // Short lines fit as they are; a long one scrolls along as the voice reads it.
+                ViewThatFits(in: .vertical) {
+                    bubbleText(text, latest: true)
+                    SpokenText(text: text) { model.coach.spokenFraction }
+                }
+            } else {
+                bubbleText(text, latest: false)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
             .paperCard(cornerRadius: 10)
             .overlay(alignment: .topLeading) {
                 // A small tail toward the coach's portrait.
@@ -114,6 +118,18 @@ struct CoachPanelView: View {
             }
             .opacity(latest ? 1 : 0.8)
     }
+
+    /// The coach's words, always in the same type.
+    private func bubbleText(_ text: String, latest: Bool) -> some View {
+        Text(text)
+            .font(Self.bubbleFont)
+            .foregroundStyle(Theme.ink.opacity(latest ? 1 : 0.7))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    static let bubbleFont = Theme.serif(.title3)
 
     private var avatarMood: CoachAvatarView.Mood {
         if model.coach.conversationOn {
@@ -468,5 +484,43 @@ struct MicrophoneLevelBars: View {
         }
         .animation(.easeOut(duration: 0.08), value: level)
         .accessibilityHidden(true)
+    }
+}
+
+/// A long line of the coach's in a scroll view that follows the voice: it starts at the top and moves down as the
+/// words are read, so the part being spoken stays in view.
+private struct SpokenText: View {
+    let text: String
+    /// How far through the line the voice is, from 0 to 1, or nil when it isn't being read.
+    let progress: () -> Double?
+    @State private var position = ScrollPosition(edge: .top)
+    @State private var overflow: CGFloat = 0
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.2)) { timeline in
+            ScrollView {
+                Text(text)
+                    .font(CoachPanelView.bubbleFont)
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+            .scrollPosition($position)
+            .scrollIndicators(.hidden)
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                max(0, geometry.contentSize.height - geometry.containerSize.height)
+            } action: { _, newValue in
+                overflow = newValue
+            }
+            .onChange(of: timeline.date) {
+                guard overflow > 0, let fraction = progress() else { return }
+                // The first lines are already in view, so scrolling starts a little way in and ends just before the
+                // last words.
+                let y = overflow * min(1, max(0, (fraction - 0.2) / 0.7))
+                withAnimation(.linear(duration: 0.2)) { position.scrollTo(y: y) }
+            }
+            .onChange(of: text) { position.scrollTo(edge: .top) }
+        }
     }
 }

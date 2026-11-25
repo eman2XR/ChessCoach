@@ -10,6 +10,8 @@ import Observation
 @Observable
 final class SystemCoachVoice: NSObject, AVSpeechSynthesizerDelegate {
     private(set) var isSpeaking = false
+    /// How far through the current line the voice is, from 0 to 1, so the text can scroll along.
+    private(set) var spokenFraction: Double = 0
     var voiceIdentifier: String?
     var rate: Float = 0.5
 
@@ -62,6 +64,7 @@ final class SystemCoachVoice: NSObject, AVSpeechSynthesizerDelegate {
         utterance.postUtteranceDelay = 0.1
         let identifier = ObjectIdentifier(utterance)
         currentUtterance = identifier
+        spokenFraction = 0
         isSpeaking = true
         // The synthesizer doesn't always report the end, for example right after the audio session changed; the
         // game must never wait on it forever.
@@ -89,6 +92,16 @@ final class SystemCoachVoice: NSObject, AVSpeechSynthesizerDelegate {
         isSpeaking = false
         continuation?.resume()
         continuation = nil
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString characterRange: NSRange,
+                                       utterance: AVSpeechUtterance) {
+        let identifier = ObjectIdentifier(utterance)
+        let fraction = Double(characterRange.location + characterRange.length) / Double(max(1, utterance.speechString.utf16.count))
+        Task { @MainActor in
+            guard identifier == self.currentUtterance else { return }
+            self.spokenFraction = fraction
+        }
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {

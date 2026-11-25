@@ -113,7 +113,7 @@ final class BoardScene {
     private func placePanel() {
         let width = BoardGeometry.boardWidth * standScale
         let farEdge = width / 2 - width * cos(standTilt)
-        panel?.position = [0, 0.32 + width * sin(standTilt), farEdge - 0.07]
+        panel?.position = [0, 0.32 + width * sin(standTilt), farEdge - 0.17]
     }
 
     // MARK: Pieces

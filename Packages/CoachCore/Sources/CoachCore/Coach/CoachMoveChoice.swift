@@ -1,8 +1,8 @@
 import Foundation
 
-/// The coach's move chosen by a language model from the engine's candidates. The engine guarantees every candidate
-/// is sound; the model picks one that suits the student and says why, so it always knows the reason for its own
-/// move.
+/// The coach's move chosen by a language model from the engine's candidates, which are held to about the
+/// student's level. The model picks one that suits the student and says why, so it always knows the reason for its
+/// own move, and each candidate says what it costs, so a weaker move is never explained as a good one.
 public enum CoachMoveChoice {
     /// One of the engine's moves for the coach, with the line it expects.
     public struct Candidate: Sendable {
@@ -15,14 +15,20 @@ public enum CoachMoveChoice {
         /// The same continuation replayed on the board, move by move in words with each piece's owner, so the
         /// model never has to work out from notation whose piece stands where.
         public var lineInWords: [String]
+        /// How much worse than the engine's best move this one is, in centipawns.
+        public var cost: Int
 
-        public init(uci: String, san: String, score: EngineScore, line: [String], lineInWords: [String] = []) {
+        public init(uci: String, san: String, score: EngineScore, line: [String], lineInWords: [String] = [], cost: Int = 0) {
             self.uci = uci
             self.san = san
             self.score = score
             self.line = line
             self.lineInWords = lineInWords
+            self.cost = cost
         }
+
+        /// A move that gives away at least most of a pawn compared with the best one.
+        public var isMistake: Bool { cost >= 80 }
     }
 
     /// The model's answer: one of the candidates, what the coach says before playing it, and, for a trap, what to
@@ -33,15 +39,18 @@ public enum CoachMoveChoice {
         public var trap: String?
     }
 
-    /// The engine's top lines in the coach's position, as candidates.
-    public static func candidates(from analysis: EngineAnalysis, student: Side, limit: Int = 5) -> [Candidate] {
+    /// The engine's lines in the coach's position, as candidates, each priced against `best`, the score of the
+    /// engine's best move.
+    public static func candidates(from analysis: EngineAnalysis, student: Side, best: EngineScore? = nil, limit: Int = 5) -> [Candidate] {
+        let top = (best ?? analysis.best?.score).map(GameStanding.centipawns)
         var seen = Set<String>()
         return analysis.lines.prefix(limit).compactMap { line in
             guard let first = line.moves.first, seen.insert(first).inserted,
                   let san = SANFormatter.san(for: first, from: analysis.fen) else { return nil }
             let moves = Array(line.moves.prefix(6))
             return Candidate(uci: first, san: san, score: line.score, line: SANFormatter.san(for: moves, from: analysis.fen),
-                             lineInWords: inWords(moves, from: analysis.fen, coach: student.opponent))
+                             lineInWords: inWords(moves, from: analysis.fen, coach: student.opponent),
+                             cost: top.map { max(0, $0 - GameStanding.centipawns(line.score)) } ?? 0)
         }
     }
 
@@ -78,8 +87,11 @@ public enum CoachMoveChoice {
     public static let personality = "You are an old, wise chess teacher: calm, patient and kind, who has seen every kind of game and enjoys this one. Now and then, perhaps one comment in five, add a short, gentle, dry joke or wry remark about chess or the position, the way an old club player would (\"my bishop has been sitting there so long it is paying rent\"). Keep it to a few words inside the sentence, never at the student's expense, never instead of the lesson, and never right after a painful blunder or when the student is clearly losing. Never repeat a joke."
 
     public static let system = """
-    You are a chess coach and also the student's opponent, sitting across the board. Stockfish has proposed your \
-    candidate moves; every one is sound. Choose one. Then decide whether it is worth explaining to a player at the \
+    You are a chess coach and also the student's opponent, sitting across the board. You play at about the \
+    student's level, so your candidate moves are the kind a player of their strength might choose here, and they \
+    are not all sound: a candidate marked as a mistake really is one, and its line on the board shows what goes \
+    wrong. Choose one. If you choose a mistake, never pretend it is good and never give a reason its line \
+    contradicts: leave "say" empty, and you will own up to it after the student replies. Then decide whether it is worth explaining to a player at the \
     student's level: only when the move is interesting for them, such as a tactic, a threat or trap, punishing \
     their mistake, a clear change of plan, or an endgame idea. Routine moves get no comment at all: normal opening \
     development, recaptures, simple king or pawn moves, and anything a club player would play without thinking. \
@@ -97,12 +109,18 @@ public enum CoachMoveChoice {
     """
 
     /// What the model reads for this move: the game notes, the student's level and focus, and the candidates.
-    public static func message(notes: String, candidates: [Candidate], studentRating: Int, theme: String?) -> String {
+    public static func message(notes: String, candidates: [Candidate], studentRating: Int, theme: String?, bestSAN: String? = nil) -> String {
         var parts = [notes, "The student is rated about \(studentRating)."]
         if let theme { parts.append("The student is practicing: \(LessonBuilder.themeTitle(theme).lowercased()).") }
+        if let bestSAN, !candidates.contains(where: { $0.san == bestSAN }) {
+            parts.append("The strongest move here, \(bestSAN), is above the student's level and isn't a candidate.")
+        }
         parts.append("Your candidates, best first (scores are for you, + is good for you):")
         for (index, candidate) in candidates.enumerated() {
-            parts.append("\(index + 1). \(candidate.san) (\(SpokenNotation.speak(san: candidate.san))), score \(candidate.score.shortDescription), line: \(candidate.line.joined(separator: " "))")
+            let price = candidate.isMistake
+                ? ", a mistake: about \(String(format: "%.1f", Double(candidate.cost) / 100)) pawns worse than the best move"
+                : ""
+            parts.append("\(index + 1). \(candidate.san) (\(SpokenNotation.speak(san: candidate.san))), score \(candidate.score.shortDescription)\(price), line: \(candidate.line.joined(separator: " "))")
             if !candidate.lineInWords.isEmpty {
                 parts.append("   The line on the board: " + candidate.lineInWords.enumerated().map { "\($0.offset + 1)) \($0.element)" }.joined(separator: "; "))
             }
