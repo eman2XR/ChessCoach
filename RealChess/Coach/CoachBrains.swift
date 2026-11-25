@@ -14,6 +14,8 @@ struct ClaudeBrain: CoachBrain {
     /// The side the coach plays when the coach is also the opponent: the facts then name owners, and Claude
     /// speaks of that side's pieces as its own.
     var coach: Side?
+    /// Whether a joke is welcome this time, and the coach's recent lines.
+    var cues = ""
 
     var name: String { "Claude" }
 
@@ -25,6 +27,7 @@ struct ClaudeBrain: CoachBrain {
             system += "\n\nYou are also the student's opponent: you play \(coach.rawValue). The facts name owners as \"the coach\" and \"the student\" only so you know whose piece is whose. The coach's pieces are yours: say \"my knight\". The student's are theirs: say \"your bishop\". Never call either side by its color or say \"the coach\" or \"the student\" out loud. \(CoachMoveChoice.squareRule)"
             message = PerspectiveRewriter.labeled(message, coach: coach)
         }
+        if !cues.isEmpty { message += "\n" + cues }
         let text = try await client.structured(system: system,
                                                message: message,
                                                schema: CoachReply.jsonSchema(refIDs: brief.refs.map(\.id)))

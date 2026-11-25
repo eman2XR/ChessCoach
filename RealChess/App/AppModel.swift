@@ -209,6 +209,7 @@ final class AppModel {
             self?.highlightSpoken(text)
         }
         coach.onLog = { [weak self] text in self?.gameLog.append(text) }
+        coach.studentIsLosing = { [weak self] in GameStanding.studentIsLost(self?.reviews.last?.playedScore) }
         coach.onShowMove = { [weak self] uci, fen in
             self?.lastShownMove = (fen + uci, .now)
             await self?.showBetterMove(uci, from: fen)
@@ -1368,7 +1369,8 @@ final class AppModel {
         self.coach.isThinking = true
         defer { self.coach.isThinking = false }
         do {
-            let message = PerspectiveRewriter.labeled(parts.joined(separator: "\n"), coach: coach)
+            let recent = self.coach.lines.filter { $0.source == "Claude" }.suffix(4).map(\.text)
+            let message = PerspectiveRewriter.labeled(parts.joined(separator: "\n"), coach: coach) + "\n" + CoachMoveChoice.cues(joke: false, recent: recent)
             let text = try await client.structured(system: Self.admissionSystem, message: message, schema: schema)
             struct Answer: Decodable { let say: String }
             let say = try JSONDecoder().decode(Answer.self, from: Data(text.utf8)).say.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1409,6 +1411,7 @@ final class AppModel {
             parts.append("The lesson's own checked explanation, for reference: " + PerspectiveRewriter.labeled(explanation, coach: coach))
         }
         parts.append(firstTry ? "They found it on the first try." : "They found it after a wrong try or a hint.")
+        parts.append(self.coach.claudeCues())
         let schema: [String: Any] = ["type": "object", "properties": ["say": ["type": "string"]], "required": ["say"], "additionalProperties": false]
         self.coach.isThinking = true
         defer { self.coach.isThinking = false }
@@ -1764,6 +1767,7 @@ final class AppModel {
                 "Board now: " + PerspectiveRewriter.labeled(boardText(game.fen), coach: game.playerSide.opponent),
                 "Stockfish's best lines from here: " + (engine.isEmpty ? "none" : engine.joined(separator: "; ")),
                 "The student asks: \"\(question)\"",
+                coach.claudeCues(),
             ].joined(separator: "\n")
             let schema: [String: Any] = [
                 "type": "object", "properties": ["say": ["type": "string"]], "required": ["say"], "additionalProperties": false,
@@ -2029,6 +2033,7 @@ final class AppModel {
         let message = CoachMoveChoice.message(notes: PerspectiveRewriter.labeled(gameNotesText(), coach: game.playerSide.opponent),
                                               candidates: candidates, studentRating: library.latestChessComRating ?? settings.adaptiveRating,
                                               theme: activeLesson?.trainerTheme, bestSAN: bestSAN)
+            + "\n" + coach.claudeCues()
         let started = Date.now
         InAppBridge.onStep = { [weak self] step in self?.gameLog.append(step) }
         coach.isThinking = true

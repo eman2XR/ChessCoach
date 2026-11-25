@@ -52,6 +52,19 @@ final class CoachSession {
 
     /// The current board in plain facts, added to every board message in the live conversation.
     @ObservationIgnored var boardContext: (() -> String)?
+    /// Whether the student is clearly losing, when jokes would be out of place.
+    @ObservationIgnored var studentIsLosing: (() -> Bool)?
+    /// Claude's lines since it was last invited to joke.
+    @ObservationIgnored private var linesSinceJoke = 0
+
+    /// The cues for Claude's next line: a joke about every fourth line unless the student is losing, and the
+    /// coach's recent lines so it doesn't repeat them.
+    func claudeCues() -> String {
+        let joke = linesSinceJoke >= 3 && studentIsLosing?() != true
+        if joke { linesSinceJoke = 0 }
+        let recent = lines.filter { $0.source == "Claude" }.suffix(4).map(\.text)
+        return CoachMoveChoice.cues(joke: joke, recent: recent)
+    }
     /// Tips given in recent sessions, left out so the student hears something new; and a callback when a tip is given.
     @ObservationIgnored var recentTips: () -> Set<String> = { [] }
     @ObservationIgnored var onTip: ((String) -> Void)?
@@ -183,10 +196,19 @@ final class CoachSession {
             await speakInConversation("[Say] \(text)")
             return
         }
+        let text = Self.clean(text)
         let line = CoachLine(text: text, kind: .question, source: source)
+        if source == "Claude" { linesSinceJoke += 1 }
         lines.append(line)
         onLine?(line)
         await speak(text)
+    }
+
+    /// Strips markup a model sometimes leaves in, such as line breaks written as HTML.
+    static func clean(_ text: String) -> String {
+        text.replacingOccurrences(of: "<br>", with: " ").replacingOccurrences(of: "<br/>", with: " ")
+            .replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "  ", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Gives a live conversation that is still connecting a few seconds, so the system voice doesn't start a line
@@ -263,8 +285,7 @@ final class CoachSession {
         guard !isStale else { return }
 
         // The coach is also the opponent, so its pieces are "my" pieces, as the live voice says them.
-        let text = PerspectiveRewriter.firstPerson(reply.say, coach: moment.playerSide.opponent)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = Self.clean(PerspectiveRewriter.firstPerson(reply.say, coach: moment.playerSide.opponent))
         guard !text.isEmpty else { return }
         memory.record(topic: brief.topic, ply: ply, unprompted: unprompted)
         if let topic = brief.topic, topic.hasPrefix("strategy:") { onTip?(topic) }
@@ -274,6 +295,7 @@ final class CoachSession {
         let aboutEarlierPosition = brief.kind == .playerMove && brief.topic?.hasPrefix("missed") == true
         onGuidanceChange?(aboutEarlierPosition ? nil : guidance(for: reply, brief: brief))
         let line = CoachLine(text: text, kind: moment.kind, source: source)
+        if source == "Claude" { linesSinceJoke += 1 }
         lines.append(line)
         onLine?(line)
         await speak(text)
@@ -362,7 +384,7 @@ final class CoachSession {
     private func brains() -> [any CoachBrain] {
         // Claude through the same endpoint as the coach's moves: GenAIBridge in this app, or the Anthropic API.
         let claude: (any CoachBrain)? = ClaudeClient.saved(endpoint: settings.claudeEndpoint, model: settings.claudeModel).map {
-            ClaudeBrain(client: $0, coach: settings.claudeChoosesMoves ? conversation.coachSide : nil)
+            ClaudeBrain(client: $0, coach: settings.claudeChoosesMoves ? conversation.coachSide : nil, cues: claudeCues())
         }
         // With Claude as the coach, Claude writes the words whatever the brain setting says.
         if settings.claudeChoosesMoves { return [claude].compactMap { $0 } }
