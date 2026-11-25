@@ -152,8 +152,18 @@ struct CoachAvatarView: View {
         bridge.move(to: CGPoint(x: 47, y: 43)); bridge.addQuadCurve(to: CGPoint(x: 53, y: 43), control: CGPoint(x: 50, y: 41))
         context.stroke(bridge, with: .color(frame), lineWidth: 1.4)
 
-        // A thought bubble while thinking.
+        // A thought bubble while thinking, and a hand stroking the beard.
         if mood == .thinking {
+            let stroke = sin(time * 2.4) * 1.5
+            let hand = Path(roundedRect: CGRect(x: 56, y: 76 + stroke, width: 14, height: 10), cornerRadius: 5)
+            context.fill(hand, with: .color(Color(red: 0.90, green: 0.74, blue: 0.62)))
+            context.stroke(hand, with: .color(Color(red: 0.55, green: 0.38, blue: 0.30)), lineWidth: 0.8)
+            for finger in 0..<3 {
+                var line = Path()
+                let x = 59.5 + Double(finger) * 3.5
+                line.move(to: CGPoint(x: x, y: 77 + stroke)); line.addLine(to: CGPoint(x: x, y: 81 + stroke))
+                context.stroke(line, with: .color(Color(red: 0.55, green: 0.38, blue: 0.30).opacity(0.7)), lineWidth: 0.6)
+            }
             let bob = sin(time * 3) * 1.2
             for (index, dot) in [(76.0, 26.0, 4.0), (82.0, 18.0, 6.0), (89.0, 8.0, 9.0)].enumerated() {
                 let pulse = 0.6 + 0.4 * sin(time * 4 - Double(index))

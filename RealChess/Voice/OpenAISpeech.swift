@@ -2,12 +2,15 @@ import AVFoundation
 import Foundation
 
 /// Reads the coach's text with OpenAI's text-to-speech voices. It only reads what it is given, unlike the live
-/// voice model, which can add words of its own.
+/// voice model, which can add words of its own. The audio is streamed and played as it arrives, so the coach starts
+/// talking after the first fraction of a second instead of after the whole line has been made.
 @MainActor
 @Observable
-final class OpenAISpeech: NSObject, AVAudioPlayerDelegate {
+final class OpenAISpeech: NSObject {
     static let endpoint = URL(string: "https://api.openai.com/v1/audio/speech")
     static let model = "gpt-4o-mini-tts"
+    /// The raw format OpenAI streams: 24 kHz, 16-bit, mono.
+    static let sampleRate = 24_000.0
 
     enum Failure: LocalizedError {
         case http(Int, String)
@@ -19,9 +22,12 @@ final class OpenAISpeech: NSObject, AVAudioPlayerDelegate {
         }
     }
 
-    @ObservationIgnored private var player: AVAudioPlayer?
+    @ObservationIgnored private let engine = AVAudioEngine()
+    @ObservationIgnored private let node = AVAudioPlayerNode()
+    @ObservationIgnored private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false)
+    @ObservationIgnored private var connected = false
     @ObservationIgnored private var finished: CheckedContinuation<Void, Never>?
-    /// Bumped by every new line and every stop, so a line still downloading when it was superseded never plays.
+    /// Bumped by every new line and every stop, so audio from a line that was superseded is never played.
     @ObservationIgnored private var generation = 0
 
     /// True while a line is playing, so the coach's face can talk.
@@ -31,7 +37,7 @@ final class OpenAISpeech: NSObject, AVAudioPlayerDelegate {
     func speak(_ text: String, voice: String, key: String) async throws {
         stop()
         let mine = generation
-        guard let url = Self.endpoint else { return }
+        guard let url = Self.endpoint, let format else { return }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 20
@@ -41,37 +47,96 @@ final class OpenAISpeech: NSObject, AVAudioPlayerDelegate {
             "model": Self.model,
             "voice": voice,
             "input": text,
-            "response_format": "mp3",
+            "response_format": "pcm",
             "instructions": "Speak as a calm, warm chess coach sitting across the board, at a natural pace.",
         ])
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else { throw Failure.http(status, String(decoding: data.prefix(200), as: UTF8.self)) }
-        // Stopped or replaced while it downloaded: the newer line wins, this one is dropped.
+        guard status == 200 else {
+            var body = Data()
+            for try await byte in bytes {
+                body.append(byte)
+                if body.count > 300 { break }
+            }
+            throw Failure.http(status, String(decoding: body, as: UTF8.self))
+        }
+        try startEngine(format: format)
+
+        // A tenth of a second of audio per buffer: small enough to start quickly, large enough to play smoothly.
+        let chunkBytes = Int(Self.sampleRate / 10) * 2
+        var pending = Data()
+        var scheduled = 0
+        for try await byte in bytes {
+            guard mine == generation else { return }
+            pending.append(byte)
+            if pending.count >= chunkBytes {
+                schedule(pending, format: format)
+                scheduled += 1
+                pending.removeAll(keepingCapacity: true)
+                if scheduled == 1 {
+                    node.play()
+                    isSpeaking = true
+                }
+            }
+        }
         guard mine == generation else { return }
-        let player = try AVAudioPlayer(data: data)
-        player.delegate = self
-        self.player = player
+        if pending.count >= 2 {
+            schedule(pending, format: format)
+            scheduled += 1
+        }
+        guard scheduled > 0 else { return }
+        if !node.isPlaying {
+            node.play()
+            isSpeaking = true
+        }
+        // An empty last buffer marks the end: its completion means everything before it has been played.
         await withCheckedContinuation { continuation in
             finished = continuation
-            if player.play() { isSpeaking = true } else { finish() }
+            guard let end = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1) else {
+                finish()
+                return
+            }
+            end.frameLength = 0
+            node.scheduleBuffer(end, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, mine == self.generation else { return }
+                    self.finish()
+                }
+            }
         }
     }
 
     func stop() {
         generation += 1
-        player?.stop()
-        player = nil
+        node.stop()
         finish()
+    }
+
+    private func startEngine(format: AVAudioFormat) throws {
+        if !connected {
+            engine.attach(node)
+            engine.connect(node, to: engine.mainMixerNode, format: format)
+            connected = true
+        }
+        if !engine.isRunning { try engine.start() }
+    }
+
+    /// Turns 16-bit samples into a float buffer and queues it for playback.
+    private func schedule(_ data: Data, format: AVAudioFormat) {
+        let frames = data.count / 2
+        guard frames > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)),
+              let channel = buffer.floatChannelData?[0] else { return }
+        buffer.frameLength = AVAudioFrameCount(frames)
+        data.withUnsafeBytes { raw in
+            let samples = raw.bindMemory(to: Int16.self)
+            for index in 0..<frames { channel[index] = Float(Int16(littleEndian: samples[index])) / 32_768 }
+        }
+        node.scheduleBuffer(buffer)
     }
 
     private func finish() {
         isSpeaking = false
         finished?.resume()
         finished = nil
-    }
-
-    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        Task { @MainActor in self.finish() }
     }
 }

@@ -37,7 +37,8 @@ struct CoachGuidance: Equatable {
 @Observable
 final class CoachSession {
     private(set) var lines: [CoachLine] = []
-    private(set) var isThinking = false
+    /// True while the coach is working out what to say, for the thinking face; Claude's calls set it too.
+    var isThinking = false
 
     let voice = SystemCoachVoice()
     let conversation = RealtimeConversation()

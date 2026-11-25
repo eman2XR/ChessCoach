@@ -1338,6 +1338,8 @@ final class AppModel {
         }
         parts.append(firstTry ? "They found it on the first try." : "They found it after a wrong try or a hint.")
         let schema: [String: Any] = ["type": "object", "properties": ["say": ["type": "string"]], "required": ["say"], "additionalProperties": false]
+        self.coach.isThinking = true
+        defer { self.coach.isThinking = false }
         do {
             let text = try await client.structured(system: Self.solutionSystem, message: parts.joined(separator: "\n"), schema: schema)
             struct Answer: Decodable { let say: String }
@@ -1690,6 +1692,8 @@ final class AppModel {
             "type": "object", "properties": ["say": ["type": "string"]], "required": ["say"], "additionalProperties": false,
         ]
         let started = Date.now
+        coach.isThinking = true
+        defer { coach.isThinking = false }
         do {
             let text = try await client.structured(system: Self.questionSystem, message: message, schema: schema)
             struct Answer: Decodable { let say: String }
@@ -1929,6 +1933,8 @@ final class AppModel {
                                               theme: activeLesson?.trainerTheme)
         let started = Date.now
         InAppBridge.onStep = { [weak self] step in self?.gameLog.append(step) }
+        coach.isThinking = true
+        defer { coach.isThinking = false }
         gameLog.append("Claude: choosing the coach's move from \(candidates.count) candidates through \(client.endpoint == ClaudeClient.genAIBridgeInApp ? "GenAIBridge in this app" : client.endpoint)")
         do {
             let text = try await client.structured(system: CoachMoveChoice.system, message: message,
