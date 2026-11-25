@@ -6,6 +6,8 @@ struct CoachPanelView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
     @State private var reportPressed = false
+    /// The coach's expression after the student's last move.
+    @State private var reaction: CoachAvatarView.Reaction?
     @AppStorage("showsCoachMoveRating") private var showsCoachMove = false
 
     /// The panel keeps one size: every part has a fixed slot, and long replies shrink to fit their bubble.
@@ -14,18 +16,18 @@ struct CoachPanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             coachRow
-                .frame(height: 196, alignment: .top)
+                .frame(height: 190, alignment: .top)
             // Each slot is a container with a fixed height, so it holds its space even when empty.
             VStack(alignment: .leading, spacing: 0) {
                 if let heard = studentWords {
                     studentBubble(heard)
                 } else if let status = model.statusMessage {
                     Label(status, systemImage: "flag.checkered")
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(.orange)
+                        .font(Theme.serif(.callout, weight: .semibold))
+                        .foregroundStyle(Theme.brass)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 60, maxHeight: 60, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 40, maxHeight: 40, alignment: .leading)
             VStack(alignment: .leading, spacing: 0) {
                 if let lesson = model.activeLesson, lesson.kind != .themedGame {
                     lessonCard(lesson)
@@ -35,7 +37,7 @@ struct CoachPanelView: View {
                     lessonCard(lesson)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 170, maxHeight: 170, alignment: .top)
+            .frame(maxWidth: .infinity, minHeight: 206, maxHeight: 206, alignment: .top)
             VStack(alignment: .leading, spacing: 0) {
                 if model.settings.teachNotation {
                     moves
@@ -47,36 +49,38 @@ struct CoachPanelView: View {
         }
         .padding(22)
         .frame(width: Self.panelSize.width, height: Self.panelSize.height, alignment: .top)
-        .glassBackgroundEffect()
+        .foregroundStyle(Theme.cream)
+        .woodPanel()
     }
 
     /// The coach's portrait with his latest lines beside it.
     private var coachRow: some View {
         HStack(alignment: .top, spacing: 14) {
-            CoachAvatarView(mood: avatarMood)
+            CoachAvatarView(mood: avatarMood, reaction: reaction)
                 .frame(width: 112, height: 134)
-                // Level with the message box rather than the "Coach" title above it.
-                .padding(.top, 30)
-                .shadow(color: hearing ? .green.opacity(0.9) : .clear, radius: hearing ? 12 : 0)
-                .overlay {
-                    if hearing {
-                        RoundedRectangle(cornerRadius: 14).strokeBorder(.green, lineWidth: 3)
-                    }
+                .onChange(of: model.reviews.last?.ply) {
+                    guard let review = model.reviews.last, let kind = Self.reaction(to: review.quality) else { return }
+                    reaction = CoachAvatarView.Reaction(kind: kind, start: .now)
                 }
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(hearing ? .green : Theme.brass, lineWidth: hearing ? 3 : 2))
+                .shadow(color: hearing ? .green.opacity(0.9) : .black.opacity(0.4), radius: hearing ? 12 : 4, y: hearing ? 0 : 2)
                 .animation(.easeOut(duration: 0.2), value: hearing)
+                // Level with the message box rather than the "Coach" title above it.
+                .padding(.top, 38)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Coach")
-                        .font(.system(.headline, design: .serif))
-                    Spacer()
+                        .font(Theme.serif(.title3, weight: .bold))
+                        .foregroundStyle(Theme.brass)
+                    // Which coach is speaking, so a Claude game is easy to tell from a live-voice one, and the opening.
+                    Text(([model.settings.coachMode.title] + [model.currentOpening?.name].compactMap { $0 }).joined(separator: " · "))
+                        .font(Theme.serif(.caption).italic())
+                        .foregroundStyle(Theme.cream.opacity(0.7))
+                        .lineLimit(1)
+                    Spacer(minLength: 6)
                     statusPill
                 }
-                if let opening = model.currentOpening {
-                    Text(opening.name)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
+                .frame(height: 30)
                 let recent = Array(model.coach.lines.filter { $0.source != "You" }.suffix(2))
                 if recent.count == 2 {
                     speechBubble(recent[0].text, latest: false)
@@ -90,14 +94,25 @@ struct CoachPanelView: View {
     private func speechBubble(_ text: String, latest: Bool) -> some View {
         Text(text)
             .font(.system(latest ? .title3 : .callout, design: .serif))
-            .foregroundStyle(Color(red: 0.20, green: 0.14, blue: 0.10))
+            .foregroundStyle(Theme.ink.opacity(latest ? 1 : 0.7))
             .lineLimit(latest ? 5 : 1)
             .minimumScaleFactor(latest ? 0.65 : 0.9)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, maxHeight: latest ? .infinity : 34, alignment: .topLeading)
-            .background(Color(red: 0.96, green: 0.91, blue: 0.82).opacity(latest ? 0.97 : 0.75), in: .rect(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(red: 0.55, green: 0.30, blue: 0.22).opacity(0.5), lineWidth: 1))
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .fixedSize(horizontal: false, vertical: !latest)
+            .paperCard(cornerRadius: 10)
+            .overlay(alignment: .topLeading) {
+                // A small tail toward the coach's portrait.
+                if latest {
+                    Rectangle()
+                        .fill(Theme.paper)
+                        .frame(width: 12, height: 12)
+                        .rotationEffect(.degrees(45))
+                        .offset(x: -6, y: 18)
+                }
+            }
+            .opacity(latest ? 1 : 0.8)
     }
 
     private var avatarMood: CoachAvatarView.Mood {
@@ -112,7 +127,21 @@ struct CoachPanelView: View {
         if model.coach.isThinking { return .thinking }
         if model.coach.isSpeaking { return .speaking }
         if model.coach.listener.isListening { return .listening }
+        // The coach is also the opponent, so he thinks while his move is being chosen.
+        if model.isBusy { return .thinking }
         return .idle
+    }
+
+    /// How the coach's face answers the quality of the student's move.
+    private static func reaction(to quality: MoveQuality) -> CoachAvatarView.Reaction.Kind? {
+        switch quality {
+        case .great: .impressed
+        case .best: .approving
+        case .inaccuracy: .doubtful
+        case .mistake: .concerned
+        case .blunder: .wince
+        case .book, .excellent, .good: nil
+        }
     }
 
     /// Whether the microphone is hearing the student right now.
@@ -135,12 +164,16 @@ struct CoachPanelView: View {
         let mine = model.reviews.last
         let coach = model.coachReviews.last
         let switchable = mine != nil && coach != nil
+        Group {
         if let coach, showsCoachMove || mine == nil {
             MoveReviewCard(review: coach, byCoach: true, held: model.isRatingHeld(coach),
                            showsCoach: switchable ? $showsCoachMove : nil, chooser: model.coachMoveChoosers[coach.ply])
         } else if let mine {
             MoveReviewCard(review: mine, showsCoach: switchable ? $showsCoachMove : nil)
         }
+        }
+        // The card is as tall as its rows, inside the slot that keeps the panel steady.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// What the coach and the game are doing right now.
@@ -164,6 +197,7 @@ struct CoachPanelView: View {
             nil
         }
         if let status {
+            BrassTag(highlighted: hearing ? .green : nil) {
             HStack(spacing: 6) {
                 if hearing {
                     MicrophoneLevelBars(level: model.coach.conversation.microphoneLevel, active: true)
@@ -175,10 +209,8 @@ struct CoachPanelView: View {
                 }
                 Text(status.0)
             }
-            .font(.caption.weight(.medium))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(hearing ? AnyShapeStyle(.green.opacity(0.45)) : AnyShapeStyle(.thinMaterial), in: .capsule)
+            }
+            .tint(Theme.walnutDeep)
         }
     }
 
@@ -220,11 +252,11 @@ struct CoachPanelView: View {
         if let last = model.lastMoveDescription {
             VStack(alignment: .leading, spacing: 4) {
                 Text(last)
-                    .font(.callout)
+                    .font(Theme.serif(.callout))
                 if let sheet = model.recentMovesText {
                     Text(sheet)
                         .font(.callout.monospaced())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.cream.opacity(0.6))
                         .lineLimit(1)
                         .truncationMode(.head)
                 }
@@ -237,22 +269,24 @@ struct CoachPanelView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Label(lesson.title, systemImage: "graduationcap")
-                    .font(.headline)
+                    .font(Theme.serif(.headline, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
                 Spacer()
                 if lesson.exampleCount > 1 {
                     Text("\(lesson.exampleIndex + 1) of \(lesson.exampleCount)")
                         .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.inkSoft)
                 }
                 Text(lessonPhaseLabel)
                     .font(.caption.weight(.semibold))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(lessonPhaseColor.opacity(0.3), in: .capsule)
+                    .foregroundStyle(.white)
+                    .background(lessonPhaseColor.opacity(0.85), in: .capsule)
             }
             Text(lesson.intro)
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                .font(Theme.serif(.callout))
+                .foregroundStyle(Theme.inkSoft)
                 .lineLimit(3)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -269,12 +303,14 @@ struct CoachPanelView: View {
                 }
                 Button("End lesson", systemImage: "xmark") { Task { await model.endLesson() } }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.borderedProminent)
+            .tint(Theme.walnut)
+            .foregroundStyle(Theme.cream)
             .disabled(model.isBusy && model.lessonPhase == .solving)
         }
-        .padding(12)
+        .padding(14)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(.black.opacity(0.12), in: .rect(cornerRadius: 14))
+        .paperCard(cornerRadius: 14)
     }
 
     private var lessonPhaseLabel: String {
@@ -289,9 +325,9 @@ struct CoachPanelView: View {
 
     private var lessonPhaseColor: Color {
         switch model.lessonPhase {
-        case .solved: .green
-        case .revealed: .orange
-        default: .blue
+        case .solved: Theme.felt
+        case .revealed: Theme.brassDeep
+        default: Theme.walnutLight
         }
     }
 
@@ -302,7 +338,7 @@ struct CoachPanelView: View {
             // Questions are asked by talking to the live voice; without it there's nothing to ask.
             if model.coach.conversationOn {
                 microphoneButton
-            } else if model.settings.claudeChoosesMoves {
+            } else if model.settings.coachMode == .claude {
                 // With Claude as the coach, tap to ask, tap again to send.
                 controlButton(model.isAskingCoach ? "Send" : "Ask", model.isAskingCoach ? "stop.circle" : "mic") {
                     if model.isAskingCoach { await model.finishQuestion() } else { await model.startQuestion() }
@@ -313,12 +349,39 @@ struct CoachPanelView: View {
                 controlButton(paused.hasNextExample ? "Next" : "Next lesson", "forward") { await model.resumeLesson() }
             }
             controlButton("Undo", "arrow.uturn.backward", disabled: !model.canTakeBack) { await model.takeBack() }
-            controlButton("Replay", "gobackward", disabled: !model.canReplay) { await model.replayLastMove() }
             controlButton("New", "arrow.counterclockwise", disabled: model.isReplaying) { await model.startNewGame() }
             reportButton
-            // Brings back the main window with lessons, review and settings if it was closed.
-            controlButton("Menu", "square.grid.2x2") { openWindow(id: AppModel.mainWindowID) }
+            moreMenu
         }
+    }
+
+    /// The less frequent actions and the coach settings that are worth changing mid-game.
+    private var moreMenu: some View {
+        @Bindable var settings = model.settings
+        return Menu {
+            Button("Replay the last move", systemImage: "gobackward") { Task { await model.replayLastMove() } }
+                .disabled(!model.canReplay)
+            Picker("Coach", systemImage: "person.wave.2", selection: model.coachModeBinding) {
+                ForEach(CoachMode.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.menu)
+            Picker("How often the coach speaks", systemImage: "text.bubble", selection: $settings.verbosity) {
+                Text("Only serious mistakes").tag(Verbosity.quiet)
+                Text("Important moments").tag(Verbosity.normal)
+                Text("More often").tag(Verbosity.chatty)
+            }
+            .pickerStyle(.menu)
+            // Brings back the main window with lessons, review and settings if it was closed.
+            Button("Lessons, review and settings", systemImage: "square.grid.2x2") { openWindow(id: AppModel.mainWindowID) }
+        } label: {
+            WoodKey {
+                VStack(spacing: 4) {
+                    Image(systemName: "ellipsis.circle").font(.title3)
+                    Text("More").font(Theme.serif(.caption)).lineLimit(1)
+                }
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     /// Turns the live microphone on and off, with a meter that moves when it picks up sound.
@@ -336,11 +399,8 @@ struct CoachPanelView: View {
                 }
                 Text(on ? "Mic on" : "Mic off").font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
             }
-            .frame(maxWidth: .infinity, minHeight: 50)
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.roundedRectangle(radius: 14))
-        .tint(on ? .green : nil)
+        .buttonStyle(WoodKeyStyle(tint: on ? .green : nil))
         .accessibilityLabel(on ? "Microphone on" : "Microphone off")
     }
 
@@ -351,27 +411,21 @@ struct CoachPanelView: View {
         } label: {
             VStack(spacing: 4) {
                 Image(systemName: symbol).font(.title3)
-                Text(title).font(.caption2).lineLimit(1).minimumScaleFactor(0.55)
+                Text(title).font(Theme.serif(.caption)).lineLimit(1).minimumScaleFactor(0.55)
             }
-            .frame(maxWidth: .infinity, minHeight: 50)
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.roundedRectangle(radius: 14))
-        .tint(tint)
+        .buttonStyle(WoodKeyStyle(tint: tint))
         .disabled(disabled)
     }
 
     /// Tap to flag what just happened; hold to say what was wrong.
     private var reportButton: some View {
-        VStack(spacing: 4) {
-            Image(systemName: "flag").font(.title3)
-            Text(model.isRecordingReport ? "Listening" : "Report").font(.caption2).lineLimit(1)
+        WoodKey(pressed: reportPressed, tint: model.isRecordingReport ? .orange : nil) {
+            VStack(spacing: 4) {
+                Image(systemName: "flag").font(.title3)
+                Text(model.isRecordingReport ? "Listening" : "Report").font(Theme.serif(.caption)).lineLimit(1)
+            }
         }
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .padding(.vertical, 6)
-            .background(model.isRecordingReport ? AnyShapeStyle(.orange.opacity(0.55)) : AnyShapeStyle(.thinMaterial), in: .rect(cornerRadius: 14))
-            .contentShape(.rect(cornerRadius: 14))
-            .hoverEffect()
             .onLongPressGesture(minimumDuration: 0.05, maximumDistance: 80) {
             } onPressingChanged: { pressing in
                 reportPressed = pressing

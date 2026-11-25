@@ -1,6 +1,8 @@
 import CoachCore
 import Foundation
+#if canImport(GenAIBridge)
 import GenAIBridge
+#endif
 
 /// A Messages API request with a configurable endpoint: Anthropic's API with an API key, or a gateway that speaks
 /// the same API with a bearer token. Swift has no official Anthropic SDK, so this uses plain HTTPS.
@@ -129,20 +131,25 @@ extension ClaudeClient.Credential {
 enum InAppBridge {
     enum Failure: LocalizedError {
         case timedOut(String)
+        case unavailable
 
         var errorDescription: String? {
             switch self {
             case .timedOut(let step): "GenAIBridge timed out while \(step)"
+            case .unavailable: "GenAIBridge isn't built into this version of the app"
             }
         }
     }
 
+    #if canImport(GenAIBridge)
     private static let client = GenAIBridgeClient()
+    #endif
     private static var signedIn = false
     /// Where each step got to, for the game log.
     static var onStep: ((String) -> Void)?
 
     static func send(_ body: [String: Any]) async throws -> (Data, URLResponse) {
+        #if canImport(GenAIBridge)
         if !signedIn {
             onStep?("GenAIBridge: signing in with AppleConnect")
             let started = Date.now
@@ -153,6 +160,10 @@ enum InAppBridge {
         return try await withTimeout(25, step: "waiting for Floodgate") {
             try await client.data(for: body, from: .anthropicMessages)
         }
+        #else
+        // The framework has no simulator build; use the GenAIBridge app on the Mac instead.
+        throw Failure.unavailable
+        #endif
     }
 
     /// Runs `work`, or throws once `seconds` pass first.

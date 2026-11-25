@@ -7,26 +7,50 @@ struct MainWindowView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
+    /// The open tab; a launch option can pick one for screenshots.
+    @State private var tab = UserDefaults.standard.string(forKey: "RealChessDemoTab") ?? "Review"
 
     var body: some View {
         @Bindable var settings = model.settings
-        TabView {
+        TabView(selection: $tab) {
             ReviewTab(openBoard: openBoardIfNeeded)
+                .background { StudyWood().ignoresSafeArea() }
+                .glassBackgroundEffect(displayMode: .never)
                 .tabItem { Label("Review", systemImage: "list.bullet.clipboard") }
+                .tag("Review")
             PlayTab(toggleBoard: toggleBoard, openBoard: openBoardIfNeeded)
+                .background { StudyWood().ignoresSafeArea() }
+                .glassBackgroundEffect(displayMode: .never)
                 .tabItem { Label("Play", systemImage: "checkerboard.rectangle") }
+                .tag("Play")
             NavigationStack {
-                Form { LessonsSection(openBoard: openBoardIfNeeded) }
+                StudyForm { LessonsSection(openBoard: openBoardIfNeeded) }
                     .navigationTitle("Lessons")
             }
+            .background { StudyWood().ignoresSafeArea() }
+            .glassBackgroundEffect(displayMode: .never)
             .tabItem { Label("Lessons", systemImage: "graduationcap") }
+                .tag("Lessons")
             CoachTab()
+                .background { StudyWood().ignoresSafeArea() }
+                .glassBackgroundEffect(displayMode: .never)
                 .tabItem { Label("Coach", systemImage: "person.wave.2") }
+                .tag("Coach")
             BoardTab()
+                .background { StudyWood().ignoresSafeArea() }
+                .glassBackgroundEffect(displayMode: .never)
                 .tabItem { Label("Board", systemImage: "slider.horizontal.3") }
+                .tag("Board")
             HistoryTab()
+                .background { StudyWood().ignoresSafeArea() }
+                .glassBackgroundEffect(displayMode: .never)
                 .tabItem { Label("History", systemImage: "clock.arrow.circlepath") }
+                .tag("History")
         }
+        .background { StudyWood().clipShape(.rect(cornerRadius: 46)) }
+        .glassBackgroundEffect(displayMode: .never)
+        .glassBackgroundEffect(displayMode: .never)
+        .clipShape(.rect(cornerRadius: 46))
         .onChange(of: settings.teachNotation) { model.refreshBoardDecorations() }
         .onChange(of: settings.highlightLastMove) { model.refreshBoardDecorations() }
         .onChange(of: settings.soundEffects) { model.refreshBoardDecorations() }
@@ -38,7 +62,8 @@ struct MainWindowView: View {
             // board. Later, the board's Menu button opens this window and it stays.
             guard !model.launchHandled else { return }
             model.launchHandled = true
-            if !model.boardOpen {
+            // For screenshots of this window alone in the simulator, the board can stay closed.
+            if !model.boardOpen, !UserDefaults.standard.bool(forKey: "RealChessNoBoard") {
                 openWindow(id: AppModel.boardWindowID)
                 try? await Task.sleep(for: .seconds(1))
                 // For screenshots of this window in the simulator, it can be kept open.
@@ -71,7 +96,7 @@ private struct PlayTab: View {
     var body: some View {
         @Bindable var settings = model.settings
         NavigationStack {
-            Form {
+            StudyForm {
                 Section {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Sit at a table and play a training game at your level, with a coach beside you who checks everything with Stockfish.")
@@ -169,12 +194,36 @@ private struct CoachTab: View {
 
     var body: some View {
         @Bindable var settings = model.settings
+        let mode = settings.coachMode
+        let usesOpenAIVoice = mode == .live || (mode == .claude && settings.claudeReadsWithOpenAIVoice && hasOpenAIKey)
         NavigationStack {
-            Form {
-                CoachMemorySection()
+            StudyForm {
                 Section {
-                    Toggle("Talk with the coach", isOn: $settings.useRealtimeVoice)
-                    if settings.useRealtimeVoice {
+                    Picker("Coach", selection: model.coachModeBinding) {
+                        ForEach(CoachMode.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                } footer: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(mode.summary)
+                        if mode != .builtIn, !hasOpenAIKey {
+                            Text(mode == .live ? "Needs an OpenAI key, under Accounts below." : "Without an OpenAI key, the system voice reads it.")
+                                .foregroundStyle(.orange)
+                        }
+                        if mode == .live, let problem = model.coach.conversation.lastError {
+                            Text("Last problem: \(problem)").foregroundStyle(.orange)
+                        }
+                    }
+                }
+
+                Section("How the coach talks") {
+                    Picker("How often", selection: $settings.verbosity) {
+                        Text("Only serious mistakes").tag(Verbosity.quiet)
+                        Text("Important moments").tag(Verbosity.normal)
+                        Text("More often").tag(Verbosity.chatty)
+                    }
+                    Toggle("Light up the pieces the coach talks about", isOn: $settings.coachArrows)
+                    if mode == .live {
                         Picker("Coaching style", selection: $settings.coachStyle) {
                             ForEach(PromptBuilder.CoachStyle.allCases, id: \.self) { Text($0.title).tag($0) }
                         }
@@ -184,14 +233,72 @@ private struct CoachTab: View {
                         Picker("Thinks out loud before moving", selection: $settings.thinkAloud) {
                             ForEach(ThinkAloud.allCases) { Text($0.title).tag($0) }
                         }
+                        Toggle(isOn: Binding(
+                            get: { settings.realtimeModel == RealtimeModels.full },
+                            set: { settings.realtimeModel = $0 ? RealtimeModels.full : RealtimeModels.mini }
+                        )) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Stronger voice model")
+                                Text("Follows the coaching rules more reliably and explains better, at about three times the cost.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .onChange(of: settings.realtimeModel) {
+                            Task { await model.restartConversation() }
+                        }
+                    }
+                    if mode == .builtIn {
+                        Picker("Explanations by", selection: $settings.brain) {
+                            ForEach(BrainChoice.allCases) { Text($0.title).tag($0) }
+                        }
+                    }
+                }
+
+                Section {
+                    if mode == .claude {
+                        Toggle("Read aloud with the OpenAI voice", isOn: $settings.claudeReadsWithOpenAIVoice)
+                    }
+                    if usesOpenAIVoice {
                         Picker("Voice", selection: $settings.realtimeVoiceName) {
                             ForEach(CoachSettings.realtimeVoices, id: \.self) { Text(CoachSettings.voiceDescription($0)).tag($0) }
                         }
                         .onChange(of: settings.realtimeVoiceName) {
                             Task { await model.restartConversation() }
                         }
+                    } else {
+                        Picker("Voice", selection: $settings.voiceIdentifier) {
+                            Text("Best available").tag(String?.none)
+                            ForEach(voices, id: \.identifier) { voice in
+                                Text("\(voice.name) (\(SystemCoachVoice.qualityLabel(voice)))").tag(Optional(voice.identifier))
+                            }
+                        }
+                        VStack(alignment: .leading) {
+                            Text("Speaking rate")
+                            Slider(value: $settings.speechRate, in: 0.35...0.6)
+                        }
+                        Button("Use my Personal Voice") {
+                            Task {
+                                _ = await SystemCoachVoice.requestPersonalVoice()
+                                voices = SystemCoachVoice.availableVoices()
+                            }
+                        }
+                    }
+                    Button("Test the voice", systemImage: "speaker.wave.2") {
+                        model.coach.voice.voiceIdentifier = settings.voiceIdentifier
+                        model.coach.voice.rate = settings.speechRate
+                        Task { await model.coach.speakSample("Before you let go of a piece, check what it leaves undefended.") }
+                    }
+                } header: {
+                    Text("Voice")
+                }
+
+                CoachMemorySection()
+
+                Section {
+                    DisclosureGroup("Accounts and connection") {
                         if hasOpenAIKey {
-                            LabeledContent("OpenAI API key", value: RealtimeConversation.savedKeyDescription ?? "Saved")
+                            LabeledContent("OpenAI key", value: RealtimeConversation.savedKeyDescription ?? "Saved")
                             Button("Remove OpenAI key", role: .destructive) {
                                 KeychainStore.delete(KeychainStore.openAIAccount)
                                 hasOpenAIKey = false
@@ -205,131 +312,60 @@ private struct CoachTab: View {
                             }
                             .disabled(openAIKeyDraft.isEmpty)
                         }
-                        Toggle(isOn: Binding(
-                            get: { settings.realtimeModel == RealtimeModels.full },
-                            set: { settings.realtimeModel = $0 ? RealtimeModels.full : RealtimeModels.mini }
-                        )) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Stronger voice model")
-                                Text("Follows the coaching rules more reliably and explains better, at about three times the cost of the standard model.")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                        Picker("Claude through", selection: $settings.claudeEndpoint) {
+                            Text("GenAIBridge in this app").tag(ClaudeClient.genAIBridgeInApp)
+                            Text("GenAIBridge app on this device").tag(ClaudeClient.genAIBridgeEndpoint)
+                            Text("Anthropic API").tag(ClaudeClient.anthropicEndpoint)
+                            if ![ClaudeClient.genAIBridgeInApp, ClaudeClient.genAIBridgeEndpoint, ClaudeClient.anthropicEndpoint].contains(settings.claudeEndpoint) {
+                                Text("Custom").tag(settings.claudeEndpoint)
                             }
                         }
-                        .onChange(of: settings.realtimeModel) {
-                            Task { await model.restartConversation() }
+                        if settings.claudeEndpoint == ClaudeClient.anthropicEndpoint || hasAPIKey {
+                            if hasAPIKey {
+                                LabeledContent("Anthropic key", value: "Saved")
+                                Button("Remove Anthropic key", role: .destructive) {
+                                    KeychainStore.delete(KeychainStore.anthropicAccount)
+                                    hasAPIKey = false
+                                }
+                            } else {
+                                SecureField("Anthropic API key", text: $apiKeyDraft)
+                                    .textContentType(.password)
+                                Button("Save Anthropic key") {
+                                    hasAPIKey = KeychainStore.save(apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines), for: KeychainStore.anthropicAccount)
+                                    apiKeyDraft = ""
+                                }
+                                .disabled(apiKeyDraft.isEmpty)
+                            }
                         }
-                        DisclosureGroup("Advanced") {
-                            TextField("Realtime model", text: $settings.realtimeModel)
-                                .autocorrectionDisabled()
-                                .textInputAutocapitalization(.never)
+                        if settings.claudeEndpoint != ClaudeClient.genAIBridgeInApp, settings.claudeEndpoint != ClaudeClient.anthropicEndpoint {
+                            if hasGatewayToken {
+                                LabeledContent("Gateway token", value: "Saved")
+                                Button("Remove token", role: .destructive) {
+                                    KeychainStore.delete(KeychainStore.claudeGatewayAccount)
+                                    hasGatewayToken = false
+                                }
+                            } else {
+                                SecureField("Gateway token (optional)", text: $gatewayTokenDraft)
+                                    .textContentType(.password)
+                                Button("Save token") {
+                                    hasGatewayToken = KeychainStore.save(gatewayTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines), for: KeychainStore.claudeGatewayAccount)
+                                    gatewayTokenDraft = ""
+                                }
+                                .disabled(gatewayTokenDraft.isEmpty)
+                            }
                         }
+                        TextField("Claude endpoint", text: $settings.claudeEndpoint)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                        TextField("Claude model", text: $settings.claudeModel)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                        TextField("Live voice model", text: $settings.realtimeModel)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
                     }
-                } header: {
-                    Text("Live conversation")
                 } footer: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Just talk while the board is open: ask why a move is good, what your opponent wants, or what you should have played. The coach checks with Stockfish before answering, shows moves on the board, and can be interrupted. Your microphone is only streamed while you speak. A new voice takes effect right away.")
-                        if let problem = model.coach.conversation.lastError {
-                            Text("Last problem: \(problem)").foregroundStyle(.orange)
-                        }
-                    }
-                }
-
-                Section("Coaching") {
-                    Picker("How often the coach speaks", selection: $settings.verbosity) {
-                        Text("Only serious mistakes").tag(Verbosity.quiet)
-                        Text("Important moments").tag(Verbosity.normal)
-                        Text("More often").tag(Verbosity.chatty)
-                    }
-                    Toggle("Light up the pieces the coach talks about", isOn: $settings.coachArrows)
-                }
-
-                Section {
-                    Picker("Explanations by", selection: $settings.brain) {
-                        ForEach(BrainChoice.allCases) { Text($0.title).tag($0) }
-                    }
-                    if hasAPIKey {
-                        LabeledContent("Anthropic API key", value: "Saved")
-                        Button("Remove key", role: .destructive) {
-                            KeychainStore.delete(KeychainStore.anthropicAccount)
-                            hasAPIKey = false
-                        }
-                    } else {
-                        SecureField("Anthropic API key", text: $apiKeyDraft)
-                            .textContentType(.password)
-                        Button("Save key") {
-                            hasAPIKey = KeychainStore.save(apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines), for: KeychainStore.anthropicAccount)
-                            apiKeyDraft = ""
-                        }
-                        .disabled(apiKeyDraft.isEmpty)
-                    }
-                    TextField("Claude model", text: $settings.claudeModel)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                    Picker("System voice", selection: $settings.voiceIdentifier) {
-                        Text("Best available").tag(String?.none)
-                        ForEach(voices, id: \.identifier) { voice in
-                            Text("\(voice.name) (\(SystemCoachVoice.qualityLabel(voice)))").tag(Optional(voice.identifier))
-                        }
-                    }
-                    VStack(alignment: .leading) {
-                        Text("Speaking rate")
-                        Slider(value: $settings.speechRate, in: 0.35...0.6)
-                    }
-                    Button("Use my Personal Voice") {
-                        Task {
-                            _ = await SystemCoachVoice.requestPersonalVoice()
-                            voices = SystemCoachVoice.availableVoices()
-                        }
-                    }
-                } header: {
-                    Text("When not talking live")
-                } footer: {
-                    Text("Used when live conversation is off or unavailable. Automatic uses Claude when a key is saved, otherwise the built-in coach; either way the coach only says what the engine has checked.")
-                }
-
-                Section {
-                    Toggle("Claude is the coach", isOn: $settings.claudeChoosesMoves)
-                        .onChange(of: settings.claudeChoosesMoves) {
-                            Task { await model.restartConversation() }
-                        }
-                    Toggle("Read aloud with the OpenAI voice", isOn: $settings.claudeReadsWithOpenAIVoice)
-                    TextField("Claude endpoint", text: $settings.claudeEndpoint)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                    HStack {
-                        Button("GenAIBridge in this app") { settings.claudeEndpoint = ClaudeClient.genAIBridgeInApp }
-                        Button("Use GenAIBridge") { settings.claudeEndpoint = ClaudeClient.genAIBridgeEndpoint }
-                        Button("Use Anthropic API") { settings.claudeEndpoint = ClaudeClient.anthropicEndpoint }
-                    }
-                    if hasGatewayToken {
-                        LabeledContent("Gateway token", value: "Saved")
-                        Button("Remove token", role: .destructive) {
-                            KeychainStore.delete(KeychainStore.claudeGatewayAccount)
-                            hasGatewayToken = false
-                        }
-                    } else {
-                        SecureField("Gateway token (instead of an API key)", text: $gatewayTokenDraft)
-                            .textContentType(.password)
-                        Button("Save token") {
-                            hasGatewayToken = KeychainStore.save(gatewayTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines), for: KeychainStore.claudeGatewayAccount)
-                            gatewayTokenDraft = ""
-                        }
-                        .disabled(gatewayTokenDraft.isEmpty)
-                    }
-                } header: {
-                    Text("Claude as the opponent")
-                } footer: {
-                    Text("Claude writes everything the coach says and the system voice reads it; the live voice is off. Stockfish proposes its five best moves; Claude picks one that suits you and says why before playing it. It uses the Claude model above. GenAIBridge, Apple's internal gateway to Floodgate, needs no key when it runs on this device; the Anthropic API uses the key above. If Claude is unavailable, the engine chooses as before.")
-                }
-
-                Section {
-                    Button("Test the voice", systemImage: "speaker.wave.2") {
-                        model.coach.voice.voiceIdentifier = settings.voiceIdentifier
-                        model.coach.voice.rate = settings.speechRate
-                        Task { await model.coach.speakSample("Knight to f3. Before you let go of a piece, check what it leaves undefended.") }
-                    }
+                    Text("GenAIBridge in this app reaches Claude through Floodgate with your AppleConnect sign-in and needs no key. The OpenAI key is used for the live voice and for reading Claude's words aloud. If Claude is unavailable, the engine chooses the coach's moves and the built-in coach speaks.")
                 }
             }
             .navigationTitle("Coach")
@@ -344,7 +380,7 @@ private struct BoardTab: View {
     var body: some View {
         @Bindable var settings = model.settings
         NavigationStack {
-            Form {
+            StudyForm {
                 Section {
                     Toggle("Show square names", isOn: $settings.teachNotation)
                     Toggle("Highlight the last move", isOn: $settings.highlightLastMove)
@@ -416,7 +452,7 @@ private struct HistoryTab: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            StudyForm {
                 Section {
                     if model.reviews.isEmpty {
                         Text("Your moves will be rated here as you play.").foregroundStyle(.secondary)

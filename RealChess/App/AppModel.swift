@@ -1942,8 +1942,26 @@ final class AppModel {
         }
         guard let analysis = await analysis(of: game.fen, multiPV: 5) else { return nil }
         if case .mate(let moves)? = analysis.best?.score, moves > 0, moves <= 3 { return nil }
-        let candidates = CoachMoveChoice.candidates(from: analysis, student: game.playerSide)
-        guard candidates.count > 1 else { return nil }
+        // The rating-limited engine sets the strength: Claude chooses among moves about as strong as its move, so it
+        // plays at the student's level instead of picking Stockfish's best every time.
+        var pool = analysis.lines
+        if opponentElo != nil, let levelMove = await engine.chooseMove(fen: game.fen, elo: opponentElo, movetimeMs: opponentThinkTime) {
+            var levelScore = pool.first { $0.moves.first == levelMove }.map { GameStanding.centipawns($0.score) }
+            if levelScore == nil, let after = fenAfter(levelMove, from: game.fen), let reply = await self.analysis(of: after, multiPV: 1)?.best {
+                let score = reply.score.negated
+                pool.append(EngineLine(rank: pool.count + 1, depth: reply.depth, score: score, moves: [levelMove] + reply.moves))
+                levelScore = GameStanding.centipawns(score)
+            }
+            if let levelScore {
+                pool = pool.filter { line in
+                    let value = GameStanding.centipawns(line.score)
+                    return line.moves.first == levelMove || (value <= levelScore + 60 && value >= levelScore - 150)
+                }
+                gameLog.append("Claude: \(pool.count) candidates near the level move \(levelMove)")
+            }
+        }
+        let candidates = CoachMoveChoice.candidates(from: EngineAnalysis(fen: analysis.fen, lines: pool), student: game.playerSide)
+        guard !candidates.isEmpty else { return nil }
         let message = CoachMoveChoice.message(notes: PerspectiveRewriter.labeled(gameNotesText(), coach: game.playerSide.opponent),
                                               candidates: candidates, studentRating: library.latestChessComRating ?? settings.adaptiveRating,
                                               theme: activeLesson?.trainerTheme)
@@ -2445,6 +2463,19 @@ final class AppModel {
         return snapshot.squares(of: snapshot.sideToMove).flatMap { square in
             scratch.legalTargets(from: square).compactMap { SANFormatter.san(for: Squares.name(square) + Squares.name($0), from: fen) }
         }
+    }
+
+    /// Switches who coaches and reconnects the live voice to match.
+    func setCoachMode(_ mode: CoachMode) {
+        guard settings.coachMode != mode else { return }
+        settings.coachMode = mode
+        gameLog.append("Coach mode: \(mode.title)")
+        Task { await restartConversation() }
+    }
+
+    /// A binding for the coach mode pickers.
+    var coachModeBinding: Binding<CoachMode> {
+        Binding(get: { self.settings.coachMode }, set: { self.setCoachMode($0) })
     }
 
     /// Reconnects so a new voice or model takes effect now; a session's voice can't change once it has spoken.

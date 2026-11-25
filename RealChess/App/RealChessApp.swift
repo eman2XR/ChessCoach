@@ -25,6 +25,8 @@ struct RealChessApp: App {
             MainWindowView()
                 .environment(model)
         }
+        // The window draws its own walnut instead of the system glass.
+        .windowStyle(.plain)
         .defaultSize(width: 760, height: 820)
         // Reopened from the board's Menu button, the window stands beside the board instead of over it.
         .defaultWindowPlacement { _, context in

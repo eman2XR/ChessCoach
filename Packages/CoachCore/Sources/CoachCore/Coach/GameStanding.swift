@@ -4,7 +4,7 @@ import Foundation
 /// lost position, no cheer when the student has just been mated.
 public enum GameStanding {
     /// The evaluation from the student's side, in centipawns; a forced mate counts as decisive.
-    static func centipawns(_ score: EngineScore) -> Int {
+    public static func centipawns(_ score: EngineScore) -> Int {
         switch score {
         case .centipawns(let value): value
         case .mate(let moves): moves > 0 ? 10_000 : -10_000

@@ -4,6 +4,31 @@ import Observation
 import Security
 
 /// Which language model writes the coach's words.
+/// Who does the coaching: Claude writing every word, OpenAI's live voice model, or the app's own coach.
+enum CoachMode: String, CaseIterable, Identifiable {
+    case claude
+    case live
+    case builtIn
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .claude: "Claude"
+        case .live: "Live voice"
+        case .builtIn: "Built-in"
+        }
+    }
+
+    var summary: String {
+        switch self {
+        case .claude: "Claude plays the coach's moves at your level, picking from Stockfish's best moves, and writes everything the coach says. Tap the mic to ask it a question."
+        case .live: "Talk with the coach while the board is open: ask why a move is good or what your opponent wants. It checks with Stockfish before answering and can be interrupted. Your microphone is only streamed while you speak."
+        case .builtIn: "Short spoken comments checked by Stockfish, with no account needed."
+        }
+    }
+}
+
 enum BrainChoice: String, CaseIterable, Identifiable {
     case automatic
     case claude
@@ -151,6 +176,14 @@ final class CoachSettings {
     /// The live voice runs only when it is turned on and Claude isn't the coach: with Claude, Claude writes every
     /// word and the system voice speaks it.
     var liveVoiceActive: Bool { useRealtimeVoice && !claudeChoosesMoves }
+    /// Who coaches, as one choice: it is stored as the two switches above, which the rest of the app reads.
+    var coachMode: CoachMode {
+        get { claudeChoosesMoves ? .claude : useRealtimeVoice ? .live : .builtIn }
+        set {
+            claudeChoosesMoves = newValue == .claude
+            if newValue != .claude { useRealtimeVoice = newValue == .live }
+        }
+    }
     /// With Claude as the coach, its words are read by OpenAI's text-to-speech voice instead of the system voice.
     var claudeReadsWithOpenAIVoice: Bool { didSet { defaults.set(claudeReadsWithOpenAIVoice, forKey: Keys.claudeReadsWithOpenAIVoice) } }
     /// Where Claude's Messages API is reached: Anthropic's API, or a gateway that speaks the same API.

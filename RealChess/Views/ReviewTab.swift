@@ -8,7 +8,7 @@ struct ReviewTab: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            StudyForm {
                 UpNextSection(openBoard: openBoard)
                 DailyLessonSection(openBoard: openBoard)
                 trainingPlan
@@ -292,7 +292,7 @@ private struct GameReviewView: View {
     }
 
     var body: some View {
-        Form {
+        StudyForm {
             Section {
                 LabeledContent("Result", value: record.result.rawValue.capitalized)
                 LabeledContent("You played", value: record.playerSide.rawValue.capitalized)

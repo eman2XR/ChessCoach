@@ -60,15 +60,12 @@ struct MoveReviewCard: View {
                 if !held { QualityBadge(quality: review.quality) }
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(byCoach ? "Coach" : "You") played \(review.san)")
-                        .font(.callout.weight(.semibold))
-                    Text(held ? "Rated after your reply" : review.rankDescription)
+                        .font(Theme.serif(.callout, weight: .semibold))
+                    Text(([held ? "Rated after your reply" : review.rankDescription] + [chooser].compactMap { $0 }).joined(separator: " · "))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
-                    if let chooser {
-                        Text(chooser)
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-                    }
+                        .foregroundStyle(Theme.cream.opacity(0.65))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
                 }
                 Spacer()
                 if let showsCoach {
@@ -86,7 +83,9 @@ struct MoveReviewCard: View {
             }
             VStack(spacing: 2) {
                 if !held {
-                    ForEach(Array(review.options.enumerated()), id: \.offset) { index, option in
+                    // Four rows fit the card: the top choices, plus the move played when it isn't one of them.
+                    let shown = review.rank == nil ? 3 : 4
+                    ForEach(Array(review.options.prefix(max(shown, (review.rank ?? 0))).enumerated()), id: \.offset) { index, option in
                         row(rank: "\(index + 1)", san: option.san, uci: option.uci, score: playerSide(option.score),
                             highlight: option.isPlayed ? review.quality.color : nil)
                     }
@@ -95,11 +94,11 @@ struct MoveReviewCard: View {
                             highlight: review.quality.color)
                     }
                 }
-                Spacer(minLength: 0)
             }
         }
         .padding(10)
-        .background(.black.opacity(0.12), in: .rect(cornerRadius: 14))
+        .foregroundStyle(Theme.cream)
+        .feltTray()
     }
 
     /// Scores come from the side that moved; the coach's are turned around so they read from the player's side.
@@ -113,15 +112,18 @@ struct MoveReviewCard: View {
         } label: {
             HStack(spacing: 10) {
                 Text(rank)
-                    .font(.caption.weight(.bold))
-                    .frame(width: 34, height: 22)
-                    .background((highlight ?? .white).opacity(highlight == nil ? 0.12 : 0.35), in: .capsule)
+                    .font(.caption2.weight(.bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(width: 46, height: 22)
+                    .foregroundStyle(highlight == nil ? Theme.cream : Theme.walnutDeep)
+                    .background(highlight.map { AnyShapeStyle($0.opacity(0.9)) } ?? AnyShapeStyle(Theme.brass.opacity(0.22)), in: .capsule)
                 Text(san)
                     .font(.callout.monospaced().weight(.semibold))
                     .frame(width: 64, alignment: .leading)
                 Text(SpokenNotation.speak(san: san))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(Theme.serif(.caption).italic())
+                    .foregroundStyle(Theme.cream.opacity(0.65))
                     .lineLimit(1)
                 Spacer(minLength: 6)
                 WinningChanceBar(chance: WinProbability.forSideToMove(score))
@@ -156,7 +158,7 @@ struct WinningChanceBar: View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule().fill(.black.opacity(0.45))
-                Capsule().fill(.white.opacity(0.9))
+                Capsule().fill(Theme.cream.opacity(0.9))
                     .frame(width: proxy.size.width * min(1, max(0.04, chance / 100)))
             }
         }
