@@ -402,7 +402,7 @@ public struct BriefBuilder: Sendable {
             brief.topic = "praise:center"
         } else if moment.assessment?.quality == .best {
             // A strong move with no single headline reason still deserves to be noticed.
-            let lines = ["Good move. That's exactly what I'd have played.", "That's the move I was hoping you'd miss.",
+            let lines = ["Good move. That's exactly what I'd have played.", 
                          "Exactly right.", "Spot on.", "That's the move."]
             brief.facts.append(lines[(moment.moveNumber + Int(moment.fen.count)) % lines.count])
             brief.highlights = [refs.add(to, phrase: afterDescriber.piece(at: to), role: .idea)]

@@ -74,6 +74,9 @@ final class CoachSession {
     @ObservationIgnored var recentTips: () -> Set<String> = { [] }
     @ObservationIgnored var onTip: ((String) -> Void)?
     /// For a student past the beginner stage: opening basics (centre pawns, developing, castling) go without saying.
+    /// Set for the student's move after they asked for help: praise for it is left out.
+    @ObservationIgnored var suppressPraise = false
+
     /// The student's level and rating, which set what the coach talks about and how simply.
     @ObservationIgnored private(set) var playerLevel: PlayerLevel = .beginner
     @ObservationIgnored private(set) var playerRating = CoachSettings.beginnerRating
@@ -276,6 +279,12 @@ final class CoachSession {
                 lastHabit = (ply, habit)
             }
         }
+        // A move the coach just helped with gets no praise; other comments on it still come.
+        if moment.kind == .playerMove, suppressPraise, brief.topic?.hasPrefix("praise") == true {
+            suppressPraise = false
+            return
+        }
+        if moment.kind == .playerMove { suppressPraise = false }
         let decision = unprompted ? CoachPolicy(verbosity: settings.verbosity).decide(brief, memory: memory, ply: ply) : .speak
         guard decision != .silent else { return }
         if let topic = brief.topic, topic.hasPrefix("strategy") || topic.hasPrefix("principle") || topic == "hint" {

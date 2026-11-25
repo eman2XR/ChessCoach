@@ -613,8 +613,10 @@ final class BoardScene {
         if let fill = BoardShapes.arrowMesh(start: start, corner: corner, end: tip, shaftWidth: 0.010, headLength: 0.024, headWidth: 0.032) {
             var material = UnlitMaterial(color: color)
             material.blending = .transparent(opacity: .init(floatLiteral: opacity))
+            // The arrow ignores what's in front of it, so it shows through the pieces instead of behind them.
+            material.readsDepth = false
             let model = ModelEntity(mesh: fill, materials: [material])
-            // Drawn in front of the pieces, so an arrow is never hidden behind one.
+            // Drawn after the pieces, so it is painted over them.
             model.components.set(ModelSortGroupComponent(group: .planarUIAlwaysInFront, order: 1))
             arrow.addChild(model)
         }

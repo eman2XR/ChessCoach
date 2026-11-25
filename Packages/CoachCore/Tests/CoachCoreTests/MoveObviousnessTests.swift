@@ -79,3 +79,9 @@ struct PinnedAttackerTests {
         #expect(snapshot.legalAttackers(of: h6, by: .black) == [try #require(Squares.parse("g7"))])
     }
 }
+
+struct PromotionObviousnessTests {
+    @Test func promotingAPawnIsObvious() {
+        #expect(MoveObviousness.isObvious(fenBefore: "8/4P1k1/8/8/8/8/6K1/8 w - - 0 1", uci: "e7e8q", positionBeforeOpponent: nil))
+    }
+}

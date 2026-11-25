@@ -17,6 +17,8 @@ public enum MoveObviousness {
            let earlier = positionBeforeOpponent.flatMap({ Snapshot(fen: $0) }), let was = earlier[to], was.side == side {
             return true
         }
+        // Making a queen: every player sees a pawn about to promote.
+        if mover.kind == .pawn, uci.count == 5 || Squares.rank(to) == 0 || Squares.rank(to) == 7 { return true }
         // Moving a piece that was in danger out of the way, without capturing anything.
         if before[to] == nil, mover.kind != .pawn, TacticsDetector.loosePieces(of: side, in: before).contains(from) {
             return true

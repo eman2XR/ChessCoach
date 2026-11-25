@@ -181,6 +181,12 @@ final class AppModel {
     @ObservationIgnored private let logger = Logger(subsystem: "com.emanuelapple.RealChess", category: "App")
     @ObservationIgnored let gameLog = GameLog()
     @ObservationIgnored private var lessonAttempts = 0
+    /// Whether the coach helped with the current lesson position: a hint, an answer to a question, or the answer
+    /// shown. Then finding the move isn't praised as the student's own.
+    @ObservationIgnored private var lessonHelped = false
+    /// Whether the student asked for a hint or a question during this turn of a game; then the move they play
+    /// isn't praised.
+    @ObservationIgnored private var helpedThisTurn = false
     @ObservationIgnored private var lessonLineIndex = 0
     /// Moves left to mate in a checkmate puzzle.
     @ObservationIgnored private var lessonMatesLeft = 0
@@ -241,8 +247,12 @@ final class AppModel {
 
     var canPlayerMove: Bool { !isBusy && !isReplaying && !isPreviewing && welcomeStep == nil && game.isPlayerTurn }
 
-    /// A game with moves on the board, not finished and not a lesson.
-    var gameInProgress: Bool { activeLesson == nil && game.outcome == nil && game.moves.count >= 2 }
+    @ObservationIgnored private var startingGame = false
+
+    /// A game with moves on the board and not finished, including a practice game from a lesson.
+    var gameInProgress: Bool {
+        (activeLesson == nil || activeLesson?.kind == .themedGame) && game.outcome == nil && game.moves.count >= 2
+    }
 
     var canTakeBack: Bool { !isBusy && !isReplaying && game.isPlayerTurn && game.moves.count >= 2 }
 
@@ -461,6 +471,10 @@ final class AppModel {
     // MARK: Game flow
 
     func startNewGame() async {
+        // A second tap while a game is starting doesn't start another.
+        guard !startingGame else { return }
+        startingGame = true
+        defer { startingGame = false }
         if welcomeStep != nil { finishWelcome() }
         pausedLesson = nil
         if activeLesson?.kind != .themedGame {
@@ -555,6 +569,9 @@ final class AppModel {
             if let started = turnStartedAt { thinkTimes[game.moves.count] = Date.now.timeIntervalSince(started) }
             turnStartedAt = nil
             record(applied, by: "Player")
+            // Help asked for this turn means the move isn't praised as the student's own find.
+            coach.suppressPraise = helpedThisTurn
+            helpedThisTurn = false
             let drift = await boardScene.apply(applied, settling: true, placement: game.placement)
             reportDrift(drift, after: "the player's move")
             boardScene.showLastMove(settings.highlightLastMove ? applied : nil)
@@ -638,6 +655,9 @@ final class AppModel {
 
     private func opponentTurn(precomputed: String?) async {
         isBusy = true
+        // A new game or lesson may start while the move is being chosen; then this move belongs to the old one.
+        let epoch = coach.epoch
+        let fenAtStart = game.fen
         var uci = precomputed
         var gift = false
         var trained = false
@@ -687,8 +707,10 @@ final class AppModel {
         }
         var thoughtAloud = false
         if let say = claudeSay {
-            // Claude's own reason for the move it chose, said before it is played.
-            await coach.say(say, source: "Claude")
+            // Claude's own reason for the move it chose: the move is played as the coach starts to speak, rather
+            // than after the whole explanation.
+            Task { await coach.say(say, source: "Claude") }
+            try? await Task.sleep(for: .milliseconds(700))
             thoughtAloud = true
             lastThinkAloudPly = game.moves.count
         } else if let uci, !gift, coach.conversationOn, playingBest || shouldThinkAloud(about: uci) {
@@ -699,6 +721,10 @@ final class AppModel {
         }
         skipNextOpponentComment = thoughtAloud
         leftChanceOnPurpose = gift
+        guard coach.epoch == epoch, game.fen == fenAtStart else {
+            gameLog.append("Dropped a coach move chosen for a game that has since been replaced")
+            return
+        }
         guard let uci, let applied = game.play(uci: uci) else {
             logger.error("The engine's move \(uci ?? "none", privacy: .public) was rejected in \(self.game.fen, privacy: .public)")
             gameLog.append("The engine's move \(uci ?? "none") was rejected in \(game.fen)")
@@ -1062,6 +1088,12 @@ final class AppModel {
     /// The coach's rating as it is shown and said: to the nearest 50, since it moves after every game anyway.
     static func shownRating(_ rating: Int) -> Int {
         Int((Double(rating) / 50).rounded()) * 50
+    }
+
+    /// Notes that the coach helped: in a lesson the position no longer counts as found alone, and in a game the
+    /// next move isn't praised.
+    private func noteHelp() {
+        if activeLesson != nil { lessonHelped = true } else { helpedThisTurn = true }
     }
 
     /// The student's own rating as best known: chess.com's, otherwise the level the coach plays at.
@@ -1496,6 +1528,7 @@ final class AppModel {
             gameSaved = true
             activeLesson = lesson
             lessonAttempts = 0
+            lessonHelped = false
             lessonLineIndex = 0
             lessonMatesLeft = lesson.mateIn ?? 0
             lessonLineStep = 0
@@ -1635,7 +1668,7 @@ final class AppModel {
             return
         }
         if verdict == .solved {
-            let firstTry = lessonPhase == .solving && lessonAttempts == 0
+            let firstTry = lessonPhase == .solving && lessonAttempts == 0 && !lessonHelped
             if lessonPhase != .revealed {
                 notebookStore.update { $0.record(lesson, firstTry: firstTry, revealed: false) }
             }
@@ -1798,7 +1831,9 @@ final class AppModel {
         if let explanation = lesson.explanation, !explanation.isEmpty {
             parts.append("The lesson's own checked explanation, for reference: " + PerspectiveRewriter.labeled(explanation, coach: coach))
         }
-        parts.append(firstTry ? "They found it on the first try." : "They found it after a wrong try or a hint.")
+        parts.append(firstTry
+            ? "They found it on the first try, on their own."
+            : "They got there with help: a wrong try first, or a hint or explanation from you. Don't praise it as their own find or call it a first try; acknowledge it plainly and explain why it works.")
         parts.append(self.coach.claudeCues())
         let schema: [String: Any] = ["type": "object", "properties": ["say": ["type": "string"]], "required": ["say"], "additionalProperties": false]
         self.coach.isThinking = true
@@ -2009,6 +2044,7 @@ final class AppModel {
 
     /// Shows and says the solution of the current drill.
     func revealLessonAnswer() async {
+        lessonHelped = true
         await CoachSession.$context.withValue(coach.epoch) {
             guard let lesson = activeLesson, let answer = currentLessonAnswer else { return }
             if lessonPhase == .solving {
@@ -2161,8 +2197,35 @@ final class AppModel {
         do {
             try await coach.listener.start()
             isAskingCoach = true
+            Task { await sendQuestionWhenQuiet() }
         } catch {
             statusMessage = error.localizedDescription
+        }
+    }
+
+    /// Sends the question by itself once the student stops talking: after a short pause in what's being heard, or
+    /// gives up quietly if nothing is said at all. Tapping Send still works at any time.
+    private func sendQuestionWhenQuiet() async {
+        let started = Date.now
+        var lastText = ""
+        var lastChange = Date.now
+        while isAskingCoach {
+            try? await Task.sleep(for: .milliseconds(250))
+            let text = coach.listener.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+            if text != lastText {
+                lastText = text
+                lastChange = .now
+            }
+            let quiet = Date.now.timeIntervalSince(lastChange)
+            if !text.isEmpty, quiet >= 1.8 {
+                await finishQuestion()
+                return
+            }
+            if text.isEmpty, Date.now.timeIntervalSince(started) >= 10 {
+                // Nothing was said: stop listening without asking anything.
+                await finishQuestion()
+                return
+            }
         }
     }
 
@@ -2173,6 +2236,7 @@ final class AppModel {
             isAskingCoach = false
             let question = await coach.listener.stop().trimmingCharacters(in: .whitespacesAndNewlines)
             guard !question.isEmpty else { return }
+            noteHelp()
             gameLog.append("Coach (You): \(question)")
             guard let client = ClaudeClient.saved(endpoint: settings.claudeEndpoint, model: settings.claudeModel) else { return }
             let lines = await analysis(of: game.fen, multiPV: 3)?.lines ?? []
@@ -3035,6 +3099,7 @@ final class AppModel {
     // MARK: Coach requests
 
     func requestHint() async {
+        noteHelp()
         await CoachSession.$context.withValue(coach.epoch) {
             guard canPlayerMove else { return }
             if isSolvingPuzzle, let hint = await nextPuzzleHint() {
