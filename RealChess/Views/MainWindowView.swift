@@ -290,7 +290,10 @@ private struct CoachTab: View {
                 }
 
                 Section {
-                    Toggle("Claude chooses the coach's moves", isOn: $settings.claudeChoosesMoves)
+                    Toggle("Claude is the coach", isOn: $settings.claudeChoosesMoves)
+                        .onChange(of: settings.claudeChoosesMoves) {
+                            Task { await model.restartConversation() }
+                        }
                     TextField("Claude endpoint", text: $settings.claudeEndpoint)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
@@ -317,7 +320,7 @@ private struct CoachTab: View {
                 } header: {
                     Text("Claude as the opponent")
                 } footer: {
-                    Text("Stockfish proposes its five best moves; Claude picks one that suits you and says why before playing it. It uses the Claude model above. GenAIBridge, Apple's internal gateway to Floodgate, needs no key when it runs on this device; the Anthropic API uses the key above. If Claude is unavailable, the engine chooses as before.")
+                    Text("Claude writes everything the coach says and the system voice reads it; the live voice is off. Stockfish proposes its five best moves; Claude picks one that suits you and says why before playing it. It uses the Claude model above. GenAIBridge, Apple's internal gateway to Floodgate, needs no key when it runs on this device; the Anthropic API uses the key above. If Claude is unavailable, the engine chooses as before.")
                 }
 
                 Section {

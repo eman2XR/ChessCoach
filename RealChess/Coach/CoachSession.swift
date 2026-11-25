@@ -120,7 +120,7 @@ final class CoachSession {
     }
 
     /// True when the live conversation carries the coach's voice.
-    var conversationOn: Bool { settings.useRealtimeVoice && conversation.isConnected }
+    var conversationOn: Bool { settings.liveVoiceActive && conversation.isConnected }
 
     var recentTexts: [String] { lines.suffix(3).map(\.text) }
 
@@ -159,7 +159,7 @@ final class CoachSession {
     /// Gives a live conversation that is still connecting a few seconds, so the system voice doesn't start a line
     /// that the conversation's audio setup would then cut off.
     private func waitForConversation() async {
-        guard settings.useRealtimeVoice else { return }
+        guard settings.liveVoiceActive else { return }
         let deadline = ContinuousClock.now + .seconds(6)
         while conversation.state == .connecting, ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(150))
@@ -306,9 +306,12 @@ final class CoachSession {
     }
 
     private func brains() -> [any CoachBrain] {
-        let claude: (any CoachBrain)? = KeychainStore.read(KeychainStore.anthropicAccount).map {
-            ClaudeBrain(apiKey: $0, model: settings.claudeModel)
+        // Claude through the same endpoint as the coach's moves: GenAIBridge in this app, or the Anthropic API.
+        let claude: (any CoachBrain)? = ClaudeClient.saved(endpoint: settings.claudeEndpoint, model: settings.claudeModel).map {
+            ClaudeBrain(client: $0)
         }
+        // With Claude as the coach, Claude writes the words whatever the brain setting says.
+        if settings.claudeChoosesMoves { return [claude].compactMap { $0 } }
         switch settings.brain {
         case .automatic, .claude:
             return [claude].compactMap { $0 }

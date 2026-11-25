@@ -2317,7 +2317,7 @@ final class AppModel {
 
     /// Starts the live conversation when the realtime voice is on and a key is saved.
     func startConversationIfEnabled() async {
-        guard settings.useRealtimeVoice, RealtimeConversation.hasKey else { return }
+        guard settings.liveVoiceActive, RealtimeConversation.hasKey else { return }
         let conversation = coach.conversation
         conversation.model = settings.realtimeModel
         conversation.voiceName = settings.realtimeVoiceName

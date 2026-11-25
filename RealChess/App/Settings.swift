@@ -147,6 +147,9 @@ final class CoachSettings {
     var realtimeModel: String { didSet { defaults.set(realtimeModel, forKey: Keys.realtimeModel) } }
     /// Claude picks the coach's moves from Stockfish's candidates and says why, instead of the engine choosing alone.
     var claudeChoosesMoves: Bool { didSet { defaults.set(claudeChoosesMoves, forKey: Keys.claudeChoosesMoves) } }
+    /// The live voice runs only when it is turned on and Claude isn't the coach: with Claude, Claude writes every
+    /// word and the system voice speaks it.
+    var liveVoiceActive: Bool { useRealtimeVoice && !claudeChoosesMoves }
     /// Where Claude's Messages API is reached: Anthropic's API, or a gateway that speaks the same API.
     var claudeEndpoint: String { didSet { defaults.set(claudeEndpoint, forKey: Keys.claudeEndpoint) } }
     var coachStyle: PromptBuilder.CoachStyle { didSet { defaults.set(coachStyle.rawValue, forKey: Keys.coachStyle) } }
