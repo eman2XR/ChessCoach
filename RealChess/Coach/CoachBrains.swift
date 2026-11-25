@@ -11,12 +11,21 @@ protocol CoachBrain: Sendable {
 /// Claude writes the coach's words for a brief, through the shared Claude client and its endpoint.
 struct ClaudeBrain: CoachBrain {
     let client: ClaudeClient
+    /// The side the coach plays when the coach is also the opponent: the facts then name owners, and Claude
+    /// speaks of that side's pieces as its own.
+    var coach: Side?
 
     var name: String { "Claude" }
 
     func reply(to brief: CoachBrief) async throws -> CoachReply {
-        let text = try await client.structured(system: PromptBuilder.instructions(learningNotation: brief.notation),
-                                               message: PromptBuilder.userMessage(for: brief),
+        var system = PromptBuilder.instructions(learningNotation: brief.notation)
+        var message = PromptBuilder.userMessage(for: brief)
+        if let coach {
+            system += "\n\nYou are also the student's opponent: you play \(coach.rawValue). The facts name owners as \"the coach\" and \"the student\" only so you know whose piece is whose. The coach's pieces are yours: say \"my knight\". The student's are theirs: say \"your bishop\". Never call either side by its color or say \"the coach\" or \"the student\" out loud."
+            message = PerspectiveRewriter.labeled(message, coach: coach)
+        }
+        let text = try await client.structured(system: system,
+                                               message: message,
                                                schema: CoachReply.jsonSchema(refIDs: brief.refs.map(\.id)))
         return try JSONDecoder().decode(CoachReply.self, from: Data(text.utf8))
     }

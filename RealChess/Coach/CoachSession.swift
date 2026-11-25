@@ -205,6 +205,9 @@ final class CoachSession {
             noteAdvice(squares: squares, moves: moves, ply: ply)
         }
         brief.isReminder = decision == .remind
+        // With Claude as the coach, Claude already says why it plays a move when it's worth it, so the generic
+        // "what does my move want?" comment on its own moves is left out.
+        if settings.claudeChoosesMoves, brief.kind == .opponentMove, brief.topic?.hasPrefix("opponent_idea") == true { return }
 
         await waitForConversation()
         if conversationOn {
@@ -324,7 +327,7 @@ final class CoachSession {
     private func brains() -> [any CoachBrain] {
         // Claude through the same endpoint as the coach's moves: GenAIBridge in this app, or the Anthropic API.
         let claude: (any CoachBrain)? = ClaudeClient.saved(endpoint: settings.claudeEndpoint, model: settings.claudeModel).map {
-            ClaudeBrain(client: $0)
+            ClaudeBrain(client: $0, coach: settings.claudeChoosesMoves ? conversation.coachSide : nil)
         }
         // With Claude as the coach, Claude writes the words whatever the brain setting says.
         if settings.claudeChoosesMoves { return [claude].compactMap { $0 } }
