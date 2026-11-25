@@ -26,10 +26,17 @@ enum BoardShapes {
         for (index, to) in segmentEnds.enumerated() {
             let direction = simd_normalize(to - from)
             let side = SIMD2(-direction.y, direction.x) * (shaftWidth / 2)
-            // Inner segments run on past the corner by half a width so the bend has no notch.
-            let extended = index < segmentEnds.count - 1 ? to + direction * (shaftWidth / 2) : to
+            // An inner segment runs on past the corner by half a width, covering the bend; the next one starts where
+            // that cover ends, so no part of the arrow is drawn twice (overlaps flicker).
+            let isInner = index < segmentEnds.count - 1
+            let extended = isInner ? to + direction * (shaftWidth / 2) : to
             quad(from - side, from + side, extended + side, extended - side)
-            from = to
+            if isInner {
+                let next = simd_normalize(segmentEnds[index + 1] - to)
+                from = to + next * (shaftWidth / 2)
+            } else {
+                from = to
+            }
         }
 
         let side = SIMD2(-finalDirection.y, finalDirection.x) * (headWidth / 2)
