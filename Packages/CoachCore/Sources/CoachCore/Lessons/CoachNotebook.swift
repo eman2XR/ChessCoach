@@ -134,6 +134,18 @@ public struct CoachNotebook: Codable, Sendable {
     }
 
     /// Records a practice game as done today, so the same game isn't suggested again straight away.
+    /// Notes that a lesson or practice game was started, so it isn't offered again as if new. Once a day is enough.
+    public mutating func noteStarted(_ lesson: Lesson, at date: Date = .now, calendar: Calendar = .current) {
+        guard !attempts.contains(where: { $0.lessonID == lesson.id && calendar.isDate($0.date, inSameDayAs: date) }) else { return }
+        notePlayed(lesson, at: date)
+    }
+
+    /// Lessons and games done or started within the last `days` days.
+    public func lessonsDone(withinDays days: Int, before date: Date = .now) -> Set<String> {
+        let since = date.addingTimeInterval(-Double(days) * 86_400)
+        return Set(attempts.filter { $0.date >= since }.map(\.lessonID))
+    }
+
     public mutating func notePlayed(_ lesson: Lesson, at date: Date = .now) {
         attempts.append(Attempt(date: date, lessonID: lesson.id, theme: lesson.theme, fen: "", firstTry: true, revealed: false))
         if attempts.count > 400 { attempts.removeFirst(attempts.count - 400) }

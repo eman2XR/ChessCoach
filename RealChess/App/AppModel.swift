@@ -833,6 +833,8 @@ final class AppModel {
         let reason: String? = lesson.intro.contains(activity.reason) ? nil : activity.reason
         lesson.intro = [greeting, reason, lesson.intro].compactMap { $0 }.joined(separator: " ")
         gameLog.append("Starting \(activity.kind.rawValue): \(activity.title) (priority \(Int(activity.priority)))")
+        // Started counts as done for choosing what's next, so opening the app again doesn't bring it back.
+        notebookStore.update { $0.noteStarted(activity.lesson) }
         await startLesson(lesson)
     }
 
@@ -1239,6 +1241,12 @@ final class AppModel {
             }
             lessonPhase = .solved
             if !lesson.hasNextExample { finishLesson(lesson) }
+            // With Claude as the coach, Claude explains why the move works, from the lines on the board.
+            if settings.claudeChoosesMoves,
+               let text = await claudeExplainsSolution(found: uci, from: applied.fenBefore, lesson: lesson, firstTry: firstTry) {
+                Task { await coach.say(text, source: "Claude") }
+                return
+            }
             // The lesson is over: the closing words aren't awaited, so Next lesson and Play on work while the coach talks.
             if ["focus", "review", "revisit"].contains(lesson.category ?? ""), lesson.playedSAN != nil {
                 let text = await ownMistakeExplanation(found: uci, from: applied.fenBefore, lesson: lesson, firstTry: firstTry)
@@ -1306,6 +1314,50 @@ final class AppModel {
             return "\(phrase) goes to the \(Squares.fileName(Squares.file(to))) file."
         }
     }
+
+    /// Claude's explanation of a solved lesson position: what the right move does, from its line replayed on the
+    /// board, and what the move from the student's game allowed. Nil when Claude isn't available or fails.
+    private func claudeExplainsSolution(found uci: String, from fen: String, lesson: Lesson, firstTry: Bool) async -> String? {
+        guard let client = ClaudeClient.saved(endpoint: settings.claudeEndpoint, model: settings.claudeModel),
+              let foundSAN = SANFormatter.san(for: uci, from: fen) else { return nil }
+        let coach = game.playerSide.opponent
+        var parts = ["Board before the student's move: " + PerspectiveRewriter.labeled(boardText(fen), coach: coach),
+                     "The student found: \(foundSAN) (\(SpokenNotation.speak(san: foundSAN)))."]
+        if let after = fenAfter(uci, from: fen), let line = await analysis(of: after, multiPV: 1)?.best {
+            parts.append("What follows it, on the board: " + CoachMoveChoice.inWords([uci] + line.moves.prefix(5), from: fen, coach: coach).joined(separator: "; ")
+                         + ". Score after it: \(line.score.negated.shortDescription) for the student.")
+        }
+        if let played = lesson.playedSAN, let playedUCI = GameSession.uci(forSAN: played, from: fen), let after = fenAfter(playedUCI, from: fen),
+           let line = await analysis(of: after, multiPV: 1)?.best {
+            parts.append("In the student's real game they played \(played) (\(SpokenNotation.speak(san: played))) here. What it allowed, on the board: "
+                         + CoachMoveChoice.inWords([playedUCI] + line.moves.prefix(5), from: fen, coach: coach).joined(separator: "; ")
+                         + ". Score after it: \(line.score.negated.shortDescription) for the student.")
+        }
+        if let explanation = lesson.explanation, !explanation.isEmpty {
+            parts.append("The lesson's own checked explanation, for reference: " + PerspectiveRewriter.labeled(explanation, coach: coach))
+        }
+        parts.append(firstTry ? "They found it on the first try." : "They found it after a wrong try or a hint.")
+        let schema: [String: Any] = ["type": "object", "properties": ["say": ["type": "string"]], "required": ["say"], "additionalProperties": false]
+        do {
+            let text = try await client.structured(system: Self.solutionSystem, message: parts.joined(separator: "\n"), schema: schema)
+            struct Answer: Decodable { let say: String }
+            let say = try JSONDecoder().decode(Answer.self, from: Data(text.utf8)).say.trimmingCharacters(in: .whitespacesAndNewlines)
+            return say.isEmpty ? nil : say
+        } catch {
+            gameLog.append("Claude couldn't explain the solution (\(error.localizedDescription)); using the lesson's text")
+            return nil
+        }
+    }
+
+    static let solutionSystem = """
+    You are a chess coach. The student just solved a lesson position. In two or three short spoken sentences, say \
+    why their move works and, when their real game is given, what the move they played there allowed. Read the \
+    lines on the board move by move and say only what they show: what is attacked, taken, checked or won. Start \
+    with "Well found." on a first try, otherwise "That's it." The lines name owners as "the coach" and "the \
+    student" so you know whose piece is whose: speak to the student as "you", and of the opponent's pieces as "my" \
+    (you were their opponent in that game). Say moves in words, for example "knight to f5", never in notation, and \
+    don't mention Stockfish or the engine.
+    """
 
     /// For a position from the player's own game: what goes wrong after the move they played, what the move they
     /// found does instead, and the habit that would have caught it.

@@ -169,3 +169,26 @@ struct CoachMemoryTests {
         #expect(summary.contains("blitz"))
     }
 }
+
+@Suite("Not offering what's been done")
+struct NotRepeatingTests {
+    @Test func aStartedReplayIsNotOfferedAgain() throws {
+        var notebook = CoachNotebook()
+        notebook.reviewedGameIDs = ["g1"]
+        let inputs = Recommender.Inputs(records: [CoachMemoryTests.game()], notebook: notebook, focus: [], daily: [], curriculum: [],
+                                        completed: [], rating: 1140)
+        let replay = try #require(Recommender.activities(inputs).first { $0.kind == .game })
+        notebook.noteStarted(replay.lesson, at: Date.now.addingTimeInterval(-2 * 86_400))
+        let later = Recommender.Inputs(records: [CoachMemoryTests.game()], notebook: notebook, focus: [], daily: [], curriculum: [],
+                                       completed: [], rating: 1140)
+        #expect(!Recommender.activities(later).contains { $0.id == replay.id })
+    }
+
+    @Test func startingTwiceInADayIsNotedOnce() {
+        var notebook = CoachNotebook()
+        let lesson = CoachMemoryTests.lesson()
+        notebook.noteStarted(lesson)
+        notebook.noteStarted(lesson)
+        #expect(notebook.attempts.count == 1)
+    }
+}

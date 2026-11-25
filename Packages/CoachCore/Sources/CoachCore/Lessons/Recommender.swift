@@ -50,6 +50,9 @@ public enum Recommender {
         var list: [Activity] = []
         let now = inputs.now
         let doneToday = inputs.notebook.lessonsDone(on: now)
+        // Anything done or started in the last three days isn't offered again yet, and a replay or review never is.
+        let doneRecently = inputs.notebook.lessonsDone(withinDays: 3, before: now)
+        let everDone = Set(inputs.notebook.attempts.map(\.lessonID))
         let reviewed = inputs.records.filter(\.isReviewed)
         let side = inputs.preferredSide ?? (Bool.random() ? .white : .black)
 
@@ -83,7 +86,7 @@ public enum Recommender {
                                  lesson: revisit, priority: due.count >= 2 ? 85 : 60))
         }
 
-        for (index, area) in inputs.focus.enumerated() where !doneToday.contains(area.lesson.id) {
+        for (index, area) in inputs.focus.enumerated() where !doneRecently.contains(area.lesson.id) {
             list.append(Activity(kind: .lesson, title: area.title, reason: area.reason, lesson: area.lesson,
                                  priority: 70 - Double(index) * 8))
         }
@@ -95,14 +98,14 @@ public enum Recommender {
             let game = top.theme == "endgame_technique"
                 ? PracticeGame.endgame(from: reviewed, rating: inputs.rating) ?? PracticeGame.trainer(theme: top.theme, side: side, rating: inputs.rating, timeClass: top.timeClass)
                 : PracticeGame.trainer(theme: top.theme, side: side, rating: inputs.rating, timeClass: top.timeClass)
-            if !doneToday.contains(game.id) { list.append(Activity(kind: .game, title: game.title,
+            if !doneRecently.contains(game.id) { list.append(Activity(kind: .game, title: game.title,
                                  reason: practicedToday ? "You've practiced it; now let's use it in a real game." : "Let's train \(LessonBuilder.themeTitle(top.theme).lowercased()) in a real game.",
                                  lesson: game, priority: practicedToday ? 88 : 55)) }
         }
 
         if let loss = reviewed.last(where: { $0.result == .loss && $0.source == .chessCom }),
            now.timeIntervalSince(loss.date) < 5 * 86_400, alreadyReviewed(loss),
-           let replay = PracticeGame.replay(loss, rating: inputs.rating), !doneToday.contains(replay.id) {
+           let replay = PracticeGame.replay(loss, rating: inputs.rating), !everDone.contains(replay.id) {
             // Straight after its review, playing the turning point again is the natural next step.
             let justReviewed = doneToday.contains("review-\(loss.id)")
             list.append(Activity(kind: .game, title: replay.title, reason: "You've seen what went wrong against \(loss.opponentName); now play it better from the turning point.",
@@ -110,13 +113,13 @@ public enum Recommender {
         }
 
         if inputs.focus.contains(where: { $0.theme == "endgame_technique" }), let endgame = PracticeGame.endgame(from: reviewed, rating: inputs.rating),
-           !doneToday.contains(endgame.id) {
+           !doneRecently.contains(endgame.id) {
             list.append(Activity(kind: .game, title: endgame.title, reason: "Endgames have been costing you, so let's play one out from your own game.",
                                  lesson: endgame, priority: 58))
         }
 
         let repertoire = Repertoire.from(reviewed)
-        if let opening = PracticeGame.opening(repertoire, records: reviewed, rating: inputs.rating), !doneToday.contains(opening.id) {
+        if let opening = PracticeGame.opening(repertoire, records: reviewed, rating: inputs.rating), !doneRecently.contains(opening.id) {
             list.append(Activity(kind: .game, title: opening.title, reason: "This opening keeps going wrong early, so let's play through it.",
                                  lesson: opening, priority: 52))
         }

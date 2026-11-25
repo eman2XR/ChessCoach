@@ -46,7 +46,7 @@ public enum CoachMoveChoice {
     }
 
     /// A line replayed on the board: each move in words, with whose piece moves, what it takes, and checks.
-    static func inWords(_ moves: [String], from fen: String, coach: Side) -> [String] {
+    public static func inWords(_ moves: [String], from fen: String, coach: Side) -> [String] {
         guard var snapshot = Snapshot(fen: fen) else { return [] }
         func owner(_ side: Side) -> String { side == coach ? "the coach's" : "the student's" }
         var words: [String] = []

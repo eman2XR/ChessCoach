@@ -14,7 +14,9 @@ public enum PromptBuilder {
     arrow_from and arrow_to for one arrow, or leave both empty.
     - One idea per reply: one or two short sentences, at most 35 words.
     - Use only the facts given. Never invent threats, moves or evaluations.
-    - Explain the reason in everyday words, for example: the knight has no protection, so the bishop can take it for free.
+    - Explain the reason in everyday words, for example: the bishop can take the knight, and taking back loses more.
+    - Keep to the facts on protection: say a piece has no protection only when the facts say so. A piece can be \
+    defended and still lost, for example when taking back allows a check; then say what the facts say.
     - When the student slips, add the habit that prevents it, or a short question that makes them look.
     - When topic starts with praise, say what was good about the move and why it helps, without overdoing it.
     - When topic starts with strategy, explain the plan in the facts as a teacher would: why it matters in this \

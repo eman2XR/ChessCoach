@@ -44,13 +44,18 @@ public enum GameReview {
         return lesson.example(0)
     }
 
-    /// The player's costliest moves, at most five, in the order they were played.
+    /// The player's costliest moves, at most five, in the order they were played. A mistake with the same answer
+    /// a few moves from a costlier one teaches the same thing again, so only the costlier one is kept.
     public static func keyMoments(_ record: GameRecord, limit: Int = 5) -> [MoveRecord] {
-        record.playerMoves
+        let ranked = record.playerMoves
             .filter { ($0.quality?.severity ?? 0) >= MoveQuality.mistake.severity && $0.bestUCI != nil }
             .sorted { ($0.loss ?? 0) > ($1.loss ?? 0) }
-            .prefix(limit)
-            .sorted { $0.ply < $1.ply }
+        var kept: [MoveRecord] = []
+        for move in ranked where !kept.contains(where: { $0.bestUCI == move.bestUCI && abs($0.ply - move.ply) <= 4 }) {
+            kept.append(move)
+            if kept.count == limit { break }
+        }
+        return kept.sorted { $0.ply < $1.ply }
     }
 
     /// The first big mistake that gave something away. Throwing away a won position later is a missed chance, told
