@@ -9,6 +9,7 @@ struct CoachPanelView: View {
     /// The coach's expression after the student's last move.
     @State private var reaction: CoachAvatarView.Reaction?
     @AppStorage("showsCoachMoveRating") private var showsCoachMove = false
+    @State private var confirmingNew = false
 
     /// The panel keeps one size: every part has a fixed slot, and long replies shrink to fit their bubble.
     static let panelSize = CGSize(width: 540, height: 660)
@@ -17,33 +18,39 @@ struct CoachPanelView: View {
         VStack(alignment: .leading, spacing: 10) {
             coachRow
                 .frame(height: 190, alignment: .top)
-            // Each slot is a container with a fixed height, so it holds its space even when empty.
-            VStack(alignment: .leading, spacing: 0) {
-                if let heard = studentWords {
-                    studentBubble(heard)
-                } else if let status = model.statusMessage {
-                    Label(status, systemImage: "flag.checkered")
-                        .font(Theme.serif(.callout, weight: .semibold))
-                        .foregroundStyle(Theme.brass)
+            if let step = model.welcomeStep {
+                // The welcome takes the space of the status line, the card and the move list.
+                welcomeCard(step)
+                    .frame(maxWidth: .infinity, minHeight: 298, maxHeight: 298, alignment: .top)
+            } else {
+                // Each slot is a container with a fixed height, so it holds its space even when empty.
+                VStack(alignment: .leading, spacing: 0) {
+                    if let heard = studentWords {
+                        studentBubble(heard)
+                    } else if let status = model.statusMessage {
+                        Label(status, systemImage: "flag.checkered")
+                            .font(Theme.serif(.callout, weight: .semibold))
+                            .foregroundStyle(Theme.brass)
+                    }
                 }
-            }
-            .frame(maxWidth: .infinity, minHeight: 40, maxHeight: 40, alignment: .leading)
-            VStack(alignment: .leading, spacing: 0) {
-                if let lesson = model.activeLesson, lesson.kind != .themedGame {
-                    lessonCard(lesson)
-                } else if model.settings.rateMoves, model.reviews.last != nil || model.coachReviews.last != nil {
-                    moveRating
-                } else if let lesson = model.activeLesson {
-                    lessonCard(lesson)
+                .frame(maxWidth: .infinity, minHeight: 40, maxHeight: 40, alignment: .leading)
+                VStack(alignment: .leading, spacing: 0) {
+                    if let lesson = model.activeLesson, lesson.kind != .themedGame {
+                        lessonCard(lesson)
+                    } else if model.settings.rateMoves, model.reviews.last != nil || (model.settings.developerTools && model.coachReviews.last != nil) {
+                        moveRating
+                    } else if let lesson = model.activeLesson {
+                        lessonCard(lesson)
+                    }
                 }
-            }
-            .frame(maxWidth: .infinity, minHeight: 206, maxHeight: 206, alignment: .top)
-            VStack(alignment: .leading, spacing: 0) {
-                if model.settings.teachNotation {
-                    moves
+                .frame(maxWidth: .infinity, minHeight: 206, maxHeight: 206, alignment: .top)
+                VStack(alignment: .leading, spacing: 0) {
+                    if model.settings.teachNotation {
+                        moves
+                    }
                 }
+                .frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44, alignment: .topLeading)
             }
-            .frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44, alignment: .topLeading)
             Spacer(minLength: 0)
             controls
         }
@@ -73,7 +80,7 @@ struct CoachPanelView: View {
                         .font(Theme.serif(.title3, weight: .bold))
                         .foregroundStyle(Theme.brass)
                     // Which coach is speaking, so a Claude game is easy to tell from a live-voice one, and the opening.
-                    Text(([model.settings.coachMode.title] + [model.currentOpening?.name].compactMap { $0 }).joined(separator: " · "))
+                    Text(headerCaption)
                         .font(Theme.serif(.caption).italic())
                         .foregroundStyle(Theme.cream.opacity(0.7))
                         .lineLimit(1)
@@ -88,6 +95,170 @@ struct CoachPanelView: View {
                 speechBubble(recent.last?.text ?? "Pick up one of your pieces to begin.", latest: true)
             }
         }
+    }
+
+    /// Which coach is speaking when it isn't the built-in one, the level it plays at, and the opening.
+    private var headerCaption: String {
+        let mode = model.settings.coachMode == .builtIn ? nil : model.settings.coachMode.title
+        let level = model.welcomeStep == nil ? model.levelTitle : nil
+        return [mode, level, model.currentOpening?.name].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// The coach's welcome, a step at a time: chess.com or not, the study of the player's games, what it found,
+    /// and what they want to work on.
+    @ViewBuilder
+    private func welcomeCard(_ step: AppModel.WelcomeStep) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            switch step {
+            case .asking, .checking, .failed:
+                accountStep(step)
+            case .studying:
+                studyingStep
+            case .overview(let findings):
+                overviewStep(findings)
+            case .goals:
+                goalsStep
+            }
+        }
+        .padding(16)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .paperCard(cornerRadius: 14)
+    }
+
+    private func cardTitle(_ text: String, _ symbol: String) -> some View {
+        Label(text, systemImage: symbol)
+            .font(Theme.serif(.title3, weight: .semibold))
+            .foregroundStyle(Theme.ink)
+    }
+
+    private func cardText(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.serif(.callout))
+            .foregroundStyle(Theme.inkSoft)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// A text field that reads on the cream card.
+    private func paperField(_ prompt: String, text: Binding<String>) -> some View {
+        TextField(prompt, text: text)
+            .textFieldStyle(.plain)
+            .autocorrectionDisabled()
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(Color.white.opacity(0.8), in: .rect(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.brassDeep.opacity(0.6), lineWidth: 1))
+    }
+
+    @ViewBuilder
+    private func accountStep(_ step: AppModel.WelcomeStep) -> some View {
+        @Bindable var model = model
+        cardTitle("Do you play on chess.com?", "person.crop.circle.badge.questionmark")
+        cardText("Tell me your username and I'll read your recent public games to see how you play. Nothing is posted, and no password is needed.")
+        HStack(spacing: 8) {
+            paperField("chess.com username", text: $model.usernameDraft)
+                .textInputAutocapitalization(.never)
+                .onSubmit { connect() }
+            Button("Study my games") { connect() }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.felt)
+                .foregroundStyle(Theme.cream)
+                .disabled(model.usernameDraft.trimmingCharacters(in: .whitespaces).isEmpty || step == .checking)
+        }
+        switch step {
+        case .checking:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Looking you up on chess.com").font(.callout).foregroundStyle(Theme.inkSoft)
+            }
+        case .failed(let problem):
+            Text(problem).font(.callout).foregroundStyle(Color(red: 0.62, green: 0.18, blue: 0.12))
+        default:
+            EmptyView()
+        }
+        Spacer(minLength: 0)
+        Button("I don't play on chess.com") {
+            Task { await model.welcomeAsBeginner() }
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(Theme.walnut)
+        .foregroundStyle(Theme.cream)
+        .disabled(step == .checking)
+    }
+
+    @ViewBuilder
+    private var studyingStep: some View {
+        cardTitle("Studying your games", "magnifyingglass")
+        switch model.library.importState {
+        case .reviewing(let game, let total, let fraction):
+            cardText("Going through game \(game) of \(total), move by move.")
+            ProgressView(value: (Double(game - 1) + fraction) / Double(max(1, total)))
+                .tint(Theme.felt)
+        default:
+            cardText("Downloading your recent games from chess.com.")
+            ProgressView().tint(Theme.felt)
+        }
+        cardText("I'm checking every move you made and how long you took, to find what costs you the most.")
+        Spacer(minLength: 0)
+        Button("Skip for now") { Task { await model.skipStudying() } }
+            .buttonStyle(.bordered)
+            .tint(Theme.walnut)
+            .foregroundStyle(Theme.ink)
+    }
+
+    @ViewBuilder
+    private func overviewStep(_ findings: [String]) -> some View {
+        cardTitle("What I found", "chart.bar.doc.horizontal")
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(findings, id: \.self) { line in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "circle.fill").font(.system(size: 6)).foregroundStyle(Theme.brassDeep)
+                    Text(line).font(Theme.serif(.callout)).foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        Spacer(minLength: 0)
+        Button("Continue") { Task { await model.askGoals() } }
+            .buttonStyle(.borderedProminent)
+            .tint(Theme.felt)
+            .foregroundStyle(Theme.cream)
+    }
+
+    @ViewBuilder
+    private var goalsStep: some View {
+        @Bindable var model = model
+        cardTitle("What would you like to work on?", "target")
+        if model.settings.chessComUsername.isEmpty {
+            cardText("You're starting at beginner level. Pick anything you'd like to get better at.")
+        }
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+            ForEach(AppModel.welcomeGoals) { goal in
+                let chosen = model.chosenGoals.contains(goal.id)
+                Button {
+                    if chosen { model.chosenGoals.remove(goal.id) } else { model.chosenGoals.insert(goal.id) }
+                } label: {
+                    Label(goal.title, systemImage: chosen ? "checkmark.circle.fill" : "circle")
+                        .font(.callout)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(chosen ? Theme.felt : Theme.paperShade)
+                .foregroundStyle(chosen ? Theme.cream : Theme.ink)
+            }
+        }
+        paperField("Or tell me in your own words", text: $model.goalText)
+        Button("Let's start") { Task { await model.finishGoals() } }
+            .buttonStyle(.borderedProminent)
+            .tint(Theme.walnut)
+            .foregroundStyle(Theme.cream)
+    }
+
+    private func connect() {
+        let name = model.usernameDraft
+        Task { await model.welcomeWithChessCom(name) }
     }
 
     /// One of the coach's lines in a cream card, the latest one full strength.
@@ -175,10 +346,11 @@ struct CoachPanelView: View {
         return nil
     }
 
-    /// Stockfish's rating of the player's last move, or of the coach's, with a switch between them.
+    /// Stockfish's rating of the player's last move, and with the developer's tools also of the coach's, with a
+    /// switch between them.
     @ViewBuilder private var moveRating: some View {
         let mine = model.reviews.last
-        let coach = model.coachReviews.last
+        let coach = model.settings.developerTools ? model.coachReviews.last : nil
         let switchable = mine != nil && coach != nil
         Group {
         if let coach, showsCoachMove || mine == nil {
@@ -365,8 +537,20 @@ struct CoachPanelView: View {
                 controlButton(paused.hasNextExample ? "Next" : "Next lesson", "forward") { await model.resumeLesson() }
             }
             controlButton("Undo", "arrow.uturn.backward", disabled: !model.canTakeBack) { await model.takeBack() }
-            controlButton("New", "arrow.counterclockwise", disabled: model.isReplaying) { await model.startNewGame() }
-            reportButton
+            // A game under way asks once more before it is abandoned.
+            controlButton(confirmingNew ? "Sure?" : "New", "arrow.counterclockwise", tint: confirmingNew ? .orange : nil,
+                          disabled: model.isReplaying || model.welcomeStep != nil) {
+                if model.gameInProgress, !confirmingNew {
+                    confirmingNew = true
+                    try? await Task.sleep(for: .seconds(4))
+                    confirmingNew = false
+                    return
+                }
+                confirmingNew = false
+                await model.startNewGame()
+            }
+            // Saving a report is for the developer's own testing.
+            if model.settings.developerTools { reportButton }
             moreMenu
         }
     }
@@ -378,7 +562,9 @@ struct CoachPanelView: View {
             Button("Replay the last move", systemImage: "gobackward") { Task { await model.replayLastMove() } }
                 .disabled(!model.canReplay)
             Picker("Coach", systemImage: "person.wave.2", selection: model.coachModeBinding) {
-                ForEach(CoachMode.allCases) { Text($0.title).tag($0) }
+                ForEach(CoachMode.allCases.filter { $0 != .claude || ClaudeClient.isConfigured || settings.coachMode == .claude }) {
+                    Text($0.title).tag($0)
+                }
             }
             .pickerStyle(.menu)
             Picker("How often the coach speaks", systemImage: "text.bubble", selection: $settings.verbosity) {
@@ -388,12 +574,13 @@ struct CoachPanelView: View {
             }
             .pickerStyle(.menu)
             // Brings back the main window with lessons, review and settings if it was closed.
-            Button("Lessons, review and settings", systemImage: "square.grid.2x2") { openWindow(id: AppModel.mainWindowID) }
+            Button("Today, lessons and settings", systemImage: "square.grid.2x2") { openWindow(id: AppModel.mainWindowID) }
+            Divider()
         } label: {
             WoodKey {
                 VStack(spacing: 4) {
                     Image(systemName: "ellipsis.circle").font(.title3)
-                    Text("More").font(Theme.serif(.caption)).lineLimit(1)
+                    Text("Menu").font(Theme.serif(.caption)).lineLimit(1)
                 }
             }
         }

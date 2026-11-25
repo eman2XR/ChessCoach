@@ -61,20 +61,15 @@ public enum PlainCoach {
             let prompt = pick(["What will you do about it?", "How will you deal with it?", "Can you stop it?"], variant)
             return [opener, fact, prompt].joined(separator: " ")
         }
+        // What the opponent's move does is said plainly. A question is asked only when the student's next move
+        // answers it, as after a check or a capture; a question about the opponent's reasons would never be answered.
         if brief.topic?.hasPrefix("opponent_idea") == true {
-            let prompt: String
             if fact.contains("with check") {
-                prompt = pick(["How will you answer the check?", "What are your ways out of check?"], variant)
-            } else if brief.topic == "opponent_idea:king" {
-                prompt = pick(["Why do you think the king moved?", "What was the king stepping away from?"], variant)
-            } else if brief.topic == "opponent_idea:recapture" {
-                prompt = pick(["Can you take back safely?", "Should you take back, or is there something better?"], variant)
-            } else if fact.contains(" takes ") {
-                prompt = pick(["How will you answer?", "What's your best reply?"], variant)
-            } else {
-                prompt = pick(["What is it aiming at now?", "What does that move attack?", "Why do you think it went there?", "What changed after that move?"], variant)
+                return "\(fact) " + pick(["How will you answer the check?", "What are your ways out of check?"], variant)
             }
-            return "\(fact) \(prompt)"
+            if brief.topic == "opponent_idea:recapture" {
+                return "\(fact) " + pick(["Can you take back safely?", "Should you take back, or is there something better?"], variant)
+            }
         }
         return fact
     }

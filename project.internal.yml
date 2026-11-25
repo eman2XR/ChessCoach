@@ -1,0 +1,27 @@
+# The developer's own build: the shareable project plus GenAIBridge, which reaches Claude through Floodgate.
+# GenAIBridge is Apple-internal and not redistributable, so it is never part of a build shared with others.
+# Generate with: xcodegen generate --spec project.internal.yml
+include:
+  - project.yml
+targets:
+  RealChess:
+    info:
+      properties:
+        # GenAIBridge's local gateway on a Mac is plain HTTP on localhost.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        # The embedded frameworks, and AppleConnect, which GenAIBridge weak-links from the OS.
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "/AppleInternal/Library/Frameworks"
+    dependencies:
+      # GenAIBridge 2.7.0 from GenAIBridgeBinaries, downloaded to build/vendor (checksums pinned there).
+      - framework: build/vendor/genai-bridge-2.7.0/GenAIBridge.xcframework
+        embed: true
+        codeSign: true
+      - framework: build/vendor/genai-bridge-2.7.0/GenAIBridgeCore.xcframework
+        embed: true
+        codeSign: true

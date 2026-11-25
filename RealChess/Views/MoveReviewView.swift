@@ -76,7 +76,7 @@ struct MoveReviewCard: View {
                     .pickerStyle(.segmented)
                     .frame(width: 150)
                 } else {
-                    Text("Tap a move to see it")
+                    Text("+ is good for you · tap to see")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }

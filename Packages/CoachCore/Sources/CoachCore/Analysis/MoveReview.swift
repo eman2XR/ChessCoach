@@ -36,7 +36,9 @@ public struct MoveReview: Sendable, Hashable, Identifiable {
         case 2?: "Stockfish's 2nd choice"
         case 3?: "Stockfish's 3rd choice"
         case let rank?: "Stockfish's choice number \(rank)"
-        case nil: "Not in Stockfish's top \(options.count)"
+        case nil: [.best, .great, .excellent, .good].contains(quality)
+            ? "Nearly as good as Stockfish's top \(options.count)"
+            : "Not in Stockfish's top \(options.count)"
         }
     }
 

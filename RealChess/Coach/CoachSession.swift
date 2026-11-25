@@ -54,6 +54,8 @@ final class CoachSession {
     @ObservationIgnored var boardContext: (() -> String)?
     /// Whether the student is clearly losing, when jokes would be out of place.
     @ObservationIgnored var studentIsLosing: (() -> Bool)?
+    /// The last habit tip given and when, so tips don't follow every slip.
+    @ObservationIgnored private var lastHabit: (ply: Int, text: String) = (-100, "")
     /// Claude's lines since it was last invited to joke.
     @ObservationIgnored private var linesSinceJoke = 0
 
@@ -62,7 +64,10 @@ final class CoachSession {
     func claudeCues() -> String {
         let joke = linesSinceJoke >= 3 && studentIsLosing?() != true
         if joke { linesSinceJoke = 0 }
-        let recent = lines.filter { $0.source == "Claude" }.suffix(4).map(\.text)
+        // A comment on the student's move came after it, so the model never mistakes it for an earlier warning.
+        let recent = lines.filter { $0.source == "Claude" }.suffix(4).map { line in
+            line.kind == .playerMove ? line.text + " (said after the student's move, about a move already played)" : line.text
+        }
         return CoachMoveChoice.cues(joke: joke, recent: recent)
     }
     /// Tips given in recent sessions, left out so the student hears something new; and a callback when a tip is given.
@@ -204,10 +209,10 @@ final class CoachSession {
         await speak(text)
     }
 
-    /// Strips markup a model sometimes leaves in, such as line breaks written as HTML.
+    /// Strips markup a model sometimes leaves in, such as line breaks written as HTML in any form.
     static func clean(_ text: String) -> String {
-        text.replacingOccurrences(of: "<br>", with: " ").replacingOccurrences(of: "<br/>", with: " ")
-            .replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "  ", with: " ")
+        text.replacingOccurrences(of: "<\\s*/?\\s*[a-zA-Z]+\\s*/?\\s*>", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
@@ -227,6 +232,7 @@ final class CoachSession {
 
     func reset() {
         lines = []
+        lastHabit = (-100, "")
         memory = CoachMemory()
         stopSpeaking()
         clearGuidance()
@@ -246,6 +252,15 @@ final class CoachSession {
         }
         let avoid = memory.strategyTopicsToAvoid(at: ply, verbosity: settings.verbosity).union(recentTips())
         var brief = BriefBuilder.build(from: moment, recentLines: recentTexts, notation: settings.teachNotation, focus: focus, avoid: avoid)
+        // A habit tip is worth hearing now and then, not after every slip: at most one every ten half-moves, and
+        // never the same one twice in a row.
+        if let habit = brief.habit {
+            if ply - lastHabit.ply < 10 || habit == lastHabit.text {
+                brief.habit = nil
+            } else {
+                lastHabit = (ply, habit)
+            }
+        }
         let decision = unprompted ? CoachPolicy(verbosity: settings.verbosity).decide(brief, memory: memory, ply: ply) : .speak
         guard decision != .silent else { return }
         if let topic = brief.topic, topic.hasPrefix("strategy") || topic.hasPrefix("principle") || topic == "hint" {

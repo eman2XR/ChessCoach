@@ -160,6 +160,19 @@ public struct Snapshot: Hashable, Sendable {
         squares(of: side).filter { attacks(from: $0).contains(target) }
     }
 
+    /// The attackers of `target` that could really take it: a pinned piece, or a king stepping into check, can't.
+    public func legalAttackers(of target: Int, by side: Side) -> [Int] {
+        attackers(of: target, by: side).filter { from in
+            var probe = self
+            probe.sideToMove = side
+            probe.enPassantSquare = nil
+            let lastRank = side == .white ? 7 : 0
+            let promotes = board[from]?.kind == .pawn && Squares.rank(target) == lastRank
+            guard let next = probe.applying(uci: Squares.name(from) + Squares.name(target) + (promotes ? "q" : "")) else { return false }
+            return !next.isInCheck(side)
+        }
+    }
+
     public func isAttacked(_ target: Int, by side: Side) -> Bool {
         squares(of: side).contains { attacks(from: $0).contains(target) }
     }

@@ -44,9 +44,15 @@ struct ChessComClient {
         }
         let archives: Archives = try await fetch(archivesURL, player: username)
         var pgns: [(Int, String)] = []
+        var failedMonths = 0
         for archive in archives.archives.reversed() {
             guard let url = URL(string: archive) else { continue }
-            let month: Month = try await fetch(url, player: username)
+            // chess.com sometimes fails on a single month, even with a 404; that month is skipped, not the player.
+            guard let month: Month = try? await fetch(url, player: nil) else {
+                failedMonths += 1
+                if failedMonths >= 3 { break }
+                continue
+            }
             pgns += month.games.compactMap { game in
                 guard (game.rules ?? "chess") == "chess", let pgn = game.pgn else { return nil }
                 return (game.endTime ?? 0, pgn)
@@ -59,13 +65,14 @@ struct ChessComClient {
         return records
     }
 
-    private func fetch<Value: Decodable>(_ url: URL, player: String) async throws -> Value {
+    /// Fetches and decodes one API document. A 404 means the player doesn't exist only when `player` is given.
+    private func fetch<Value: Decodable>(_ url: URL, player: String?) async throws -> Value {
         var request = URLRequest(url: url)
-        request.setValue("RealChess/1.0 (personal chess training app)", forHTTPHeaderField: "User-Agent")
+        request.setValue("RealChess/1.0 (chess coach app for Apple Vision Pro)", forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 30
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if status == 404 { throw Failure.noSuchPlayer(player) }
+        if status == 404, let player { throw Failure.noSuchPlayer(player) }
         guard status == 200 else { throw Failure.http(status) }
         return try JSONDecoder().decode(Value.self, from: data)
     }

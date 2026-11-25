@@ -13,6 +13,24 @@ struct ClaudeClient: Sendable {
     /// GenAIBridge, Apple's internal local gateway to Floodgate: it signs requests itself, so no key is needed.
     static let genAIBridgeEndpoint = "http://localhost:11211/api/anthropic/v1/messages"
 
+    /// GenAIBridge in the app when this build includes it, otherwise Anthropic's API with the player's key.
+    static var defaultEndpoint: String {
+        #if canImport(GenAIBridge)
+        genAIBridgeInApp
+        #else
+        anthropicEndpoint
+        #endif
+    }
+
+    /// Whether Claude can be reached: GenAIBridge is built in, or the player saved a key or a gateway token.
+    static var isConfigured: Bool {
+        #if canImport(GenAIBridge)
+        return true
+        #else
+        return KeychainStore.read(KeychainStore.anthropicAccount) != nil || KeychainStore.read(KeychainStore.claudeGatewayAccount) != nil
+        #endif
+    }
+
     enum Credential: Sendable {
         case apiKey(String)
         case bearer(String)
@@ -56,8 +74,13 @@ struct ClaudeClient: Sendable {
         if let key = KeychainStore.read(KeychainStore.anthropicAccount), !key.isEmpty {
             return ClaudeClient(endpoint: endpoint, credential: .apiKey(key), model: model)
         }
-        // Without a key, GenAIBridge in this app signs in with AppleConnect, so Claude still works.
+        // Without a key, GenAIBridge in this app signs in with AppleConnect, so Claude still works; a build without
+        // it has no Claude until the player saves a key.
+        #if canImport(GenAIBridge)
         return ClaudeClient(endpoint: genAIBridgeInApp, credential: .inAppBridge, model: model)
+        #else
+        return nil
+        #endif
     }
 
     private struct MessagesResponse: Decodable {

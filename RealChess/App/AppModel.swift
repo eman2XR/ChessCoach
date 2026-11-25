@@ -15,20 +15,28 @@ struct PieceDrag {
 }
 
 /// A plain-text record of the moves and the coach's lines in Application Support, which can be copied off the device.
+/// It holds everything said, so it is written only with the developer's tools on, and it is kept to a few megabytes.
 struct GameLog {
+    @MainActor static var isEnabled = false
+    private static let limit: UInt64 = 4_000_000
+
     private let url: URL? = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
         .appendingPathComponent("RealChess", isDirectory: true)
         .appendingPathComponent("game-log.txt")
 
-    func append(_ line: String) {
-        guard let url else { return }
+    @MainActor func append(_ line: String) {
+        guard Self.isEnabled, let url else { return }
         let stamp = Date.now.formatted(date: .omitted, time: .standard)
         let data = Data("\(stamp) \(line)\n".utf8)
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         if let handle = try? FileHandle(forWritingTo: url) {
-            _ = try? handle.seekToEnd()
+            let size = (try? handle.seekToEnd()) ?? 0
             try? handle.write(contentsOf: data)
             try? handle.close()
+            // Past the limit, the older half is dropped.
+            if size > Self.limit, let all = try? Data(contentsOf: url) {
+                try? all.suffix(Int(Self.limit / 2)).write(to: url, options: .atomic)
+            }
         } else {
             try? data.write(to: url)
         }
@@ -176,6 +184,14 @@ final class AppModel {
     @ObservationIgnored private var lessonLineIndex = 0
     /// Moves left to mate in a checkmate puzzle.
     @ObservationIgnored private var lessonMatesLeft = 0
+    /// Where the player is in a lesson whose answer is a line of moves (yours, the reply, yours again).
+    @ObservationIgnored private var lessonLineStep = 0
+
+    /// The move the current lesson position wants: the next one of a line, or the single answer.
+    private var currentLessonAnswer: String? {
+        guard let line = activeLesson?.solutionUCIs, !line.isEmpty else { return nil }
+        return line[min(lessonLineStep, line.count - 1)]
+    }
     /// The built-in lessons: checkmate patterns, tactics, endgames and strategy.
     let curriculum: [Lesson] = (try? Curriculum.loadBundled()) ?? []
     @ObservationIgnored private var ratingOverride: Int?
@@ -209,6 +225,8 @@ final class AppModel {
             self?.highlightSpoken(text)
         }
         coach.onLog = { [weak self] text in self?.gameLog.append(text) }
+        // A build without Claude, or a device whose key was removed, falls back to the built-in coach.
+        if settings.claudeChoosesMoves, !ClaudeClient.isConfigured { settings.claudeChoosesMoves = false }
         coach.studentIsLosing = { [weak self] in GameStanding.studentIsLost(self?.reviews.last?.playedScore) }
         coach.onShowMove = { [weak self] uci, fen in
             self?.lastShownMove = (fen + uci, .now)
@@ -221,7 +239,10 @@ final class AppModel {
         Task { [engine] in _ = await engine.start() }
     }
 
-    var canPlayerMove: Bool { !isBusy && !isReplaying && !isPreviewing && game.isPlayerTurn }
+    var canPlayerMove: Bool { !isBusy && !isReplaying && !isPreviewing && welcomeStep == nil && game.isPlayerTurn }
+
+    /// A game with moves on the board, not finished and not a lesson.
+    var gameInProgress: Bool { activeLesson == nil && game.outcome == nil && game.moves.count >= 2 }
 
     var canTakeBack: Bool { !isBusy && !isReplaying && game.isPlayerTurn && game.moves.count >= 2 }
 
@@ -289,6 +310,9 @@ final class AppModel {
     func boardDidAppear() async {
         boardOpen = true
         launchHandled = true
+        #if DEBUG && targetEnvironment(simulator)
+        SimulatorBridge.start(model: self)
+        #endif
         // Games played before the counter existed still count, so the first-game welcome isn't repeated.
         let appGames = library.records.filter { $0.source == .app }.count
         if profileStore.profile.gamesPlayed < appGames {
@@ -305,7 +329,9 @@ final class AppModel {
             logger.error("Loading the chess set failed: \(error.localizedDescription, privacy: .public)")
             return
         }
-        if gameStarted {
+        if !settings.onboarded, !Self.isDemoLaunch, !gameStarted {
+            await beginWelcome()
+        } else if gameStarted {
             boardScene.orient(for: game.playerSide)
             boardScene.reset(to: game.placement)
             refreshBoardDecorations()
@@ -435,6 +461,7 @@ final class AppModel {
     // MARK: Game flow
 
     func startNewGame() async {
+        if welcomeStep != nil { finishWelcome() }
         pausedLesson = nil
         if activeLesson?.kind != .themedGame {
             if let lesson = activeLesson { finishLessonEarly(lesson) }
@@ -442,9 +469,11 @@ final class AppModel {
         }
         moveOn(to: "A new game is starting.")
         await CoachSession.$context.withValue(coach.epoch) {
-            // Now and then a free game starts with the habit the student is working on, so it carries into play.
-            var notes: [String] = []
-            if let focus = focusAreas.randomElement(), Double.random(in: 0..<1) < 0.5 {
+            // The first game after the welcome starts with what the coach found out; otherwise, now and then a free
+            // game starts with the habit the student is working on, so it carries into play.
+            var notes = welcomeNotes
+            welcomeNotes = []
+            if notes.isEmpty, let focus = focusAreas.randomElement(), Double.random(in: 0..<1) < 0.5 {
                 notes.append("While we play, keep one thing in mind: \(focus.tip)")
             }
             // Past the beginner stage the start of a game needs no opening reminder.
@@ -473,6 +502,7 @@ final class AppModel {
         reviews = []
         giftPlies = []
         easyPlies = []
+        lastOwnedUp = nil
         coachReviews = []
         coachMoveChoosers = [:]
         heldCoachRatingPly = nil
@@ -577,8 +607,9 @@ final class AppModel {
                     let fell = trap.bait == applied.uci
                     let text = (fell ? "That was the trap: " : "You stayed out of it, but that was a trap: ") + trap.text
                     commentary = Task { await coach.say(text, source: "Claude") }
-                } else if settings.coachMode == .claude, !giftPlies.contains(ply - 1), let slip {
+                } else if settings.coachMode == .claude, !giftPlies.contains(ply - 1), let slip, mayOwnUp(to: slip) {
                     pendingTrap = nil
+                    lastOwnedUp = (slip.ply, slip.options.first?.uci)
                     // The coach's last move was a real mistake: once the student has replied, it owns up and teaches from it.
                     let studentReview = reviews.last { $0.ply == ply }
                     commentary = Task {
@@ -677,7 +708,10 @@ final class AppModel {
         }
         record(applied, by: "Opponent")
         if gift { giftPlies.insert(game.moves.count) }
-        coachMoveChoosers[game.moves.count] = claudeChose ? (lastClaudeChoice ?? "Chosen by Claude") : "Chosen by Stockfish"
+        // The timing and candidate number are for the developer; players just see who chose.
+        coachMoveChoosers[game.moves.count] = claudeChose
+            ? (settings.developerTools ? (lastClaudeChoice ?? "Chosen by Claude") : "Chosen by Claude")
+            : "Chosen by Stockfish"
         let drift = await boardScene.apply(applied, settling: false, placement: game.placement)
         reportDrift(drift, after: "the opponent's move")
         playCheckSound(after: applied)
@@ -781,6 +815,303 @@ final class AppModel {
         isReplaying = false
     }
 
+    // MARK: Welcome and level
+
+    /// The steps of the coach's welcome: asking about chess.com, looking the player up (or a lookup that failed),
+    /// studying their games, what the study found, and what they want to work on. Nil once the player is welcomed.
+    enum WelcomeStep: Equatable {
+        case asking
+        case checking
+        case failed(String)
+        case studying
+        case overview([String])
+        case goals
+    }
+
+    /// Something the player can choose to work on in the welcome, the lessons it brings forward, and how the coach
+    /// remembers it.
+    struct WelcomeGoal: Identifiable, Hashable {
+        let id: String
+        let title: String
+        let category: String?
+        let note: String
+        /// How the coach says it in "We'll work on ...".
+        let aim: String
+    }
+
+    static let welcomeGoals = [
+        WelcomeGoal(id: "pieces", title: "Stop losing pieces", category: "tactics", note: "Stop losing pieces to simple captures",
+                    aim: "keeping your pieces safe"),
+        WelcomeGoal(id: "tactics", title: "Spot forks and pins", category: "tactics", note: "Spot tactics like forks and pins",
+                    aim: "spotting forks and pins"),
+        WelcomeGoal(id: "mate", title: "Checkmate patterns", category: "checkmate", note: "Learn the common checkmate patterns",
+                    aim: "checkmate patterns"),
+        WelcomeGoal(id: "openings", title: "Start games well", category: "strategy", note: "Play the opening better",
+                    aim: "starting your games well"),
+        WelcomeGoal(id: "endgames", title: "Finish games well", category: "endgame", note: "Win the endgames I should win",
+                    aim: "finishing your games well"),
+        WelcomeGoal(id: "speed", title: "Stop rushing moves", category: nil, note: "Slow down and think before moving fast",
+                    aim: "taking a moment before each move"),
+    ]
+
+    private(set) var welcomeStep: WelcomeStep?
+    /// The chess.com username being typed, in the welcome or on the level page.
+    var usernameDraft = ""
+    /// What the player picked and wrote in the welcome's goals step.
+    var chosenGoals: Set<String> = []
+    var goalText = ""
+    /// What the coach says at the start of the first game after the welcome.
+    @ObservationIgnored private var welcomeNotes: [String] = []
+
+    /// The first time the board opens, the coach introduces himself and asks whether the player is on chess.com.
+    private func beginWelcome() async {
+        boardScene.orient(for: .white)
+        boardScene.reset(to: game.placement)
+        chosenGoals = []
+        goalText = ""
+        welcomeStep = .asking
+        gameLog.append("Welcome: asking for a chess.com username")
+        await coach.say("Welcome to Real Chess. I'm your coach: we'll play on this board, and I'll help you get better one game at a time. First, do you play on chess.com? If you do, I'll study your games before we start.")
+    }
+
+    /// The welcome with a chess.com account: the coach looks the player up, studies their recent games and says
+    /// what he found.
+    func welcomeWithChessCom(_ username: String) async {
+        welcomeStep = .checking
+        if let problem = await linkChessCom(username, count: 10) {
+            welcomeStep = .failed(problem)
+            return
+        }
+        welcomeStep = .studying
+        await coach.say("Found you. Give me a minute to go through your recent games.")
+        while library.isImporting, welcomeStep == .studying {
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+        // The player may have skipped ahead while the games were studied.
+        guard welcomeStep == .studying else { return }
+        let findings = welcomeFindings()
+        welcomeStep = .overview(findings)
+        await coach.say("Here's what I found. " + findings.joined(separator: " "))
+    }
+
+    /// Moves on from the study while it carries on in the background.
+    func skipStudying() async {
+        guard welcomeStep == .studying else { return }
+        await askGoals(intro: "No problem, I'll keep studying them in the background.")
+    }
+
+    /// The welcome without chess.com: the player starts at the beginner level.
+    func welcomeAsBeginner() async {
+        settings.chessComUsername = ""
+        settings.opponentFullStrength = false
+        settings.adaptiveOpponent = true
+        settings.adaptiveRating = CoachSettings.beginnerRating
+        await askGoals(intro: "That's fine, we'll start at the beginning. I'll play like a beginner and get stronger as you win.")
+    }
+
+    /// Asks what the player wants to work on.
+    func askGoals(intro: String? = nil) async {
+        welcomeStep = .goals
+        await coach.say([intro, "What would you like to get better at? Pick as many as you like, or tell me in your own words."].compactMap { $0 }.joined(separator: " "))
+    }
+
+    /// What the study of the player's chess.com games found, in a few short sentences.
+    func welcomeFindings() -> [String] {
+        let studied = library.records.filter { $0.source == .chessCom && $0.isReviewed }
+        guard !studied.isEmpty else {
+            return ["I couldn't study your games just now, so I'll learn how you play as we go."]
+        }
+        var lines: [String] = []
+        let won = studied.filter { $0.result == .win }.count
+        let lost = studied.filter { $0.result == .loss }.count
+        let drawn = studied.filter { $0.result == .draw }.count
+        let rated = library.latestChessComRating.map { ", and you're rated about \($0)" } ?? ""
+        lines.append("In your last \(studied.count) games you won \(won), lost \(lost) and drew \(drawn)\(rated).")
+        let insights = PlayerInsights.from(studied)
+        if let accuracy = insights.averageAccuracy {
+            lines.append("Your moves averaged \(Int(accuracy.rounded()))% accuracy.")
+        }
+        if let top = insights.topThemes.first {
+            lines.append("Your most common mistake was \(Self.mistakeInWords(top.theme, title: top.title)), \(top.count) time\(top.count == 1 ? "" : "s").")
+        }
+        if let share = insights.quickMistakeShare, share >= 0.3 {
+            lines.append("\(Int((share * 100).rounded()))% of your big mistakes came on moves made in under six seconds.")
+        } else if let phase = insights.weakestPhase {
+            lines.append("Most of your mistakes came in the \(phase.rawValue).")
+        }
+        lines.append(currentOpponentRating >= CoachSettings.eloRange.upperBound
+            ? "That's beyond what I can adjust to, so I'll play at my strongest."
+            : "I'll play you at about \(currentOpponentRating) to start, and adjust after every game.")
+        return lines
+    }
+
+    /// A kind of mistake as a phrase that fits in a sentence.
+    static func mistakeInWords(_ theme: String, title: String) -> String {
+        switch theme {
+        case "hanging_piece": "leaving a piece without protection"
+        case "allowed_tactic": "missing what your opponent was setting up"
+        case "allowed_mate", "back_rank": "leaving your king open to checkmate"
+        case "missed_tactic": "missing a tactic you could have played"
+        case "missed_mate": "missing a checkmate"
+        case "missed_threat": "not answering a threat"
+        case "undeveloped_pieces": "leaving pieces at home in the opening"
+        case "early_queen": "bringing the queen out too early"
+        case "endgame_technique": "letting a won endgame slip"
+        default: title.lowercased()
+        }
+    }
+
+    /// Ends the welcome with what the player wants to work on: it's remembered, brings those lessons forward, and
+    /// the coach starts the first thing.
+    func finishGoals() async {
+        let picked = Self.welcomeGoals.filter { chosenGoals.contains($0.id) }
+        let own = goalText.trimmingCharacters(in: .whitespacesAndNewlines)
+        notebookStore.update { notebook in
+            for goal in picked { notebook.remember(goal.note, kind: .goal) }
+            if !own.isEmpty { notebook.remember(own, kind: .goal) }
+        }
+        settings.focusCategory = picked.compactMap(\.category).first ?? ""
+        gameLog.append("Welcome: goals \(picked.map(\.id)) \(own)")
+        finishWelcome()
+        activityCache = nil
+        let aims = picked.map(\.aim) + (own.isEmpty ? [] : ["what you told me"])
+        let plan = aims.isEmpty
+            ? "Then let's play a first game, so I can see how you play."
+            : "We'll work on \(aims.count == 1 ? aims[0] : aims.dropLast().joined(separator: ", ") + " and " + aims.last!), and I'll bring in lessons as we go. First, a game, so I can see how you play."
+        welcomeNotes = settings.chessComUsername.isEmpty ? [plan, BriefBuilder.notationIntro] : [plan]
+        await startNewGame()
+    }
+
+    private func finishWelcome() {
+        welcomeStep = nil
+        settings.onboarded = true
+        notebookStore.update { $0.lastOpened = .now }
+    }
+
+    /// Looks the player up on chess.com, sets the coach's level from their rating and starts reviewing their games.
+    /// Returns what went wrong, or nil when it worked.
+    func linkChessCom(_ username: String, count: Int = 15) async -> String? {
+        let name = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return "Type your chess.com username first." }
+        do {
+            let games = try await ChessComClient().recentGames(of: name, count: 5)
+            settings.chessComUsername = name
+            if settings.adaptiveOpponent, let rating = games.last(where: { $0.playerRating != nil })?.playerRating {
+                settings.adaptiveRating = min(CoachSettings.eloRange.upperBound, max(CoachSettings.eloRange.lowerBound, rating - 150))
+            }
+            gameLog.append("chess.com: linked \(name)")
+            importChessComGames(count: count)
+            return nil
+        } catch let failure as ChessComClient.Failure {
+            switch failure {
+            case .noSuchPlayer:
+                return "chess.com has no player called \(name). Check the spelling."
+            case .noGames:
+                // A new account with no games yet still connects; lessons come once there are games to study.
+                settings.chessComUsername = name
+                gameLog.append("chess.com: linked \(name), no games yet")
+                return nil
+            case .http:
+                return "chess.com isn't answering right now. Try again in a moment, or start without it."
+            }
+        } catch {
+            return "Couldn't reach chess.com. Check your internet connection and try again."
+        }
+    }
+
+    /// Connects chess.com from Settings; during the welcome it also ends the welcome and starts a game.
+    func connectFromSettings(_ username: String) async -> String? {
+        if let problem = await linkChessCom(username) { return problem }
+        if !settings.onboarded {
+            finishWelcome()
+            welcomeNotes = ["Found you. \(levelExplanation) While I study your games, let's play."]
+            if boardOpen { await startNewGame() }
+        }
+        return nil
+    }
+
+    /// Forgets the chess.com account. The games already reviewed stay, and the level keeps adjusting from results.
+    func unlinkChessCom() {
+        library.cancelImport()
+        settings.chessComUsername = ""
+    }
+
+    /// What the coach says on the Today tab.
+    var homeMessage: String {
+        guard settings.onboarded else {
+            return "Hello, I'm your chess coach. Sit down at the board and I'll introduce myself."
+        }
+        let moveNumber = (game.moves.count + 2) / 2
+        if gameStarted, game.outcome == nil, activeLesson == nil, !game.moves.isEmpty {
+            return "We're in the middle of a game, at move \(moveNumber). " + (activities.first.map { "Afterwards, I'd suggest this: \($0.title)." } ?? "")
+        }
+        if let lesson = activeLesson {
+            return "We're working on \(lesson.title). The board is waiting for you."
+        }
+        if let next = activities.first {
+            return "Good to see you. Next, I'd suggest this: \(next.title)."
+        }
+        return "Good to see you. Sit down at the board and we'll play a game."
+    }
+
+    /// The opponent's level in a few words, for the coach panel and the Today tab.
+    var levelTitle: String {
+        if settings.opponentFullStrength { return "Full strength" }
+        let rating = currentOpponentRating
+        let name = switch rating {
+        case ..<800: "Beginner"
+        case ..<1200: "Improving"
+        case ..<1600: "Club player"
+        case ..<2000: "Strong club player"
+        default: "Expert"
+        }
+        return "\(name), \(rating)"
+    }
+
+    /// What the level means and where it came from, in the coach's words.
+    var levelExplanation: String {
+        if settings.opponentFullStrength { return "I'm playing at full strength, with no allowances." }
+        let rating = currentOpponentRating
+        guard settings.adaptiveOpponent else {
+            return "I play at a fixed rating of \(rating). Turn on Adjust to my level in Settings and I'll follow your results instead."
+        }
+        if !settings.chessComUsername.isEmpty {
+            let played = library.latestChessComRating.map { ", rated about \($0)" } ?? ""
+            if rating >= CoachSettings.eloRange.upperBound {
+                return "You're \(settings.chessComUsername) on chess.com\(played). That's above my adjustable range, so I play at my strongest setting."
+            }
+            return "You're \(settings.chessComUsername) on chess.com\(played). I play you at about \(rating) and adjust after every game."
+        }
+        return "You're at beginner level: I play like a \(rating)-rated player and get stronger as you win. Connect chess.com and I'll start from your real level and build lessons from your games."
+    }
+
+    /// Clears everything the app has learned about the player, so someone new can start fresh. Keys and display
+    /// preferences stay.
+    func startOver() async {
+        library.cancelImport()
+        library.clear()
+        notebookStore.update { $0 = CoachNotebook() }
+        profileStore.update { $0 = StudentProfile() }
+        settings.chessComUsername = ""
+        settings.adaptiveOpponent = true
+        settings.opponentFullStrength = false
+        settings.adaptiveRating = CoachSettings.beginnerRating
+        settings.onboarded = false
+        settings.focusCategory = ""
+        reviews = []
+        coachReviews = []
+        coach.reset()
+        gameStarted = false
+        activityCache = nil
+        focusCache = nil
+        gameLog.append("Start over: the player's data was cleared")
+        _ = game.start(from: Snapshot.startingFEN, playerSide: .white)
+        if boardOpen {
+            endLessonState()
+            await beginWelcome()
+        }
+    }
+
     // MARK: Lessons
 
     /// Downloads and reviews the player's recent chess.com games, then rebuilds the lessons.
@@ -793,7 +1124,7 @@ final class AppModel {
         ) { [weak self] library in
             guard let self, self.settings.adaptiveOpponent, !library.records.contains(where: { $0.source == .app }),
                   let rating = library.latestChessComRating else { return }
-            self.settings.adaptiveRating = max(400, rating - 150)
+            self.settings.adaptiveRating = min(CoachSettings.eloRange.upperBound, max(CoachSettings.eloRange.lowerBound, rating - 150))
         }
     }
 
@@ -802,7 +1133,8 @@ final class AppModel {
     func refreshChessComGamesOnLaunch() {
         guard !checkedChessComThisLaunch else { return }
         checkedChessComThisLaunch = true
-        Task { await dailyLessons.refresh() }
+        // Daily lessons come from the developer's own GitHub pipeline.
+        if settings.developerTools { Task { await dailyLessons.refresh() } }
         // Games rated by an older review are downloaded again and reviewed with the current one.
         let stale = library.records.filter { $0.source == .chessCom && $0.reviewVersion != GameReviewer.version }.count
         importChessComGames(count: min(30, max(10, stale)))
@@ -994,6 +1326,17 @@ final class AppModel {
     @ObservationIgnored private var knowledge: KnowledgeBase = .empty
     /// Plies of the coach's moves that left a chance on purpose, so its notes know which slips were deliberate.
     @ObservationIgnored private var giftPlies: Set<Int> = []
+    /// The coach's last owned-up move and the better move it named, so it doesn't keep owning up, or name the
+    /// same missed idea twice in a row.
+    @ObservationIgnored private var lastOwnedUp: (ply: Int, better: String?)?
+
+    /// At most once every three of the coach's moves, and never about the same better move as last time.
+    private func mayOwnUp(to slip: MoveReview) -> Bool {
+        guard let last = lastOwnedUp, last.ply < slip.ply else { return true }
+        if slip.ply - last.ply < 6 { return false }
+        return slip.options.first?.uci != last.better
+    }
+
     /// Plies of the coach's moves where Claude chose a weaker move on purpose, to play at the student's level.
     @ObservationIgnored private var easyPlies: Set<Int> = []
     @ObservationIgnored private var leftChanceOnPurpose = false
@@ -1122,6 +1465,7 @@ final class AppModel {
     }
 
     func startLesson(_ lesson: Lesson) async {
+        if welcomeStep != nil { finishWelcome() }
         pausedLesson = nil
         if lesson.exampleIndex == 0 {
             moveOn(to: "A new activity is starting: \(lesson.title).")
@@ -1147,12 +1491,14 @@ final class AppModel {
             lessonAttempts = 0
             lessonLineIndex = 0
             lessonMatesLeft = lesson.mateIn ?? 0
+            lessonLineStep = 0
             ratingOverride = nil
             coach.focus = nil
             coach.reset()
             reviews = []
             giftPlies = []
         easyPlies = []
+        lastOwnedUp = nil
             coachReviews = []
             coachMoveChoosers = [:]
             heldCoachRatingPly = nil
@@ -1269,9 +1615,14 @@ final class AppModel {
 
         let verdict = await judgeLessonMove(uci, applied: applied, lesson: lesson)
         if verdict == .continues {
-            // Part of a mate in several moves: the engine defends, and the player finishes the job.
-            lessonMatesLeft -= 1
-            await playLessonDefence()
+            // Part of a mate in several moves, where the engine defends, or a line whose reply is part of the lesson.
+            if lesson.mateIn != nil {
+                lessonMatesLeft -= 1
+                await playLessonDefence()
+            } else {
+                await playLessonReply(lesson.solutionUCIs[lessonLineStep - 1])
+                lessonMatesLeft = (lesson.solutionUCIs.count - lessonLineStep + 1) / 2
+            }
             let text = lessonMatesLeft == 1 ? "Good. Now finish it." : "Good. Keep going."
             Task { await coach.say(text) }
             return
@@ -1281,7 +1632,8 @@ final class AppModel {
             if lessonPhase != .revealed {
                 notebookStore.update { $0.record(lesson, firstTry: firstTry, revealed: false) }
             }
-            lessonPhase = .solved
+            // Playing the answer after it was shown still counts as shown, not solved.
+            if lessonPhase != .revealed { lessonPhase = .solved }
             celebrateCheckmate()
             if !lesson.hasNextExample { finishLesson(lesson) }
             // With Claude as the coach, Claude explains why the move works, from the lines on the board.
@@ -1296,12 +1648,12 @@ final class AppModel {
                 Task { await coach.say(text) }
             } else if lesson.category != nil {
                 let line = (lesson.explanation ?? "That's it.")
-                let text = (firstTry ? "Well found. " : "") + line.replacingOccurrences(of: "That's it. ", with: "")
+                let text = (firstTry ? solvedOpener(firstTry: true) + " " : "") + line.replacingOccurrences(of: "That's it. ", with: "")
                 Task { await coach.say(text) }
             } else {
                 let why = await reason(for: uci, from: applied.fenBefore, lesson: lesson)
                 let habit = why.tactical ? (lesson.explanation?.components(separatedBy: ". ").dropFirst().joined(separator: ". ") ?? "") : ""
-                let text = [firstTry ? "Well found." : "That's it.", why.text, habit].filter { !$0.isEmpty }.joined(separator: " ")
+                let text = [solvedOpener(firstTry: firstTry), why.text, habit].filter { !$0.isEmpty }.joined(separator: " ")
                 Task { await coach.say(text) }
             }
             return
@@ -1331,7 +1683,7 @@ final class AppModel {
     /// Hints for the puzzle on the board, from its answer: first where to look (checks, captures, or the danger),
     /// then the piece, then what it does.
     private func puzzleHint(level: Int) async -> String? {
-        guard let lesson = activeLesson, let answer = lesson.solutionUCIs.first, let snapshot = Snapshot(fen: game.fen),
+        guard let lesson = activeLesson, let answer = currentLessonAnswer, let snapshot = Snapshot(fen: game.fen),
               let from = Squares.parse(answer.prefix(2)), let to = Squares.parse(answer.dropFirst(2).prefix(2)),
               let piece = snapshot[from] else { return nil }
         let phrase = PlainDescriber.sentence(PlainDescriber(snapshot: snapshot, student: game.playerSide, notation: settings.teachNotation).piece(at: from))
@@ -1455,11 +1807,23 @@ final class AppModel {
         }
     }
 
+    @ObservationIgnored private var solvedCount = 0
+
+    /// A short word when a lesson position is solved, different each time.
+    private func solvedOpener(firstTry: Bool) -> String {
+        solvedCount += 1
+        let words = firstTry
+            ? ["Well found.", "Exactly.", "Good eye.", "Yes, that's the one.", "Nicely done.", "Spot on."]
+            : ["That's it.", "There it is.", "Yes, that works.", "That's the move."]
+        return words[solvedCount % words.count]
+    }
+
     static let solutionSystem = """
     You are a chess coach. The student just solved a lesson position. In two or three short spoken sentences, say \
     why their move works and, when their real game is given, what the move they played there allowed. Read the \
     lines on the board move by move and say only what they show: what is attacked, taken, checked or won. Start \
-    with "Well found." on a first try, otherwise "That's it." The lines name owners as "the coach" and "the \
+    with a few words of praise on a first try, or a plain "that's it" kind of word otherwise, worded differently \
+    from your recent lines. The lines name owners as "the coach" and "the \
     student" so you know whose piece is whose: speak to the student as "you", and of the opponent's pieces as "my" \
     (you were their opponent in that game). \(CoachMoveChoice.personality) \(CoachMoveChoice.squareRule) Don't mention Stockfish or the engine.
     """
@@ -1467,7 +1831,7 @@ final class AppModel {
     /// For a position from the player's own game: what goes wrong after the move they played, what the move they
     /// found does instead, and the habit that would have caught it.
     private func ownMistakeExplanation(found uci: String, from fen: String, lesson: Lesson, firstTry: Bool) async -> String {
-        var parts = [firstTry ? "Well found." : "That's it."]
+        var parts = [solvedOpener(firstTry: firstTry)]
         let describer = BriefBuilder(notation: settings.teachNotation)
         let player = game.playerSide
 
@@ -1594,6 +1958,16 @@ final class AppModel {
                   case .mate(let moves) = line.score, moves < 0, -moves <= lessonMatesLeft - 1 else { return .wrong }
             return .continues
         }
+        // A line of moves: each of the player's moves must be the next one of the line.
+        let line = lesson.solutionUCIs
+        if line.count >= 3 {
+            guard uci == line[lessonLineStep] else { return .wrong }
+            if lessonLineStep + 2 < line.count {
+                lessonLineStep += 2
+                return .continues
+            }
+            return .solved
+        }
         if lesson.solutionUCIs.contains(uci) { return .solved }
         if lesson.category != nil, let before = await analysis(of: applied.fenBefore, multiPV: 4) {
             if GameReviewer.goodMoves(in: before).contains(uci) { return .solved }
@@ -1605,6 +1979,15 @@ final class AppModel {
             }
         }
         return .wrong
+    }
+
+    /// Plays the reply a lesson's line expects.
+    private func playLessonReply(_ uci: String) async {
+        guard let applied = game.play(uci: uci) else { return }
+        try? await Task.sleep(for: .milliseconds(400))
+        await boardScene.apply(applied, settling: false, placement: game.placement)
+        boardScene.showLastMove(settings.highlightLastMove ? applied : nil)
+        refreshCheck()
     }
 
     /// The engine plays the defending side's best reply in a mate puzzle.
@@ -1620,7 +2003,7 @@ final class AppModel {
     /// Shows and says the solution of the current drill.
     func revealLessonAnswer() async {
         await CoachSession.$context.withValue(coach.epoch) {
-            guard let lesson = activeLesson, let answer = lesson.solutionUCIs.first else { return }
+            guard let lesson = activeLesson, let answer = currentLessonAnswer else { return }
             if lessonPhase == .solving {
                 notebookStore.update { $0.record(lesson, firstTry: false, revealed: true) }
             }
@@ -1651,13 +2034,14 @@ final class AppModel {
         let rating = library.latestChessComRating ?? currentOpponentRating
         var ordered = Curriculum.recommended(curriculum, for: rating)
         // The category that matches the player's most common mistake comes first.
-        let focus: String? = switch library.insights.topThemes.first?.theme {
+        let mistakes: String? = switch library.insights.topThemes.first?.theme {
         case "allowed_tactic"?, "missed_tactic"?, "hanging_piece"?, "missed_threat"?: "tactics"
         case "missed_mate"?, "allowed_mate"?, "back_rank"?: "checkmate"
         case "endgame_technique"?: "endgame"
         case "undeveloped_pieces"?, "early_queen"?: "strategy"
         default: nil
         }
+        let focus = settings.focusCategory.isEmpty ? mistakes : settings.focusCategory
         if let focus {
             ordered = ordered.filter { $0.category == focus } + ordered.filter { $0.category != focus }
         }
@@ -2055,8 +2439,22 @@ final class AppModel {
                 gameLog.append("Claude: \(pool.count) candidates near the level move \(levelMove)")
             }
         }
-        let candidates = CoachMoveChoice.candidates(from: EngineAnalysis(fen: analysis.fen, lines: pool), student: game.playerSide,
+        var candidates = CoachMoveChoice.candidates(from: EngineAnalysis(fen: analysis.fen, lines: pool), student: game.playerSide,
                                                     best: analysis.best?.score)
+        // A capture the student can answer by taking back gets that line too, so Claude never calls defended
+        // material free.
+        for index in candidates.indices.prefix(3) {
+            let uci = candidates[index].uci
+            guard let before = Snapshot(fen: analysis.fen), let to = Squares.parse(uci.dropFirst(2).prefix(2)),
+                  before[to] != nil, let afterFEN = fenAfter(uci, from: analysis.fen), let after = Snapshot(fen: afterFEN),
+                  let taker = after.legalAttackers(of: to, by: game.playerSide).min(by: { (after[$0]?.kind.tradeValue ?? 0) < (after[$1]?.kind.tradeValue ?? 0) })
+            else { continue }
+            let promotes = after[taker]?.kind == .pawn && (Squares.rank(to) == 0 || Squares.rank(to) == 7)
+            let back = Squares.name(taker) + Squares.name(to) + (promotes ? "q" : "")
+            guard let backFEN = fenAfter(back, from: afterFEN), let reply = await self.analysis(of: backFEN, multiPV: 1)?.best else { continue }
+            candidates[index].ifTakenBack = (CoachMoveChoice.inWords([uci, back] + reply.moves.prefix(3), from: analysis.fen, coach: game.playerSide.opponent),
+                                             reply.score)
+        }
         guard !candidates.isEmpty else { return nil }
         let bestSAN = analysis.best?.moves.first.flatMap { SANFormatter.san(for: $0, from: analysis.fen) }
         let message = CoachMoveChoice.message(notes: PerspectiveRewriter.labeled(gameNotesText(), coach: game.playerSide.opponent),
@@ -2401,7 +2799,7 @@ final class AppModel {
             facts["lesson"] = lesson.title
             facts["goal"] = lesson.intro
         }
-        if let answer = activeLesson?.solutionUCIs.first, let from = Squares.parse(answer.prefix(2)),
+        if let answer = currentLessonAnswer, let from = Squares.parse(answer.prefix(2)),
            let piece = Snapshot(fen: game.fen)?[from] {
             facts["nudge"] = "Look at what your \(piece.kind.rawValue) on \(Squares.name(from)) can do."
         }

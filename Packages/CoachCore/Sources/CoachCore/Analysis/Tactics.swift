@@ -176,7 +176,8 @@ public enum TacticsDetector {
     public static func loosePieces(of side: Side, in snapshot: Snapshot) -> [Int] {
         snapshot.squares(of: side).filter { square in
             guard let piece = snapshot[square], piece.kind != .king else { return false }
-            let attackers = snapshot.attackers(of: square, by: side.opponent)
+            // Only attackers that can legally take count: a pinned piece is no threat to it.
+            let attackers = snapshot.legalAttackers(of: square, by: side.opponent)
             guard let cheapest = attackers.compactMap({ snapshot[$0]?.kind.tradeValue }).min() else { return false }
             return snapshot.attackers(of: square, by: side).isEmpty || cheapest < piece.kind.tradeValue
         }

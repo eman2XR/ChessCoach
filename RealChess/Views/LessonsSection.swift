@@ -7,13 +7,9 @@ struct LessonsSection: View {
     let openBoard: () -> Void
 
     var body: some View {
-        @Bindable var settings = model.settings
         curriculumSections
+        if !model.library.openLessons.isEmpty || model.library.insights.gamesReviewed > 0 {
         Section {
-            TextField("chess.com username", text: $settings.chessComUsername)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-            importRow
             insights
             ForEach(model.library.openLessons) { lesson in
                 HStack {
@@ -36,34 +32,8 @@ struct LessonsSection: View {
         } header: {
             Text("Lessons from your games")
         } footer: {
-            Text("Your games are downloaded from chess.com's public archive, then Stockfish on this device rates every move you made, including how long you took. Games you play here are added automatically.")
+            Text("Built from the games you play here and, if you connected it, your chess.com games: every move is rated on this device, including how long you took.")
         }
-    }
-
-    @ViewBuilder
-    private var importRow: some View {
-        switch model.library.importState {
-        case .idle:
-            Button("Import my recent chess.com games", systemImage: "square.and.arrow.down") {
-                model.importChessComGames()
-            }
-            .disabled(model.settings.chessComUsername.isEmpty)
-        case .downloading:
-            HStack {
-                ProgressView()
-                Text("Downloading your games")
-            }
-        case .reviewing(let game, let total, let fraction):
-            VStack(alignment: .leading) {
-                Text("Reviewing game \(game) of \(total)")
-                ProgressView(value: (Double(game - 1) + fraction) / Double(max(1, total)))
-                Button("Stop", role: .cancel) { model.library.cancelImport() }
-            }
-        case .failed(let message):
-            VStack(alignment: .leading) {
-                Text(message).foregroundStyle(.orange)
-                Button("Try again") { model.importChessComGames() }
-            }
         }
     }
 
@@ -125,7 +95,7 @@ struct LessonsSection: View {
                                 .frame(width: 28)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(lesson.title)
-                                Text("\(lesson.summary) · \(lesson.minRating ?? 0)–\(lesson.maxRating ?? 3000)")
+                                Text(model.settings.developerTools ? "\(lesson.summary) · \(lesson.minRating ?? 0)–\(lesson.maxRating ?? 3000)" : lesson.summary)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }

@@ -100,6 +100,15 @@ final class GameLibrary {
         save()
     }
 
+    /// Forgets every game and lesson, for starting over with a new player.
+    func clear() {
+        records = []
+        lessons = []
+        completedLessonIDs = []
+        importState = .idle
+        save()
+    }
+
     func markCompleted(_ lesson: Lesson) {
         completedLessonIDs.insert(lesson.id)
         save()

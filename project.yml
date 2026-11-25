@@ -7,7 +7,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.1"
+    MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "-"
@@ -58,6 +58,9 @@ targets:
     type: application
     platform: visionOS
     deploymentTarget: "26.0"
+    scheme:
+      testTargets:
+        - RealChessUITests
     sources:
       - path: RealChess
         excludes:
@@ -77,10 +80,10 @@ targets:
       path: Config/RealChess-Info.plist
       properties:
         CFBundleDisplayName: Real Chess
-        NSMicrophoneUsageDescription: Real Chess listens while you hold the Ask button, so you can ask your coach about the position.
-        NSSpeechRecognitionUsageDescription: Your questions to the coach are transcribed on this device.
-        NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSMicrophoneUsageDescription: Real Chess uses the microphone when you tap Ask to put a question to your coach. If you turn on the live voice, it also listens while you talk with the coach, and your voice is sent to OpenAI.
+        NSSpeechRecognitionUsageDescription: Your questions to the coach are turned into text so it can answer them.
         UIApplicationSceneManifest:
           UIApplicationPreferredDefaultSceneSessionRole: UISceneSessionRoleVolumetricApplication
           UIApplicationSupportsMultipleScenes: true
@@ -88,12 +91,11 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.emanuelapple.RealChess
-        # The embedded frameworks, and AppleConnect, which GenAIBridge weak-links from the OS.
         LD_RUNPATH_SEARCH_PATHS:
           - "$(inherited)"
           - "@executable_path/Frameworks"
-          - "/AppleInternal/Library/Frameworks"
         PRODUCT_NAME: RealChess
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "7"
         ENABLE_PREVIEWS: YES
         SWIFT_OBJC_BRIDGING_HEADER: RealChess/Support/RealChess-Bridging-Header.h
@@ -115,10 +117,19 @@ targets:
     dependencies:
       - target: ChessKit
       - target: CoachCore
-      # GenAIBridge 2.7.0 from GenAIBridgeBinaries, downloaded to build/vendor (checksums pinned there).
-      - framework: build/vendor/genai-bridge-2.7.0/GenAIBridge.xcframework
-        embed: true
-        codeSign: true
-      - framework: build/vendor/genai-bridge-2.7.0/GenAIBridgeCore.xcframework
-        embed: true
-        codeSign: true
+
+  # Drives the app in the simulator for walkthroughs; see tools/sim/drive.py.
+  RealChessUITests:
+    type: bundle.ui-testing
+    platform: visionOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: RealChessUITests
+    dependencies:
+      - target: RealChess
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.emanuelapple.RealChess.UITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: RealChess
+        TARGETED_DEVICE_FAMILY: "7"

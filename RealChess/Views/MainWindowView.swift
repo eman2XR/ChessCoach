@@ -8,47 +8,28 @@ struct MainWindowView: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
     /// The open tab; a launch option can pick one for screenshots.
-    @State private var tab = UserDefaults.standard.string(forKey: "RealChessDemoTab") ?? "Review"
+    @State private var tab = UserDefaults.standard.string(forKey: "RealChessDemoTab") ?? "Today"
 
     var body: some View {
         @Bindable var settings = model.settings
         TabView(selection: $tab) {
-            ReviewTab(openBoard: openBoardIfNeeded)
+            TodayTab(openBoard: openBoardIfNeeded, toggleBoard: toggleBoard)
                 .background { StudyWood().ignoresSafeArea() }
                 .glassBackgroundEffect(displayMode: .never)
-                .tabItem { Label("Review", systemImage: "list.bullet.clipboard") }
-                .tag("Review")
-            PlayTab(toggleBoard: toggleBoard, openBoard: openBoardIfNeeded)
+                .tabItem { Label("Today", systemImage: "sun.max") }
+                .tag("Today")
+            LearnTab(openBoard: openBoardIfNeeded)
                 .background { StudyWood().ignoresSafeArea() }
                 .glassBackgroundEffect(displayMode: .never)
-                .tabItem { Label("Play", systemImage: "checkerboard.rectangle") }
-                .tag("Play")
-            NavigationStack {
-                StudyForm { LessonsSection(openBoard: openBoardIfNeeded) }
-                    .navigationTitle("Lessons")
-            }
-            .background { StudyWood().ignoresSafeArea() }
-            .glassBackgroundEffect(displayMode: .never)
-            .tabItem { Label("Lessons", systemImage: "graduationcap") }
-                .tag("Lessons")
-            CoachTab()
+                .tabItem { Label("Learn", systemImage: "graduationcap") }
+                .tag("Learn")
+            SettingsTab()
                 .background { StudyWood().ignoresSafeArea() }
                 .glassBackgroundEffect(displayMode: .never)
-                .tabItem { Label("Coach", systemImage: "person.wave.2") }
-                .tag("Coach")
-            BoardTab()
-                .background { StudyWood().ignoresSafeArea() }
-                .glassBackgroundEffect(displayMode: .never)
-                .tabItem { Label("Board", systemImage: "slider.horizontal.3") }
-                .tag("Board")
-            HistoryTab()
-                .background { StudyWood().ignoresSafeArea() }
-                .glassBackgroundEffect(displayMode: .never)
-                .tabItem { Label("History", systemImage: "clock.arrow.circlepath") }
-                .tag("History")
+                .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tag("Settings")
         }
         .background { StudyWood().clipShape(.rect(cornerRadius: 46)) }
-        .glassBackgroundEffect(displayMode: .never)
         .glassBackgroundEffect(displayMode: .never)
         .clipShape(.rect(cornerRadius: 46))
         .onChange(of: settings.teachNotation) { model.refreshBoardDecorations() }
@@ -87,102 +68,8 @@ struct MainWindowView: View {
     }
 }
 
-/// Opening the board, the current game at a glance, the next lesson, and the opponent.
-private struct PlayTab: View {
-    @Environment(AppModel.self) private var model
-    let toggleBoard: () -> Void
-    let openBoard: () -> Void
-
-    var body: some View {
-        @Bindable var settings = model.settings
-        NavigationStack {
-            StudyForm {
-                Section {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("Sit at a table and play a training game at your level, with a coach beside you who checks everything with Stockfish.")
-                            .foregroundStyle(.secondary)
-                        Button(action: toggleBoard) {
-                            Label(model.boardOpen ? "Put the board away" : "Sit down and play",
-                                  systemImage: model.boardOpen ? "xmark.circle" : "play.fill")
-                                .font(.title3.weight(.semibold))
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.roundedRectangle(radius: 16))
-                    }
-                    .padding(.vertical, 6)
-                    if model.boardOpen {
-                        BoardStandControls()
-                    }
-                }
-
-                Section("This game") {
-                    LabeledContent("You play", value: model.game.playerSide == .white ? "White" : "Black")
-                    LabeledContent("Opponent", value: settings.opponentFullStrength ? "Full strength" : "Rated \(model.currentOpponentRating)")
-                    LabeledContent("Moves played", value: "\((model.game.moves.count + 1) / 2)")
-                    if let accuracy = model.gameAccuracy {
-                        LabeledContent("Your accuracy", value: "\(Int(accuracy.rounded()))%")
-                    }
-                    if let opening = model.currentOpening {
-                        LabeledContent("Opening", value: opening.name)
-                    }
-                }
-
-                let fromGames = model.library.openLessons.first
-                let fromCurriculum = model.curriculumForPlayer.first { !model.library.completedLessonIDs.contains($0.id) }
-                if fromGames != nil || fromCurriculum != nil {
-                    Section("Next lessons") {
-                        ForEach([fromGames, fromCurriculum].compactMap { $0 }) { next in
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(next.title).font(.headline)
-                                    Text(next.category.map { "\(Curriculum.title(of: $0)) · \(next.summary)" } ?? next.summary)
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Button("Start") {
-                                    openBoard()
-                                    Task { await model.startLesson(next) }
-                                }
-                                .buttonStyle(.borderedProminent)
-                            }
-                        }
-                    }
-                }
-
-                Section {
-                    Picker("You play", selection: $settings.sidePreference) {
-                        ForEach(SidePreference.allCases) { Text($0.title).tag($0) }
-                    }
-                    Toggle("Full strength", isOn: $settings.opponentFullStrength)
-                    if !settings.opponentFullStrength {
-                        Toggle("Adjust to my level", isOn: $settings.adaptiveOpponent)
-                        if settings.adaptiveOpponent {
-                            LabeledContent("Opponent rating now", value: "\(settings.adaptiveRating)")
-                        } else {
-                            VStack(alignment: .leading) {
-                                Text("Rating \(settings.opponentElo)")
-                                Slider(
-                                    value: Binding(get: { Double(settings.opponentElo) }, set: { settings.opponentElo = Int($0.rounded()) }),
-                                    in: Double(CoachSettings.eloRange.lowerBound)...Double(CoachSettings.eloRange.upperBound),
-                                    step: 10
-                                )
-                            }
-                        }
-                    }
-                } header: {
-                    Text("Opponent")
-                } footer: {
-                    Text("When it adjusts to your level, the opponent gets a little stronger after you win and gentler after you lose. Below 1320 it plays like a club player who sometimes slips.")
-                }
-            }
-            .navigationTitle("Real Chess")
-        }
-    }
-}
-
 /// The talking coach, how often it speaks, and the voices.
-private struct CoachTab: View {
+struct CoachTab: View {
     @Environment(AppModel.self) private var model
     @State private var apiKeyDraft = ""
     @State private var hasAPIKey = KeychainStore.read(KeychainStore.anthropicAccount) != nil
@@ -196,11 +83,11 @@ private struct CoachTab: View {
         @Bindable var settings = model.settings
         let mode = settings.coachMode
         let usesOpenAIVoice = mode == .live || (mode == .claude && settings.claudeReadsWithOpenAIVoice && hasOpenAIKey)
-        NavigationStack {
-            StudyForm {
+        StudyForm {
                 Section {
                     Picker("Coach", selection: model.coachModeBinding) {
-                        ForEach(CoachMode.allCases) { Text($0.title).tag($0) }
+                        // Claude is offered once it can be reached: built in, or with the player's own key.
+                        ForEach(CoachMode.allCases.filter { $0 != .claude || ClaudeClient.isConfigured || mode == .claude }) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
                 } footer: {
@@ -211,7 +98,8 @@ private struct CoachTab: View {
                                 .foregroundStyle(.orange)
                         }
                         if mode == .live, let problem = model.coach.conversation.lastError {
-                            Text("Last problem: \(problem)").foregroundStyle(.orange)
+                            Text(settings.developerTools ? "Last problem: \(problem)" : "The live voice couldn't connect. Check your OpenAI key and internet connection.")
+                                .foregroundStyle(.orange)
                         }
                     }
                 }
@@ -248,7 +136,7 @@ private struct CoachTab: View {
                             Task { await model.restartConversation() }
                         }
                     }
-                    if mode == .builtIn {
+                    if mode == .builtIn, settings.developerTools {
                         Picker("Explanations by", selection: $settings.brain) {
                             ForEach(BrainChoice.allCases) { Text($0.title).tag($0) }
                         }
@@ -325,6 +213,7 @@ private struct CoachTab: View {
                             }
                             .disabled(openAIKeyDraft.isEmpty)
                         }
+                        if settings.developerTools {
                         Picker("Claude through", selection: $settings.claudeEndpoint) {
                             Text("GenAIBridge in this app").tag(ClaudeClient.genAIBridgeInApp)
                             Text("GenAIBridge app on this device").tag(ClaudeClient.genAIBridgeEndpoint)
@@ -332,6 +221,7 @@ private struct CoachTab: View {
                             if ![ClaudeClient.genAIBridgeInApp, ClaudeClient.genAIBridgeEndpoint, ClaudeClient.anthropicEndpoint].contains(settings.claudeEndpoint) {
                                 Text("Custom").tag(settings.claudeEndpoint)
                             }
+                        }
                         }
                         if settings.claudeEndpoint == ClaudeClient.anthropicEndpoint || hasAPIKey {
                             if hasAPIKey {
@@ -367,6 +257,7 @@ private struct CoachTab: View {
                                 .disabled(gatewayTokenDraft.isEmpty)
                             }
                         }
+                        if settings.developerTools {
                         TextField("Claude endpoint", text: $settings.claudeEndpoint)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
@@ -376,24 +267,25 @@ private struct CoachTab: View {
                         TextField("Live voice model", text: $settings.realtimeModel)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
+                        }
                     }
                 } footer: {
-                    Text("GenAIBridge in this app reaches Claude through Floodgate with your AppleConnect sign-in and needs no key. The OpenAI key is used for the live voice and for reading Claude's words aloud. If Claude is unavailable, the engine chooses the coach's moves and the built-in coach speaks.")
+                    Text(settings.developerTools
+                         ? "GenAIBridge in this app reaches Claude through Floodgate with your AppleConnect sign-in and needs no key. The OpenAI key is used for the live voice and for reading Claude's words aloud. If Claude is unavailable, the engine chooses the coach's moves and the built-in coach speaks."
+                         : "Keys stay on this device. An OpenAI key gives the coach a natural voice and lets you talk with it live; an Anthropic key lets Claude coach you. Without any key, the built-in coach still checks every move with Stockfish.")
                 }
             }
-            .navigationTitle("Coach")
-        }
+            .navigationTitle("Coach and voice")
     }
 }
 
 /// Learning aids, sounds, and the evaluation bar.
-private struct BoardTab: View {
+struct BoardTab: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         @Bindable var settings = model.settings
-        NavigationStack {
-            StudyForm {
+        StudyForm {
                 Section {
                     Toggle("Show square names", isOn: $settings.teachNotation)
                     Toggle("Highlight the last move", isOn: $settings.highlightLastMove)
@@ -431,13 +323,12 @@ private struct BoardTab: View {
                     }
                 }
             }
-            .navigationTitle("Board")
-        }
+            .navigationTitle("Board and sound")
     }
 }
 
 /// The moves of this game rated against Stockfish, what was said, and recurring patterns.
-private struct HistoryTab: View {
+struct ThisGamePage: View {
     @Environment(AppModel.self) private var model
 
     /// One rated move: its number, the move, Stockfish's verdict, and the best move when it was something else.
@@ -464,8 +355,7 @@ private struct HistoryTab: View {
     }
 
     var body: some View {
-        NavigationStack {
-            StudyForm {
+        StudyForm {
                 Section {
                     if model.reviews.isEmpty {
                         Text("Your moves will be rated here as you play.").foregroundStyle(.secondary)
@@ -505,7 +395,9 @@ private struct HistoryTab: View {
                     ForEach(model.coach.lines.reversed()) { line in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(line.text)
-                            Text(line.source).font(.caption).foregroundStyle(.secondary)
+                            // Which model said it is for the developer; players see who spoke.
+                            Text(model.settings.developerTools ? line.source : (line.source == "You" ? "You" : "Coach"))
+                                .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -522,8 +414,7 @@ private struct HistoryTab: View {
                     }
                 }
             }
-            .navigationTitle("History")
-        }
+            .navigationTitle("This game")
     }
 }
 
@@ -553,7 +444,7 @@ struct BoardStandControls: View {
 
 /// What the coach remembers about the player: notes from conversations, positions waiting to come back, and
 /// whether the board opens on the plan.
-private struct CoachMemorySection: View {
+struct CoachMemorySection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {

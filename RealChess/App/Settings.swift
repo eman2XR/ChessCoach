@@ -95,6 +95,8 @@ enum SidePreference: String, CaseIterable, Identifiable {
 final class CoachSettings {
     static let eloRange = 400...3190
     static let defaultClaudeModel = "claude-opus-5-5"
+    /// Where a player without a chess.com account starts: the coach plays like a beginner and adjusts from there.
+    static let beginnerRating = 600
 
     private enum Keys {
         static let opponentElo = "opponentElo"
@@ -129,6 +131,9 @@ final class CoachSettings {
         static let coachVoiceStyle = "coachVoiceStyle"
         static let coachStyle = "coachStyle"
         static let thinkAloud = "thinkAloud"
+        static let onboarded = "onboardingDone"
+        static let developerTools = "developerTools"
+        static let focusCategory = "focusCategory"
     }
 
     private let defaults = UserDefaults.standard
@@ -193,6 +198,17 @@ final class CoachSettings {
     var claudeEndpoint: String { didSet { defaults.set(claudeEndpoint, forKey: Keys.claudeEndpoint) } }
     var coachStyle: PromptBuilder.CoachStyle { didSet { defaults.set(coachStyle.rawValue, forKey: Keys.coachStyle) } }
     var thinkAloud: ThinkAloud { didSet { defaults.set(thinkAloud.rawValue, forKey: Keys.thinkAloud) } }
+    /// The kind of lesson the player chose to work on in the welcome, brought forward in the course; empty for none.
+    var focusCategory: String { didSet { defaults.set(focusCategory, forKey: Keys.focusCategory) } }
+    /// Whether the coach has welcomed the player and asked about chess.com.
+    var onboarded: Bool { didSet { defaults.set(onboarded, forKey: Keys.onboarded) } }
+    /// The developer's tools: the Report button, daily lessons from GitHub, and raw model and endpoint settings.
+    var developerTools: Bool {
+        didSet {
+            defaults.set(developerTools, forKey: Keys.developerTools)
+            GameLog.isEnabled = developerTools
+        }
+    }
     static let realtimeVoices = ["echo", "cedar", "ash", "ballad", "verse", "alloy", "marin", "coral", "sage", "shimmer"]
     /// Voices for reading Claude's words: the live voices plus those only the text-to-speech model has.
     static let readingVoices = ["echo", "cedar", "onyx", "fable", "ash", "ballad", "verse", "alloy", "marin", "nova", "coral", "sage", "shimmer"]
@@ -217,6 +233,11 @@ final class CoachSettings {
     }
 
     init() {
+        // Decided once, on the first launch of this version: an install from before the welcome existed keeps its
+        // old behavior and gets the developer's tools; a new install gets neither. The decision is stored, so it
+        // never changes on later launches.
+        let decided = defaults.object(forKey: Keys.developerTools) != nil
+        let returning = !decided && (defaults.bool(forKey: "grandmasterVoiceSet") || defaults.object(forKey: Keys.chessCom) != nil)
         let storedElo = defaults.integer(forKey: Keys.opponentElo)
         opponentElo = Self.eloRange.contains(storedElo) ? storedElo : 1000
         opponentFullStrength = defaults.bool(forKey: Keys.fullStrength)
@@ -242,15 +263,20 @@ final class CoachSettings {
         rateMoves = defaults.object(forKey: Keys.rating) as? Bool ?? true
         adaptiveOpponent = defaults.object(forKey: Keys.adaptive) as? Bool ?? true
         let storedAdaptive = defaults.integer(forKey: Keys.adaptiveRating)
-        adaptiveRating = storedAdaptive >= 400 ? storedAdaptive : 1000
-        chessComUsername = defaults.string(forKey: Keys.chessCom) ?? "eman2xr"
+        adaptiveRating = storedAdaptive >= 400 ? storedAdaptive : Self.beginnerRating
+        let username = defaults.string(forKey: Keys.chessCom) ?? ""
+        chessComUsername = username
+        onboarded = defaults.object(forKey: Keys.onboarded) as? Bool ?? (returning && !username.isEmpty)
+        developerTools = defaults.object(forKey: Keys.developerTools) as? Bool ?? returning
         showEvaluation = defaults.object(forKey: Keys.evaluation) as? Bool ?? true
         soundVolume = defaults.object(forKey: Keys.soundVolume) as? Double ?? 0.7
         chessSet = ChessSetStyle(rawValue: defaults.string(forKey: Keys.chessSet) ?? "") ?? .marble
         openToPlan = defaults.object(forKey: Keys.openToPlan) as? Bool ?? true
         boardScale = defaults.object(forKey: Keys.boardScale) as? Double ?? 1.0
         boardTilt = defaults.object(forKey: Keys.boardTilt) as? Double ?? 0
-        useRealtimeVoice = defaults.object(forKey: Keys.realtime) as? Bool ?? true
+        // The live voice needs the player's own OpenAI key, so a new player starts with the built-in coach.
+        useRealtimeVoice = defaults.object(forKey: Keys.realtime) as? Bool ?? returning
+
         if defaults.bool(forKey: "grandmasterVoiceSet") {
             realtimeVoiceName = defaults.string(forKey: Keys.realtimeVoice) ?? "echo"
         } else {
@@ -269,9 +295,16 @@ final class CoachSettings {
         claudeChoosesMoves = defaults.bool(forKey: Keys.claudeChoosesMoves)
         claudeReadsWithOpenAIVoice = defaults.object(forKey: Keys.claudeReadsWithOpenAIVoice) as? Bool ?? true
         coachVoiceStyle = defaults.string(forKey: Keys.coachVoiceStyle) ?? ""
-        claudeEndpoint = defaults.string(forKey: Keys.claudeEndpoint) ?? ClaudeClient.genAIBridgeInApp
+        focusCategory = defaults.string(forKey: Keys.focusCategory) ?? ""
+        claudeEndpoint = defaults.string(forKey: Keys.claudeEndpoint) ?? ClaudeClient.defaultEndpoint
         coachStyle = PromptBuilder.CoachStyle(rawValue: defaults.string(forKey: Keys.coachStyle) ?? "") ?? .grandmaster
         thinkAloud = ThinkAloud(rawValue: defaults.string(forKey: Keys.thinkAloud) ?? "") ?? .importantMoves
+        GameLog.isEnabled = developerTools
+        if !decided {
+            defaults.set(developerTools, forKey: Keys.developerTools)
+            defaults.set(onboarded, forKey: Keys.onboarded)
+            defaults.set(useRealtimeVoice, forKey: Keys.realtime)
+        }
     }
 }
 

@@ -1,70 +1,154 @@
 import CoachCore
 import SwiftUI
 
-/// The player's latest chess.com games, fetched at launch and rated by Stockfish, with the moments worth learning from.
-struct ReviewTab: View {
+/// The coach's home: a word from the coach, the player's level, and what to do next.
+struct TodayTab: View {
+    @Environment(AppModel.self) private var model
+    let openBoard: () -> Void
+    let toggleBoard: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            StudyForm {
+                Section {
+                    HStack(alignment: .top, spacing: 16) {
+                        CoachAvatarView(mood: .idle)
+                            .frame(width: 96, height: 115)
+                            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.brass, lineWidth: 2))
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text(model.homeMessage)
+                                .font(Theme.serif(.title3))
+                                .fixedSize(horizontal: false, vertical: true)
+                            Button(action: toggleBoard) {
+                                Label(model.boardOpen ? "Put the board away" : "Sit down at the board",
+                                      systemImage: model.boardOpen ? "xmark.circle" : "play.fill")
+                                    .font(.title3.weight(.semibold))
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .buttonBorderShape(.roundedRectangle(radius: 16))
+                        }
+                    }
+                    .padding(.vertical, 6)
+                }
+                if model.settings.onboarded {
+                    LevelSection()
+                    UpNextSection(openBoard: openBoard)
+                    if model.settings.developerTools {
+                        DailyLessonSection(openBoard: openBoard)
+                    }
+                }
+            }
+            .navigationTitle("Today")
+        }
+        .onAppear { model.refreshChessComGamesOnLaunch() }
+    }
+}
+
+/// The level the coach plays at and where it came from, with a way to connect chess.com.
+struct LevelSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(model.levelTitle)
+                    .font(Theme.serif(.title3, weight: .semibold))
+                    .foregroundStyle(Theme.brass)
+                Text(model.levelExplanation)
+                    .foregroundStyle(Theme.cream.opacity(0.8))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 4)
+            if model.settings.chessComUsername.isEmpty {
+                NavigationLink {
+                    LevelPage()
+                } label: {
+                    Label("Connect chess.com", systemImage: "link")
+                }
+            } else {
+                ImportStatusRow()
+            }
+        } header: {
+            Text("Your level")
+        }
+    }
+}
+
+/// Lessons, the training plan, the player's reviewed games and the current game, in one place.
+struct LearnTab: View {
     @Environment(AppModel.self) private var model
     let openBoard: () -> Void
 
     var body: some View {
         NavigationStack {
             StudyForm {
-                UpNextSection(openBoard: openBoard)
-                DailyLessonSection(openBoard: openBoard)
                 trainingPlan
-                Section {
-                    status
-                    if model.recentChessComGames.isEmpty, !model.library.isImporting {
-                        Text("Your reviewed chess.com games will appear here.")
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(model.recentChessComGames) { record in
-                        NavigationLink {
-                            GameReviewView(record: record, openBoard: openBoard)
-                        } label: {
-                            GameRow(record: record)
+                LessonsSection(openBoard: openBoard)
+                if !model.settings.chessComUsername.isEmpty || !model.recentChessComGames.isEmpty {
+                    Section {
+                        if model.recentChessComGames.isEmpty, !model.library.isImporting {
+                            Text("Your reviewed chess.com games will appear here.")
+                                .foregroundStyle(.secondary)
                         }
+                        ForEach(model.recentChessComGames) { record in
+                            NavigationLink {
+                                GameReviewView(record: record, openBoard: openBoard)
+                            } label: {
+                                GameRow(record: record)
+                            }
+                        }
+                    } header: {
+                        Text(model.settings.chessComUsername.isEmpty ? "Your games" : "Latest games of \(model.settings.chessComUsername)")
+                    } footer: {
+                        Text("New games are downloaded from chess.com each time the app opens, and every move you made is rated on this device.")
                     }
-                } header: {
-                    Text(model.settings.chessComUsername.isEmpty ? "Your games" : "Latest games of \(model.settings.chessComUsername)")
-                } footer: {
-                    Text("New games are downloaded from chess.com each time the app opens, and Stockfish on this device rates every move you made. Set your username in Lessons.")
+                }
+                Section {
+                    NavigationLink {
+                        ThisGamePage()
+                    } label: {
+                        Label("This game: your moves, the coach's and what was said", systemImage: "list.number")
+                    }
                 }
             }
-            .navigationTitle("Review")
+            .navigationTitle("Learn")
         }
-        .onAppear { model.refreshChessComGamesOnLaunch() }
     }
 
     /// The things most worth practicing, each a lesson built from the player's own mistakes and matching puzzles.
     @ViewBuilder
     private var trainingPlan: some View {
         let areas = model.focusAreas
-        Section {
-            if areas.isEmpty {
-                Text(model.library.isImporting
-                     ? "Reviewing your games. Your plan appears when the review finishes."
-                     : "Play or import a few games, and the lessons you need most will appear here.")
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(Array(areas.enumerated()), id: \.element.id) { index, area in
-                FocusCard(area: area, rank: index + 1) {
-                    openBoard()
-                    Task { await model.startLesson(area.lesson) }
+        if !areas.isEmpty || model.library.isImporting {
+            Section {
+                if areas.isEmpty {
+                    Text("Reviewing your games. Your plan appears when the review finishes.")
+                        .foregroundStyle(.secondary)
                 }
+                ForEach(Array(areas.enumerated()), id: \.element.id) { index, area in
+                    FocusCard(area: area, rank: index + 1) {
+                        openBoard()
+                        Task { await model.startLesson(area.lesson) }
+                    }
+                }
+            } header: {
+                Text("Your training plan")
+            } footer: {
+                Text("Built from the mistakes found in your games, grouped by game length. Each lesson starts with positions from your own games, then puzzles from the Lichess puzzle database on the same idea.")
             }
-        } header: {
-            Text("Your training plan")
-        } footer: {
-            Text("Built from the mistakes Stockfish found in your games, grouped by game length. Each lesson starts with positions from your own games, then puzzles from the Lichess puzzle database on the same idea.")
         }
     }
+}
 
-    @ViewBuilder
-    private var status: some View {
+/// Where the chess.com download and review stands, with a way to check again.
+struct ImportStatusRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
         switch model.library.importState {
         case .idle:
-            Button("Check for new games", systemImage: "arrow.clockwise") { model.importChessComGames(count: 10) }
+            Button("Check chess.com for new games", systemImage: "arrow.clockwise") { model.importChessComGames(count: 10) }
                 .disabled(model.settings.chessComUsername.isEmpty)
         case .downloading:
             HStack {
@@ -73,7 +157,7 @@ struct ReviewTab: View {
             }
         case .reviewing(let game, let total, let fraction):
             VStack(alignment: .leading) {
-                Text("Reviewing new game \(game) of \(total)")
+                Text("Studying your game \(game) of \(total)")
                 ProgressView(value: (Double(game - 1) + fraction) / Double(max(1, total)))
             }
         case .failed(let message):

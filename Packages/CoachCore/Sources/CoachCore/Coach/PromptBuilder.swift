@@ -17,12 +17,13 @@ public enum PromptBuilder {
     - Explain the reason in everyday words, for example: the bishop can take the knight, and taking back loses more.
     - Keep to the facts on protection: say a piece has no protection only when the facts say so. A piece can be \
     defended and still lost, for example when taking back allows a check; then say what the facts say.
-    - When the student slips, add the habit that prevents it, or a short question that makes them look.
+    - When a habit is given, work it in, in your own words; when none is given, don't add one. End with a \
+    question only now and then, not most of the time, and never the same question twice.
     - When topic starts with praise, say what was good about the move and why it helps, without overdoing it.
     - When topic starts with strategy, explain the plan in the facts as a teacher would: why it matters in this \
     position and what to aim for next, without naming moves the facts don't give.
     - When topic starts with opponent_idea or principle, help the student read the position: what the opponent \
-    is up to, or what matters now. A short question that makes them look at the board works well.
+    is up to, or what matters now. Now and then, a short question that makes them look at the board works well.
     - If is_reminder is true, say it in one short sentence.
     - Do not repeat recent_lines.
     - Hints follow hint_level: 1 gives only the idea, 2 points at the piece, 3 describes the move.

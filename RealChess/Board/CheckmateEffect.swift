@@ -30,6 +30,13 @@ extension BoardScene {
         addShockwave(at: center)
         Task { await hopPieces(from: center, except: square) }
         await flingShards(from: burstPoint, side: side)
+        // Afterwards the king lies on its square, toppled, so the board still shows who was mated.
+        guard pieces[square] === king else { return }
+        var toppled = rest
+        toppled.rotation = simd_quatf(angle: .pi / 2, axis: [0, 0, 1]) * rest.rotation
+        toppled.translation += [0.012, 0.009, 0]
+        king.transform = toppled
+        king.isEnabled = true
     }
 
     private func addFlash(at point: SIMD3<Float>) {

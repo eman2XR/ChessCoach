@@ -29,7 +29,7 @@
      "h1h8"
     ],
     "mateIn": 1,
-    "explanation": "Rook takes on h8 checks along the back row, and the king's own pawns block every escape.",
+    "explanation": "Rook takes the knight on h8, checkmate: the king's own pawns block every escape from the back row.",
     "source": "lichess 7V8Wr"
    },
    {
@@ -38,7 +38,7 @@
      "c3a1"
     ],
     "mateIn": 1,
-    "explanation": "Queen takes on a1 checks along the back row, and the king's own pawns block every escape.",
+    "explanation": "Queen takes the rook on a1, checkmate: the king's own pawns block every escape from the back row.",
     "source": "lichess 2zHIk"
    }
   ]
@@ -73,7 +73,7 @@
      "h7h8"
     ],
     "mateIn": 1,
-    "explanation": "Rook to h8: one rook holds the row in front of the king and the other checks on the edge.",
+    "explanation": "Rook to h8, checkmate: one rook holds the row in front of the king, and the other checks on the edge.",
     "source": "lichess 14V8I"
    },
    {
@@ -82,7 +82,7 @@
      "h4h7"
     ],
     "mateIn": 1,
-    "explanation": "Rook to h7: one rook holds the row in front of the king and the other checks on the edge.",
+    "explanation": "Rook to h7, checkmate: one rook holds the row in front of the king, and the other checks on the edge.",
     "source": "lichess 2GXrT"
    }
   ]
@@ -132,7 +132,7 @@
      "c4d6"
     ],
     "mateIn": 1,
-    "explanation": "Knight to d6: the king is boxed in by its own pieces, and nothing can block a knight check.",
+    "explanation": "Knight to d6, checkmate: the king is boxed in by its own pieces, and a knight check can't be blocked.",
     "source": "lichess 0IBhi"
    },
    {
@@ -141,7 +141,7 @@
      "g5h7"
     ],
     "mateIn": 1,
-    "explanation": "Knight to h7: the king is boxed in by its own pieces, and nothing can block a knight check.",
+    "explanation": "Knight to h7, checkmate: the king is boxed in by its own pieces, and a knight check can't be blocked.",
     "source": "lichess 0Qk1z"
    }
   ]
@@ -167,7 +167,7 @@
      "e1e8"
     ],
     "mateIn": 2,
-    "explanation": "Rook to e8 forces a piece onto the king's last free square, and then the knight mates.",
+    "explanation": "Rook to e8 is check. Then their knight goes to g8, and your knight takes the pawn on f7, and that's checkmate.",
     "source": "lichess 08zS8"
    },
    {
@@ -176,7 +176,7 @@
      "a5a1"
     ],
     "mateIn": 2,
-    "explanation": "Queen to a1 forces a piece onto the king's last free square, and then the knight mates.",
+    "explanation": "Queen to a1 is check. Then their knight goes to b1, and your knight goes to a2, and that's checkmate.",
     "source": "lichess ESKuN"
    },
    {
@@ -185,7 +185,7 @@
      "d4g1"
     ],
     "mateIn": 2,
-    "explanation": "Queen to g1 forces a piece onto the king's last free square, and then the knight mates.",
+    "explanation": "Queen to g1 is check. Then their rook takes the queen on g1, and your knight goes to f2, and that's checkmate.",
     "source": "lichess 15PRk"
    }
   ]
@@ -211,7 +211,7 @@
      "b1a1"
     ],
     "mateIn": 3,
-    "explanation": "Rook to a1 starts it, and mate follows in 3 moves: the knight takes the king's escape squares, and a rook or queen mates along the edge.",
+    "explanation": "Rook to a1 is check. Then their bishop goes to a2, and your rook takes the bishop on a2, with check.",
     "source": "lichess 0on5h"
    },
    {
@@ -229,7 +229,7 @@
      "c6e7"
     ],
     "mateIn": 3,
-    "explanation": "Knight to e7 starts it, and mate follows in 3 moves: the knight takes the king's escape squares, and a rook or queen mates along the edge.",
+    "explanation": "Knight to e7 is check. Then their king goes to h8, and your rook takes the pawn on h7, with check.",
     "source": "lichess 1uHR8"
    }
   ]
@@ -352,7 +352,7 @@
      "h2e2"
     ],
     "mateIn": 1,
-    "explanation": "Queen to e2: the queen lands right next to the king, and a pawn guards it, so the king can't take it.",
+    "explanation": "Queen to e2, checkmate: the queen lands right next to the king, and a pawn guards her, so the king can't take her.",
     "source": "lichess 0Jfan"
    },
    {
@@ -361,7 +361,7 @@
      "h5f7"
     ],
     "mateIn": 1,
-    "explanation": "Queen to f7: the queen lands right next to the king, and a pawn guards it, so the king can't take it.",
+    "explanation": "Queen to f7, checkmate: the queen lands right next to the king, and a pawn guards her, so the king can't take her.",
     "source": "lichess 099Bj"
    }
   ]
@@ -387,7 +387,7 @@
      "d4g7"
     ],
     "mateIn": 1,
-    "explanation": "Queen to g7: the king's own rooks sit on both sides of it, so a check from the front is mate.",
+    "explanation": "Queen to g7, checkmate: the king's own rooks sit on both sides of it, so it can't step aside.",
     "source": "lichess D2Xmd"
    },
    {
@@ -405,7 +405,7 @@
      "c5e3"
     ],
     "mateIn": 1,
-    "explanation": "Queen to e3: the king's own rooks sit on both sides of it, so a check from the front is mate.",
+    "explanation": "Queen to e3, checkmate: the king's own rooks sit on both sides of it, so it can't step aside.",
     "source": "lichess 4ufm0"
    }
   ]
@@ -429,7 +429,7 @@
     "solution": [
      "c5e6"
     ],
-    "explanation": "Knight to e6 checks the king and attacks the rook at once. After the king moves, it falls.",
+    "explanation": "Knight to e6 is check, and it also attacks the rook on d8. Then their king goes to f6, and your knight takes the rook on d8.",
     "source": "lichess 0E0md"
    },
    {
@@ -437,7 +437,7 @@
     "solution": [
      "f5d6"
     ],
-    "explanation": "Knight to d6 checks the king and attacks the rook at once. After the king moves, it falls.",
+    "explanation": "Knight to d6 is check, and it also attacks the rook on b5. Then their king goes to e5, and your knight takes the rook on b5.",
     "source": "lichess 0CfjE"
    },
    {
@@ -469,15 +469,17 @@
     "solution": [
      "h7h2"
     ],
-    "explanation": "Rook to h2 attacks the king. When it steps aside, the piece behind it falls.",
+    "explanation": "Rook to h2 is check. Then their king goes to e3, and your rook takes the rook on b2.",
     "source": "lichess 0J1zL"
    },
    {
     "fen": "8/5Rp1/7p/8/P2kB3/3P2Pb/4r2P/6K1 b - - 2 30",
     "solution": [
-     "e2e1"
+     "e2e1",
+     "g1f2",
+     "e1f1"
     ],
-    "explanation": "Rook to e1 attacks the king. When it steps aside, the piece behind it falls.",
+    "explanation": "Rook to e1 is check. Then their king goes to f2, and your rook goes to f1, with check. Then their king goes to e2, and your rook takes the rook on f7.",
     "source": "lichess 0KZiT"
    }
   ]
@@ -502,15 +504,16 @@
      "e5e1"
     ],
     "mateIn": 2,
-    "explanation": "Queen to e1 checks the king and attacks the rook in the same move. After the king moves, it falls.",
-    "source": "lichess 04BWh"
+    "explanation": "Queen to e1 is check, and it also attacks the rook on f2. Then their rook goes to f1, and your queen takes the rook on f1, and that's checkmate.",
+    "source": "lichess 04BWh",
+    "goal": "Find checkmate in two."
    },
    {
     "fen": "5b1r/p1q1kp2/Q3b2p/8/3pB3/8/PrP3PP/4RRK1 w - - 2 21",
     "solution": [
      "a6a3"
     ],
-    "explanation": "Queen to a3 checks the king and attacks the rook in the same move. After the king moves, it falls.",
+    "explanation": "Queen to a3 is check, and it also attacks the rook on b2. Then their king goes to d8, and your queen takes the rook on b2.",
     "source": "lichess 0H0mc"
    },
    {
@@ -518,7 +521,7 @@
     "solution": [
      "h4e7"
     ],
-    "explanation": "Queen to e7 checks the king and attacks the rook in the same move. After the king moves, it falls.",
+    "explanation": "Queen to e7 is check, and it also attacks the rook on d8. Then their king goes to g8, and your queen takes the rook on d8, with check.",
     "source": "lichess 0AiSq"
    }
   ]
@@ -543,7 +546,7 @@
     "solution": [
      "d4d3"
     ],
-    "explanation": "Pawn to d3 uncovers check from the piece behind, and the moving piece is free to attack what it likes.",
+    "explanation": "Pawn to d3 uncovers check from your bishop on c5, and it also attacks the bishop on e2. Then their king goes to g2, and your pawn takes the bishop on e2.",
     "source": "lichess 1JrHT"
    },
    {
@@ -551,7 +554,7 @@
     "solution": [
      "d4d3"
     ],
-    "explanation": "Pawn to d3 uncovers check from the piece behind, and the moving piece is free to attack what it likes.",
+    "explanation": "Pawn to d3 uncovers check from your bishop on c5, and it also attacks the pawn on c2. Then their king goes to g2, and your queen takes the queen on b5.",
     "source": "lichess 0FIwM"
    },
    {
@@ -559,7 +562,7 @@
     "solution": [
      "e5c6"
     ],
-    "explanation": "Knight to c6 uncovers check from the piece behind, and the moving piece is free to attack what it likes.",
+    "explanation": "Knight to c6 uncovers check from your queen on e2, and it also attacks the queen on d8. Then their knight goes to e4, and your knight takes the queen on d8.",
     "source": "lichess 0WsUF"
    }
   ]
@@ -583,7 +586,7 @@
     "solution": [
      "e2b5"
     ],
-    "explanation": "Bishop to b5 attacks a piece that is pinned and can't step away without exposing something bigger.",
+    "explanation": "Bishop to b5 attacks the queen on c6. Then they castle, and your bishop takes the queen on c6.",
     "source": "lichess 0L8aA"
    },
    {
@@ -675,7 +678,7 @@
      "b2c1"
     ],
     "mateIn": 2,
-    "explanation": "Queen takes on c1: the queen is given up to drag a defender away, and the next move is mate.",
+    "explanation": "Queen takes the rook on c1, with check. Then their bishop takes the queen on c1, and your rook goes to e1, and that's checkmate.",
     "source": "lichess 0Lcg6"
    },
    {
@@ -684,7 +687,7 @@
      "d6b8"
     ],
     "mateIn": 2,
-    "explanation": "Queen takes on b8: the queen is given up to drag a defender away, and the next move is mate.",
+    "explanation": "Queen takes the rook on b8, with check. Then their knight takes the queen on b8, and your rook goes to e8, and that's checkmate.",
     "source": "lichess 0JOrA"
    },
    {
@@ -776,7 +779,7 @@
     "solution": [
      "c7d8"
     ],
-    "explanation": "Bishop takes on d8 removes the piece that was doing the defending, and what it guarded falls next.",
+    "explanation": "Bishop takes the bishop on d8. Then their rook takes the bishop on d8, and your rook takes the knight on f6.",
     "source": "lichess 05mhB"
    },
    {
@@ -784,7 +787,7 @@
     "solution": [
      "d5e4"
     ],
-    "explanation": "Queen takes on e4 removes the piece that was doing the defending, and what it guarded falls next.",
+    "explanation": "Queen takes the queen on e4. Then their knight takes the queen on e4, and your knight takes the pawn on e7, with check.",
     "source": "lichess 0KunK"
    }
   ]
@@ -808,7 +811,7 @@
     "solution": [
      "g3g4"
     ],
-    "explanation": "Pawn to g4 attacks the king and the rook at once, and only one can get away.",
+    "explanation": "Pawn to g4 is check, and it also attacks the rook on f5. Then their king goes to g6, and your pawn takes the rook on f5, with check.",
     "source": "lichess 1rhku"
    },
    {
@@ -816,7 +819,7 @@
     "solution": [
      "g5g4"
     ],
-    "explanation": "Pawn to g4 attacks the king and the rook at once, and only one can get away.",
+    "explanation": "Pawn to g4 is check, and it also attacks the rook on h3. Then their king takes the pawn on g4, and your rook takes the bishop on e4, with check.",
     "source": "lichess 1Ng9S"
    }
   ]

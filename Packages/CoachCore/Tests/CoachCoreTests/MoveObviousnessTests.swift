@@ -62,3 +62,20 @@ struct TrappedPieceTests {
         #expect(TacticsDetector.trappedPieces(of: .white, in: snapshot).isEmpty)
     }
 }
+
+struct PinnedAttackerTests {
+    /// From a real game: the coach said its g7 pawn could take the bishop on h6, but the queen on g3 pins it.
+    @Test func aPinnedPieceCannotTake() throws {
+        let snapshot = try #require(Snapshot(fen: "r4rk1/pp2qppp/2p1b2B/8/1PPbN3/P2P2Q1/4BPPP/1R4K1 b - - 5 21"))
+        let h6 = try #require(Squares.parse("h6"))
+        #expect(snapshot.attackers(of: h6, by: .black) == [try #require(Squares.parse("g7"))])
+        #expect(snapshot.legalAttackers(of: h6, by: .black).isEmpty)
+        #expect(!TacticsDetector.loosePieces(of: .white, in: snapshot).contains(h6))
+    }
+
+    @Test func anUnpinnedPieceCanTake() throws {
+        let snapshot = try #require(Snapshot(fen: "r4rk1/pp2qppp/2p1b2B/8/1PPbN3/P2P4/4BPPP/1R2Q1K1 b - - 5 21"))
+        let h6 = try #require(Squares.parse("h6"))
+        #expect(snapshot.legalAttackers(of: h6, by: .black) == [try #require(Squares.parse("g7"))])
+    }
+}

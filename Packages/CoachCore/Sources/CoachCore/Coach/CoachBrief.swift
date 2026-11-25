@@ -394,7 +394,10 @@ public struct BriefBuilder: Sendable {
         } else if moment.phase == .opening, mover.kind == .pawn,
                   [3, 4].contains(Squares.file(to)), [3, 4].contains(Squares.rank(to)) {
             let pawn = notation ? PlainDescriber.sentence(afterDescriber.piece(at: to)) : "That pawn"
-            brief.facts.append("Good. \(pawn) takes space in the center.")
+            let lines = ["Good. \(pawn) takes space in the center.",
+                         "\(pawn) claims the center and opens lines for your pieces.",
+                         "A pawn in the middle: it gives your knights and bishops room to come out."]
+            brief.facts.append(lines[(moment.moveNumber + moment.fen.count) % lines.count])
             brief.highlights = [refs.add(to, phrase: afterDescriber.piece(at: to), role: .idea)]
             brief.topic = "praise:center"
         } else if moment.assessment?.quality == .best {
@@ -762,7 +765,7 @@ public struct BriefBuilder: Sendable {
     /// A piece left loose by the student's move, and the opponent piece that can take it.
     func hangingFact(_ motif: Motif, in snapshot: Snapshot, student: Side, refs: inout RefCollector, tradeFor captured: PieceKind? = nil) -> Explanation? {
         guard let name = motif.squares.first, let square = Squares.parse(name), let piece = snapshot[square] else { return nil }
-        let attackers = snapshot.attackers(of: square, by: piece.side.opponent)
+        let attackers = snapshot.legalAttackers(of: square, by: piece.side.opponent)
         guard let attacker = attackers.min(by: { (snapshot[$0]?.kind.tradeValue ?? 0) < (snapshot[$1]?.kind.tradeValue ?? 0) }) else {
             return nil
         }
@@ -825,7 +828,11 @@ public struct BriefBuilder: Sendable {
             return "Look at checks, captures and attacks first."
         }
         if snapshot[to] != nil {
-            return line.materialSwing >= 1 ? "One of your opponent's pieces can be won. Look at your captures." : "Look at your captures first."
+            switch line.materialSwing {
+            case 3...: return "One of your opponent's pieces can be won. Look at your captures."
+            case 1...: return "There's material to win. Look at your captures."
+            default: return "Look at your captures first."
+            }
         }
         if snapshot.applying(uci: first)?.isInCheck(line.side.opponent) == true {
             return "Look at your checks."
@@ -861,7 +868,7 @@ public struct BriefBuilder: Sendable {
     }
 
     /// How squares are named, said at the start of a student's first games with square names on.
-    static let notationIntro = "Every square has a name: a letter for the column, a through h, and a number for the row, 1 through 8. I'll use those names, and you'll see them when you pick up a piece."
+    public static let notationIntro = "Every square has a name, like e4: a letter for the column and a number for the row. You'll see them when you pick up a piece."
 
     /// Whether one of the coach's recent lines already said the same thing.
     static func repeats(_ text: String, in recent: [String]) -> Bool {
@@ -908,8 +915,9 @@ public struct BriefBuilder: Sendable {
                            ids: [fromID, victimID], arrow: ArrowRef(fromID: fromID, toID: toID, role: .danger), kind: nil)
     }
 
+    /// A forced mate close enough to talk about as one: a mate in eleven is a winning position, not a mate threat.
     static func isMate(_ score: EngineScore?) -> Bool {
-        if case .mate(let moves)? = score { return moves > 0 }
+        if case .mate(let moves)? = score { return (1...3).contains(moves) }
         return false
     }
 }

@@ -17,6 +17,8 @@ public enum CoachMoveChoice {
         public var lineInWords: [String]
         /// How much worse than the engine's best move this one is, in centipawns.
         public var cost: Int
+        /// For a capture the student can answer by taking back: that line on the board, and the score after it.
+        public var ifTakenBack: (words: [String], score: EngineScore)?
 
         public init(uci: String, san: String, score: EngineScore, line: [String], lineInWords: [String] = [], cost: Int = 0) {
             self.uci = uci
@@ -84,7 +86,7 @@ public enum CoachMoveChoice {
     public static let squareRule = "The student is still learning square names, so use them sparingly: describe pieces by what they are and do, such as \"my knight\", \"your bishop aiming at my king\" or \"the pawn in front of your king\", and name a square only when nothing else makes clear which piece or move you mean, at most one per sentence. Never use notation."
 
     /// Who the coach is: a calm, wise old teacher with a dry sense of humour.
-    public static let personality = "You are an old, wise chess teacher: calm, patient and kind, who has seen every kind of game and enjoys this one, with a dry, gentle sense of humour. Joke only when the message says a joke is welcome this time, and never at the student's expense. Never repeat your recent lines: vary how you start, and never reuse an opening such as \"Well found\" or a joke you already made."
+    public static let personality = "You are an old, wise chess teacher: calm, patient and kind, who has seen every kind of game and enjoys this one, with a dry, gentle sense of humour. Joke only when the message says a joke is welcome this time, and never at the student's expense. A joke must be true to this game: never claim something happened, such as a piece retreating many times, unless the notes show it. Never repeat your recent lines: vary how you start, and never reuse an opening such as \"Well found\" or a joke you already made. Only say you warned the student about something if you said it before their move, while they could still act on it: what you said about a move they had already played was feedback, not a warning, so never say \"I warned you\" or \"I told you\" about it."
 
     /// What the app adds to a request for the coach's words: whether a joke is welcome this time, and the coach's
     /// last lines, so it doesn't repeat itself.
@@ -137,6 +139,10 @@ public enum CoachMoveChoice {
             parts.append("\(index + 1). \(candidate.san) (\(SpokenNotation.speak(san: candidate.san))), score \(candidate.score.shortDescription)\(price), line: \(candidate.line.joined(separator: " "))")
             if !candidate.lineInWords.isEmpty {
                 parts.append("   The line on the board: " + candidate.lineInWords.enumerated().map { "\($0.offset + 1)) \($0.element)" }.joined(separator: "; "))
+            }
+            if let back = candidate.ifTakenBack {
+                parts.append("   What you capture is defended. If the student takes back: " + back.words.enumerated().map { "\($0.offset + 1)) \($0.element)" }.joined(separator: "; ")
+                             + "; score then \(back.score.shortDescription) for you. So it is not free: explain what really happens.")
             }
         }
         parts.append("Choose one. Explain it only if it is interesting at the student's level; otherwise leave say empty.")

@@ -24,10 +24,18 @@ coach feedback issues filed from the headset.
 
 ## Build and run on the headset
 
+There are two project specs:
+
+- `project.yml` is the shareable app. It has no Apple-internal code: the coach is the built-in one, with the
+  optional live voice (the player's own OpenAI key) and Claude (the player's own Anthropic key).
+- `project.internal.yml` adds GenAIBridge, which reaches Claude through Floodgate with AppleConnect. It needs
+  the frameworks in `build/vendor/genai-bridge-2.7.0` and must never be part of a build shared with others.
+
 ```sh
-xcodegen generate
+xcodegen generate                                   # shareable
+xcodegen generate --spec project.internal.yml       # the developer's own build, with GenAIBridge
 xcodebuild -project RealChess.xcodeproj -scheme RealChess \
-  -destination 'id=<device id>' -derivedDataPath build/DerivedData build
+  -destination 'generic/platform=visionOS' -derivedDataPath build/DerivedData build
 devicectl device install app --device <device id> build/DerivedData/Build/Products/Debug-xros/RealChess.app
 devicectl device process launch --device <device id> com.emanuelapple.RealChess
 ```
@@ -37,6 +45,37 @@ devicectl device process launch --device <device id> com.emanuelapple.RealChess
 
 The app uses no Swift packages: the installed visionOS Xcode has no macOS SDK, which SwiftPM needs to compile
 package manifests. ChessKit and CoachCore build as framework targets, and ChessKitEngine is vendored.
+
+On its first launch the coach welcomes the player and asks for a chess.com username, or starts them at the
+beginner level (an opponent of about 600 that adjusts after every game). Settings, About, Start over clears a
+player's data so the app can be handed to someone new. Installs from before the welcome existed keep their
+settings and get Developer tools (the Report button, model and endpoint fields, daily lessons from GitHub, the
+game log); new installs don't.
+
+Shipping notes that aren't code: see [docs/SHIPPING.md](docs/SHIPPING.md).
+
+## Walking through the app in the simulator
+
+`tools/sim/drive.py` plays the app the way a person would: a UI test (`RealChessUITests/DriverTests`) taps real
+buttons in the main window, and a simulator-only bridge in the app (`SimulatorBridge.swift`, compiled only into
+simulator debug builds) plays chess moves, presses the coach panel's buttons and fills in the username field,
+which simulator taps can't reach inside the board's volume. It also writes the game state as text.
+
+```sh
+xcodebuild build-for-testing -project RealChess.xcodeproj -scheme RealChess \
+  -destination 'platform=visionOS Simulator,id=<simulator id>' -derivedDataPath build/DerivedDataSim
+python3 -I tools/sim/drive.py reset --fresh
+xcodebuild test-without-building -project RealChess.xcodeproj -scheme RealChess \
+  -destination 'platform=visionOS Simulator,id=<simulator id>' -derivedDataPath build/DerivedDataSim \
+  -only-testing:RealChessUITests/DriverTests/testDrive > build/sim/driver.log 2>&1 &
+python3 -I tools/sim/drive.py ready
+python3 -I tools/sim/drive.py tap "No chess.com? Start as a beginner"
+python3 -I tools/sim/drive.py move e2e4
+python3 -I tools/sim/drive.py shot first-move
+```
+
+Run the `test-without-building` step directly; started through another process, the test runner can't reach
+`testmanagerd` under the command sandbox.
 
 ## Simulator screenshots
 
