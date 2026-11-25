@@ -588,9 +588,13 @@ final class AppModel {
         var trained = false
         // With the option on, Claude picks among Stockfish's candidates and says why, so it knows its own move.
         var claudeSay: String?
+        var claudeChose = false
         if settings.claudeChoosesMoves, let chosen = await claudeChoosesMove() {
             uci = chosen.uci
-            claudeSay = chosen.say
+            // An empty reason means a routine move: the coach just plays it.
+            let say = chosen.say.trimmingCharacters(in: .whitespacesAndNewlines)
+            claudeSay = say.isEmpty ? nil : say
+            claudeChose = true
             trained = true
         }
         // In a practice game the training opponent gets the first say, even over a reply chosen in advance.
@@ -613,7 +617,7 @@ final class AppModel {
             playBestNext = false
             playingBest = true
             gameLog.append("Best move on request: \(best) instead of \(uci ?? "none")")
-            if best != uci { claudeSay = nil }
+            if best != uci { claudeSay = nil; claudeChose = false }
             uci = best
             gift = false
         }
@@ -624,7 +628,7 @@ final class AppModel {
             gameLog.append("Mate: played \(mating), mate in \(moves), instead of \(uci ?? "none")")
             uci = mating
             gift = false
-            claudeSay = nil
+            if mating != uci { claudeSay = nil; claudeChose = false }
         }
         var thoughtAloud = false
         if let say = claudeSay {
@@ -649,7 +653,7 @@ final class AppModel {
         }
         record(applied, by: "Opponent")
         if gift { giftPlies.insert(game.moves.count) }
-        coachMoveChoosers[game.moves.count] = claudeSay != nil ? (lastClaudeChoice ?? "Chosen by Claude") : "Chosen by Stockfish"
+        coachMoveChoosers[game.moves.count] = claudeChose ? (lastClaudeChoice ?? "Chosen by Claude") : "Chosen by Stockfish"
         let drift = await boardScene.apply(applied, settling: false, placement: game.placement)
         reportDrift(drift, after: "the opponent's move")
         playCheckSound(after: applied)

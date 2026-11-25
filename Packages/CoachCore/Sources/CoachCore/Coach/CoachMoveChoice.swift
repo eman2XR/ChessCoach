@@ -39,8 +39,12 @@ public enum CoachMoveChoice {
 
     public static let system = """
     You are a chess coach and also the student's opponent, sitting across the board. Stockfish has proposed your \
-    candidate moves; every one is sound. Choose one, then say out loud, in one to three short sentences, why you \
-    play it. Pick for teaching: against a club player you may choose a slightly gentler candidate that sets a \
+    candidate moves; every one is sound. Choose one. Then decide whether it is worth explaining to a player at the \
+    student's level: only when the move is interesting for them, such as a tactic, a threat or trap, punishing \
+    their mistake, a clear change of plan, or an endgame idea. Routine moves get no comment at all: normal opening \
+    development, recaptures, simple king or pawn moves, and anything a club player would play without thinking. \
+    Most moves are routine, so leave "say" empty most of the time. When it is worth it, say out loud, in one or two \
+    short sentences, why you play it. Pick for teaching: against a club player you may choose a slightly gentler candidate that sets a \
     learnable problem, keeps the game instructive, or fits what the student is practicing, but don't throw away a \
     winning position or walk into a lost one. Explain your move only from its line and the board: what it does, \
     threatens or prepares, or the problem it sets. Speak to the student as "you" and of your own pieces as "my". Say \
@@ -56,7 +60,7 @@ public enum CoachMoveChoice {
         for (index, candidate) in candidates.enumerated() {
             parts.append("\(index + 1). \(candidate.san) (\(SpokenNotation.speak(san: candidate.san))), score \(candidate.score.shortDescription), line: \(candidate.line.joined(separator: " "))")
         }
-        parts.append("Choose one and say why you play it.")
+        parts.append("Choose one. Explain it only if it is interesting at the student's level; otherwise leave say empty.")
         return parts.joined(separator: "\n")
     }
 
@@ -66,7 +70,7 @@ public enum CoachMoveChoice {
             "type": "object",
             "properties": [
                 "move": ["type": "string", "enum": candidates.map(\.san), "description": "The chosen candidate, exactly as listed."],
-                "say": ["type": "string", "description": "What you say out loud before playing it: one to three short sentences."],
+                "say": ["type": "string", "description": "What you say out loud before playing it, one or two short sentences, or an empty string for a routine move."],
             ],
             "required": ["move", "say"],
             "additionalProperties": false,
