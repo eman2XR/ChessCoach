@@ -1355,8 +1355,7 @@ final class AppModel {
     lines on the board move by move and say only what they show: what is attacked, taken, checked or won. Start \
     with "Well found." on a first try, otherwise "That's it." The lines name owners as "the coach" and "the \
     student" so you know whose piece is whose: speak to the student as "you", and of the opponent's pieces as "my" \
-    (you were their opponent in that game). Say moves in words, for example "knight to f5", never in notation, and \
-    don't mention Stockfish or the engine.
+    (you were their opponent in that game). \(CoachMoveChoice.squareRule) Don't mention Stockfish or the engine.
     """
 
     /// For a position from the player's own game: what goes wrong after the move they played, what the move they
@@ -1708,9 +1707,9 @@ final class AppModel {
     in one to three short spoken sentences, from your notes on the game, the board facts and Stockfish's lines you \
     are given. Work out on the board what a line shows before you describe it, and never claim anything the board \
     and lines don't support. The notes name owners as "the coach" and "the student" only so you know whose piece is \
-    whose: speak to the student as "you" and of your own pieces as "my". Say moves in words, for example "knight to \
-    f5", never in notation. Don't mention Stockfish or the engine unless they ask what the computer thinks, and \
-    don't reveal your own next move unless they ask for a hint.
+    whose: speak to the student as "you" and of your own pieces as "my". \(CoachMoveChoice.squareRule) Don't \
+    mention Stockfish or the engine unless they ask what the computer thinks, and don't reveal your own next move \
+    unless they ask for a hint.
     """
 
     /// Starts listening for the player's description of a problem.

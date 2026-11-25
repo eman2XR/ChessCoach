@@ -21,7 +21,7 @@ struct ClaudeBrain: CoachBrain {
         var system = PromptBuilder.instructions(learningNotation: brief.notation)
         var message = PromptBuilder.userMessage(for: brief)
         if let coach {
-            system += "\n\nYou are also the student's opponent: you play \(coach.rawValue). The facts name owners as \"the coach\" and \"the student\" only so you know whose piece is whose. The coach's pieces are yours: say \"my knight\". The student's are theirs: say \"your bishop\". Never call either side by its color or say \"the coach\" or \"the student\" out loud."
+            system += "\n\nYou are also the student's opponent: you play \(coach.rawValue). The facts name owners as \"the coach\" and \"the student\" only so you know whose piece is whose. The coach's pieces are yours: say \"my knight\". The student's are theirs: say \"your bishop\". Never call either side by its color or say \"the coach\" or \"the student\" out loud. \(CoachMoveChoice.squareRule)"
             message = PerspectiveRewriter.labeled(message, coach: coach)
         }
         let text = try await client.structured(system: system,
