@@ -54,7 +54,8 @@ struct ClaudeClient: Sendable {
         if let key = KeychainStore.read(KeychainStore.anthropicAccount), !key.isEmpty {
             return ClaudeClient(endpoint: endpoint, credential: .apiKey(key), model: model)
         }
-        return nil
+        // Without a key, GenAIBridge in this app signs in with AppleConnect, so Claude still works.
+        return ClaudeClient(endpoint: genAIBridgeInApp, credential: .inAppBridge, model: model)
     }
 
     private struct MessagesResponse: Decodable {

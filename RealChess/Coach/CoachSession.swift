@@ -312,9 +312,11 @@ final class CoachSession {
         }
         // With Claude as the coach, Claude writes the words whatever the brain setting says.
         if settings.claudeChoosesMoves { return [claude].compactMap { $0 } }
+        // Otherwise Claude explains only with an Anthropic key, as before.
+        let keyed = KeychainStore.read(KeychainStore.anthropicAccount) != nil ? claude : nil
         switch settings.brain {
         case .automatic, .claude:
-            return [claude].compactMap { $0 }
+            return [keyed].compactMap { $0 }
         case .onDevice:
             return OnDeviceBrain.isAvailable ? [OnDeviceBrain()] : []
         case .templates:

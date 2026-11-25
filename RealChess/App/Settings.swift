@@ -223,7 +223,7 @@ final class CoachSettings {
             defaults.set(true, forKey: "realtimeMiniSet")
         }
         claudeChoosesMoves = defaults.bool(forKey: Keys.claudeChoosesMoves)
-        claudeEndpoint = defaults.string(forKey: Keys.claudeEndpoint) ?? ClaudeClient.anthropicEndpoint
+        claudeEndpoint = defaults.string(forKey: Keys.claudeEndpoint) ?? ClaudeClient.genAIBridgeInApp
         coachStyle = PromptBuilder.CoachStyle(rawValue: defaults.string(forKey: Keys.coachStyle) ?? "") ?? .grandmaster
         thinkAloud = ThinkAloud(rawValue: defaults.string(forKey: Keys.thinkAloud) ?? "") ?? .importantMoves
     }

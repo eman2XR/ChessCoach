@@ -1802,7 +1802,7 @@ final class AppModel {
                                               theme: activeLesson?.trainerTheme)
         let started = Date.now
         InAppBridge.onStep = { [weak self] step in self?.gameLog.append(step) }
-        gameLog.append("Claude: choosing the coach's move from \(candidates.count) candidates")
+        gameLog.append("Claude: choosing the coach's move from \(candidates.count) candidates through \(client.endpoint == ClaudeClient.genAIBridgeInApp ? "GenAIBridge in this app" : client.endpoint)")
         do {
             let text = try await client.structured(system: CoachMoveChoice.system, message: message,
                                                    schema: CoachMoveChoice.jsonSchema(for: candidates))
