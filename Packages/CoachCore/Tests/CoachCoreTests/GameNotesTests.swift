@@ -98,11 +98,12 @@ struct CoachMoveChoiceTests {
             EngineLine(rank: 1, depth: 12, score: .centipawns(30), moves: ["e2e4", "e7e5"]),
             EngineLine(rank: 2, depth: 12, score: .centipawns(25), moves: ["d2d4", "d7d5"]),
         ])
-        let candidates = CoachMoveChoice.candidates(from: analysis)
+        let candidates = CoachMoveChoice.candidates(from: analysis, student: .black)
         #expect(candidates.map(\.san) == ["e4", "d4"])
         #expect(candidates.first?.line == ["e4", "e5"])
-        #expect(CoachMoveChoice.chosen(.init(move: "d4", say: "x"), from: candidates)?.uci == "d2d4")
-        #expect(CoachMoveChoice.chosen(.init(move: "Nf3", say: "x"), from: candidates) == nil)
+        #expect(candidates.first?.lineInWords == ["the coach's pawn moves from e2 to e4", "the student's pawn moves from e7 to e5"])
+        #expect(CoachMoveChoice.chosen(.init(move: "d4", say: "x", trap: nil), from: candidates)?.uci == "d2d4")
+        #expect(CoachMoveChoice.chosen(.init(move: "Nf3", say: "x", trap: nil), from: candidates) == nil)
         let message = CoachMoveChoice.message(notes: "[Game] notes", candidates: candidates, studentRating: 1130, theme: "endgame_technique")
         #expect(message.contains("1. e4 (pawn to e4), score +0.3, line: e4 e5"))
     }

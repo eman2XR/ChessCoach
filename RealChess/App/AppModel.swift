@@ -568,7 +568,15 @@ final class AppModel {
             }
             if let opening = moment.opening { currentOpening = opening }
             let ply = game.moves.count
-            commentary = Task { await coach.consider(moment, ply: ply) }
+            if let trap = pendingTrap, trap.ply == ply - 1 {
+                // The coach's last move was a trap: explain it now, whether the student fell for it or not.
+                pendingTrap = nil
+                let fell = trap.bait == applied.uci
+                let text = (fell ? "That was the trap: " : "You stayed out of it, but that was a trap: ") + trap.text
+                commentary = Task { await coach.say(text, source: "Claude") }
+            } else {
+                commentary = Task { await coach.consider(moment, ply: ply) }
+            }
         }
 
         if game.outcome != nil {
@@ -951,6 +959,8 @@ final class AppModel {
     /// Who chose each of the coach's moves, by ply, shown on the coach's move card.
     private(set) var coachMoveChoosers: [Int: String] = [:]
     @ObservationIgnored private var lastClaudeChoice: String?
+    /// A trap Claude set with the coach's move at `ply`, explained after the student's reply.
+    @ObservationIgnored private var pendingTrap: (ply: Int, text: String, bait: String?)?
     /// The student asked to see the engine's move: the coach's next move is its strongest.
     @ObservationIgnored private var playBestNext = false
     /// The coach's explanation of the student's last move, for when they ask why it was good or bad.
@@ -1861,7 +1871,7 @@ final class AppModel {
         }
         guard let analysis = await analysis(of: game.fen, multiPV: 5) else { return nil }
         if case .mate(let moves)? = analysis.best?.score, moves > 0, moves <= 3 { return nil }
-        let candidates = CoachMoveChoice.candidates(from: analysis)
+        let candidates = CoachMoveChoice.candidates(from: analysis, student: game.playerSide)
         guard candidates.count > 1 else { return nil }
         let message = CoachMoveChoice.message(notes: PerspectiveRewriter.labeled(gameNotesText(), coach: game.playerSide.opponent),
                                               candidates: candidates, studentRating: library.latestChessComRating ?? settings.adaptiveRating,
@@ -1881,6 +1891,14 @@ final class AppModel {
             let rank = (candidates.firstIndex { $0.uci == picked.uci } ?? 0) + 1
             gameLog.append("Claude chose \(picked.san), candidate \(rank) of \(candidates.count), in \(seconds) s: \(choice.say)")
             lastClaudeChoice = "Chosen by Claude: candidate \(rank) of \(candidates.count), \(seconds) s"
+            // A trap is explained after the student's reply; the bait is the reply the line expects.
+            if let trap = choice.trap?.trimmingCharacters(in: .whitespacesAndNewlines), !trap.isEmpty {
+                let bait = analysis.lines.first { $0.moves.first == picked.uci }?.moves.dropFirst().first
+                pendingTrap = (game.moves.count + 1, trap, bait)
+                gameLog.append("Claude set a trap: \(trap)")
+            } else {
+                pendingTrap = nil
+            }
             return (picked.uci, choice.say)
         } catch {
             gameLog.append("Claude couldn't choose a move (\(error.localizedDescription)); the engine chooses")

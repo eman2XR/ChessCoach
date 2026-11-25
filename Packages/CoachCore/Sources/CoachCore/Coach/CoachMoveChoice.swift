@@ -12,29 +12,63 @@ public enum CoachMoveChoice {
         public var score: EngineScore
         /// The expected continuation in SAN, starting with this move.
         public var line: [String]
+        /// The same continuation replayed on the board, move by move in words with each piece's owner, so the
+        /// model never has to work out from notation whose piece stands where.
+        public var lineInWords: [String]
 
-        public init(uci: String, san: String, score: EngineScore, line: [String]) {
+        public init(uci: String, san: String, score: EngineScore, line: [String], lineInWords: [String] = []) {
             self.uci = uci
             self.san = san
             self.score = score
             self.line = line
+            self.lineInWords = lineInWords
         }
     }
 
-    /// The model's answer: one of the candidates, and what the coach says before playing it.
+    /// The model's answer: one of the candidates, what the coach says before playing it, and, for a trap, what to
+    /// explain after the student's reply.
     public struct Choice: Codable, Sendable {
         public var move: String
         public var say: String
+        public var trap: String?
     }
 
     /// The engine's top lines in the coach's position, as candidates.
-    public static func candidates(from analysis: EngineAnalysis, limit: Int = 5) -> [Candidate] {
+    public static func candidates(from analysis: EngineAnalysis, student: Side, limit: Int = 5) -> [Candidate] {
         var seen = Set<String>()
         return analysis.lines.prefix(limit).compactMap { line in
             guard let first = line.moves.first, seen.insert(first).inserted,
                   let san = SANFormatter.san(for: first, from: analysis.fen) else { return nil }
-            return Candidate(uci: first, san: san, score: line.score, line: SANFormatter.san(for: Array(line.moves.prefix(8)), from: analysis.fen))
+            let moves = Array(line.moves.prefix(6))
+            return Candidate(uci: first, san: san, score: line.score, line: SANFormatter.san(for: moves, from: analysis.fen),
+                             lineInWords: inWords(moves, from: analysis.fen, coach: student.opponent))
         }
+    }
+
+    /// A line replayed on the board: each move in words, with whose piece moves, what it takes, and checks.
+    static func inWords(_ moves: [String], from fen: String, coach: Side) -> [String] {
+        guard var snapshot = Snapshot(fen: fen) else { return [] }
+        func owner(_ side: Side) -> String { side == coach ? "the coach's" : "the student's" }
+        var words: [String] = []
+        for uci in moves {
+            guard let from = Squares.parse(uci.prefix(2)), let to = Squares.parse(uci.dropFirst(2).prefix(2)),
+                  let mover = snapshot[from], let next = snapshot.applying(uci: uci) else { break }
+            var text: String
+            if mover.kind == .king, abs(Squares.file(to) - Squares.file(from)) == 2 {
+                text = "\(mover.side == coach ? "the coach" : "the student") castles \(Squares.file(to) == 6 ? "kingside" : "queenside")"
+            } else if let victim = snapshot[to] {
+                text = "\(owner(mover.side)) \(mover.kind.rawValue) on \(Squares.name(from)) takes \(owner(victim.side)) \(victim.kind.rawValue) on \(Squares.name(to))"
+            } else if mover.kind == .pawn, Squares.file(from) != Squares.file(to) {
+                text = "\(owner(mover.side)) pawn on \(Squares.name(from)) takes a pawn en passant on \(Squares.name(to))"
+            } else {
+                text = "\(owner(mover.side)) \(mover.kind.rawValue) moves from \(Squares.name(from)) to \(Squares.name(to))"
+            }
+            if uci.count == 5 { text += ", becoming a queen" }
+            if next.isInCheck(mover.side.opponent) { text += ", with check" }
+            words.append(text)
+            snapshot = next
+        }
+        return words
     }
 
     public static let system = """
@@ -44,11 +78,16 @@ public enum CoachMoveChoice {
     their mistake, a clear change of plan, or an endgame idea. Routine moves get no comment at all: normal opening \
     development, recaptures, simple king or pawn moves, and anything a club player would play without thinking. \
     Most moves are routine, so leave "say" empty most of the time. When it is worth it, say out loud, in one or two \
-    short sentences, why you play it. Pick for teaching: against a club player you may choose a slightly gentler candidate that sets a \
+    short sentences, why you play it. Read "the line on the board" move by move before you explain: it says whose \
+    piece moves, what it takes and which moves give check, so a piece the line recaptures was not free and a pawn \
+    the line lets be taken may be bait. Be honest: every reason you give must be true according to that line. If \
+    your move is a trap or a sacrifice, don't give it away before the student moves and never make up a different \
+    reason: say nothing, or something honest such as "let's see if you spot what this sets up". Then explain the \
+    trap in "trap", one or two plain sentences that are said after the student's reply, whatever they play: what \
+    the bait was and what would happen if it were taken, from the line. Pick for teaching: against a club player you may choose a slightly gentler candidate that sets a \
     learnable problem, keeps the game instructive, or fits what the student is practicing, but don't throw away a \
-    winning position or walk into a lost one. Explain your move only from its line and the board: what it does, \
-    threatens or prepares, or the problem it sets. Speak to the student as "you" and of your own pieces as "my". Say \
-    moves in words, for example "knight to f5", never in notation. Don't reveal the rest of your plan move by move, \
+    winning position or walk into a lost one. Speak to the student as "you" and of your own pieces as "my". Say \
+    moves in words, for example "knight to f5", never in notation. Don't announce the rest of your plan move by move, \
     don't comment on the student's last move, and don't mention Stockfish, the engine or candidates.
     """
 
@@ -59,6 +98,9 @@ public enum CoachMoveChoice {
         parts.append("Your candidates, best first (scores are for you, + is good for you):")
         for (index, candidate) in candidates.enumerated() {
             parts.append("\(index + 1). \(candidate.san) (\(SpokenNotation.speak(san: candidate.san))), score \(candidate.score.shortDescription), line: \(candidate.line.joined(separator: " "))")
+            if !candidate.lineInWords.isEmpty {
+                parts.append("   The line on the board: " + candidate.lineInWords.enumerated().map { "\($0.offset + 1)) \($0.element)" }.joined(separator: "; "))
+            }
         }
         parts.append("Choose one. Explain it only if it is interesting at the student's level; otherwise leave say empty.")
         return parts.joined(separator: "\n")
@@ -71,8 +113,9 @@ public enum CoachMoveChoice {
             "properties": [
                 "move": ["type": "string", "enum": candidates.map(\.san), "description": "The chosen candidate, exactly as listed."],
                 "say": ["type": "string", "description": "What you say out loud before playing it, one or two short sentences, or an empty string for a routine move."],
+                "trap": ["type": "string", "description": "If the move sets a trap or bait, what it is, said after the student's reply so they learn it: what the bait was and what happens if it is taken. An empty string otherwise."],
             ],
-            "required": ["move", "say"],
+            "required": ["move", "say", "trap"],
             "additionalProperties": false,
         ]
     }
