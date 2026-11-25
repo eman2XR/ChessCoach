@@ -55,6 +55,7 @@ struct CoachPanelView: View {
         HStack(alignment: .top, spacing: 14) {
             CoachAvatarView(mood: avatarMood)
                 .frame(width: 112, height: 134)
+                .padding(.top, 12)
                 .shadow(color: hearing ? .green.opacity(0.9) : .clear, radius: hearing ? 12 : 0)
                 .overlay {
                     if hearing {

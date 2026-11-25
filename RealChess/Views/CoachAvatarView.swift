@@ -106,11 +106,20 @@ struct CoachAvatarView: View {
         moustache.addQuadCurve(to: CGPoint(x: 39, y: 66), control: CGPoint(x: 50, y: 63))
         context.fill(moustache, with: .color(beard))
 
-        // A slight smile.
-        var mouth = Path()
-        mouth.move(to: CGPoint(x: 44, y: 70))
-        mouth.addQuadCurve(to: CGPoint(x: 56, y: 70), control: CGPoint(x: 50, y: 73))
-        context.stroke(mouth, with: .color(ink.opacity(0.8)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+        if mood == .speaking {
+            // Talking: the mouth opens and closes in an uneven rhythm, like speech.
+            let open = 0.25 + 0.75 * abs(sin(time * 11) * cos(time * 4.3))
+            let height = 1.5 + 5 * open
+            let mouth = Path(ellipseIn: CGRect(x: 45, y: 69.5 - height / 2 + 1, width: 10, height: height))
+            context.fill(mouth, with: .color(Color(red: 0.35, green: 0.12, blue: 0.10)))
+            context.stroke(mouth, with: .color(ink.opacity(0.8)), style: StrokeStyle(lineWidth: 1))
+        } else {
+            // A slight smile.
+            var mouth = Path()
+            mouth.move(to: CGPoint(x: 44, y: 70))
+            mouth.addQuadCurve(to: CGPoint(x: 56, y: 70), control: CGPoint(x: 50, y: 73))
+            context.stroke(mouth, with: .color(ink.opacity(0.8)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+        }
 
         // Nose.
         var nose = Path()
