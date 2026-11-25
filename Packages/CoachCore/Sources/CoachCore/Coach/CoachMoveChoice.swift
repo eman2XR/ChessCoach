@@ -104,7 +104,8 @@ public enum CoachMoveChoice {
     student's level, so your candidate moves are the kind a player of their strength might choose here, and they \
     are not all sound: a candidate marked as a mistake really is one, and its line on the board shows what goes \
     wrong. Choose one. If you choose a mistake, never pretend it is good and never give a reason its line \
-    contradicts: leave "say" empty, and you will own up to it after the student replies. Then decide whether it is worth explaining to a player at the \
+    contradicts: leave "say" and "trap" empty, and you will mention it lightly after the student replies. A \
+    weaker move is never a trap, so never put a mistake, a confession or an apology in "trap". Then decide whether it is worth explaining to a player at the \
     student's level: only when the move is interesting for them, such as a tactic, a threat or trap, punishing \
     their mistake, a clear change of plan, or an endgame idea. Routine moves get no comment at all: normal opening \
     development, recaptures, simple king or pawn moves, and anything a club player would play without thinking. \
@@ -149,7 +150,7 @@ public enum CoachMoveChoice {
             "properties": [
                 "move": ["type": "string", "enum": candidates.map(\.san), "description": "The chosen candidate, exactly as listed."],
                 "say": ["type": "string", "description": "What you say out loud before playing it, one or two short sentences, or an empty string for a routine move."],
-                "trap": ["type": "string", "description": "If the move sets a trap or bait, what it is, said after the student's reply so they learn it: what the bait was and what happens if it is taken. An empty string otherwise."],
+                "trap": ["type": "string", "description": "Only if the move is a real trap or bait that works for you: what the bait was and what happens if it is taken, said after the student's reply so they learn it. An empty string otherwise, and always empty for a move marked as a mistake."],
             ],
             "required": ["move", "say", "trap"],
             "additionalProperties": false,

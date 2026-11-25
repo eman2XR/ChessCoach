@@ -21,7 +21,7 @@ final class BoardScene {
     static let illegalHoverColor = UIColor(white: 0.45, alpha: 1)
 
     private var assets: ChessSetAssets?
-    private var pieces: [Int: Entity] = [:]
+    var pieces: [Int: Entity] = [:]
     private var captured: [Side: [Entity]] = [.white: [], .black: []]
     private var markers: [Entity] = []
     private var guidance: [Entity] = []

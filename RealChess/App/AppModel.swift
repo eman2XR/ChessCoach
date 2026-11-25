@@ -472,6 +472,7 @@ final class AppModel {
         coach.reset()
         reviews = []
         giftPlies = []
+        easyPlies = []
         coachReviews = []
         coachMoveChoosers = [:]
         heldCoachRatingPly = nil
@@ -569,18 +570,20 @@ final class AppModel {
                 }
                 if let opening = moment.opening { currentOpening = opening }
                 let ply = game.moves.count
-                if let trap = pendingTrap, trap.ply == ply - 1 {
+                let slip = coachReviews.last.flatMap { $0.ply == ply - 1 && ($0.quality == .mistake || $0.quality == .blunder) ? $0 : nil }
+                if let trap = pendingTrap, trap.ply == ply - 1, slip == nil {
                     // The coach's last move was a trap: explain it now, whether the student fell for it or not.
                     pendingTrap = nil
                     let fell = trap.bait == applied.uci
                     let text = (fell ? "That was the trap: " : "You stayed out of it, but that was a trap: ") + trap.text
                     commentary = Task { await coach.say(text, source: "Claude") }
-                } else if settings.coachMode == .claude, !giftPlies.contains(ply - 1),
-                          let slip = coachReviews.last, slip.ply == ply - 1, slip.quality == .mistake || slip.quality == .blunder {
+                } else if settings.coachMode == .claude, !giftPlies.contains(ply - 1), let slip {
+                    pendingTrap = nil
                     // The coach's last move was a real mistake: once the student has replied, it owns up and teaches from it.
                     let studentReview = reviews.last { $0.ply == ply }
                     commentary = Task {
-                        if let text = await coachAdmitsMistake(slip, reply: applied.uci, studentReview: studentReview) {
+                        if let text = await coachAdmitsMistake(slip, reply: applied.uci, studentReview: studentReview,
+                                                               onPurpose: easyPlies.contains(ply - 1)) {
                             await coach.say(text, source: "Claude")
                         } else {
                             await coach.consider(moment, ply: ply)
@@ -734,6 +737,7 @@ final class AppModel {
     private func finishGame() async {
         isBusy = false
         guard let outcome = game.outcome else { return }
+        celebrateCheckmate()
         updateProfile { $0.recordGameFinished() }
         let result = outcome.summary(for: game.playerSide)
         statusMessage = result
@@ -743,6 +747,14 @@ final class AppModel {
         if let moment = builder.build(MomentInputs(kind: .gameOver, playerSide: game.playerSide, fen: game.fen, gameFENs: game.fens, result: result, lessonNotes: notes), profile: profileStore.profile) {
             await coach.respond(to: moment, ply: game.moves.count)
         }
+    }
+
+    /// A checkmate ends with the mated king bursting apart on the board.
+    private func celebrateCheckmate() {
+        guard boardOpen, case .checkmate(let winner)? = game.outcome,
+              let square = game.placement.first(where: { $0.value.kind == .king && $0.value.side == winner.opponent })?.key else { return }
+        gameLog.append("Checkmate: the \(winner.opponent == .white ? "white" : "black") king bursts")
+        Task { await boardScene.explodeKing(on: square, side: winner.opponent) }
     }
 
     func takeBack() async {
@@ -982,6 +994,8 @@ final class AppModel {
     @ObservationIgnored private var knowledge: KnowledgeBase = .empty
     /// Plies of the coach's moves that left a chance on purpose, so its notes know which slips were deliberate.
     @ObservationIgnored private var giftPlies: Set<Int> = []
+    /// Plies of the coach's moves where Claude chose a weaker move on purpose, to play at the student's level.
+    @ObservationIgnored private var easyPlies: Set<Int> = []
     @ObservationIgnored private var leftChanceOnPurpose = false
 
     /// What the student's opponents played in each early position of their chess.com games, by position.
@@ -1138,6 +1152,7 @@ final class AppModel {
             coach.reset()
             reviews = []
             giftPlies = []
+        easyPlies = []
             coachReviews = []
             coachMoveChoosers = [:]
             heldCoachRatingPly = nil
@@ -1267,6 +1282,7 @@ final class AppModel {
                 notebookStore.update { $0.record(lesson, firstTry: firstTry, revealed: false) }
             }
             lessonPhase = .solved
+            celebrateCheckmate()
             if !lesson.hasNextExample { finishLesson(lesson) }
             // With Claude as the coach, Claude explains why the move works, from the lines on the board.
             if settings.claudeChoosesMoves,
@@ -1346,7 +1362,7 @@ final class AppModel {
     /// board, and what the move from the student's game allowed. Nil when Claude isn't available or fails.
     /// Claude owning up to the coach's mistake after the student's reply: what was wrong, what was better, and
     /// whether the student made it pay.
-    private func coachAdmitsMistake(_ slip: MoveReview, reply: String, studentReview: MoveReview?) async -> String? {
+    private func coachAdmitsMistake(_ slip: MoveReview, reply: String, studentReview: MoveReview?, onPurpose: Bool) async -> String? {
         guard let client = ClaudeClient.saved(endpoint: settings.claudeEndpoint, model: settings.claudeModel) else { return nil }
         let coach = game.playerSide.opponent
         var parts = ["My last move was \(slip.san) (\(SpokenNotation.speak(san: slip.san))), rated a \(slip.quality.title.lowercased()): it gave up about \(Int(slip.loss.rounded())) percentage points of winning chances."]
@@ -1371,7 +1387,7 @@ final class AppModel {
         do {
             let recent = self.coach.lines.filter { $0.source == "Claude" }.suffix(4).map(\.text)
             let message = PerspectiveRewriter.labeled(parts.joined(separator: "\n"), coach: coach) + "\n" + CoachMoveChoice.cues(joke: false, recent: recent)
-            let text = try await client.structured(system: Self.admissionSystem, message: message, schema: schema)
+            let text = try await client.structured(system: onPurpose ? Self.easySystem : Self.admissionSystem, message: message, schema: schema)
             struct Answer: Decodable { let say: String }
             let say = try JSONDecoder().decode(Answer.self, from: Data(text.utf8)).say.trimmingCharacters(in: .whitespacesAndNewlines)
             gameLog.append("Claude owned up to \(slip.san): \(say)")
@@ -1382,9 +1398,22 @@ final class AppModel {
         }
     }
 
+    static let easySystem = """
+    You are a chess coach and also the student's opponent, sitting across the board. To play at the student's \
+    level you chose a weaker move on purpose, and the student has just replied. In one or two short sentences, at \
+    most 40 words in all, say \
+    so lightly and warmly, the way a kind old coach would ("I went easy on you there", "I let you off lightly with \
+    that one"), in your own words and never the same way twice. Then teach from it, using only the lines given: \
+    what the stronger move was and what it would have done. If the student made the most of the chance, give them \
+    credit; if they missed it, gently show what they could have played. Never apologize, confess or call it a trap. \
+    Speak to the student as "you" and of your own pieces as "my". \(CoachMoveChoice.squareRule) Don't mention \
+    Stockfish or the engine.
+    """
+
     static let admissionSystem = """
     You are a chess coach and also the student's opponent, sitting across the board. Your last move was a mistake, \
-    and the student has just replied. In one or two short sentences, own up to it plainly and teach from it: what \
+    and the student has just replied. In one or two short sentences, at most 40 words in all, own up to it plainly \
+    and teach from it: what \
     was wrong with it and what you should have played, using only the lines given. If the student made it pay, give \
     them credit for what they spotted. If they missed it, gently show what they could have played, so they learn the \
     pattern. Speak to the student as "you" and of your own pieces as "my". Calm and kind, no jokes this time. \
@@ -2051,8 +2080,10 @@ final class AppModel {
             let rank = (candidates.firstIndex { $0.uci == picked.uci } ?? 0) + 1
             gameLog.append("Claude chose \(picked.san), candidate \(rank) of \(candidates.count), in \(seconds) s: \(choice.say)")
             lastClaudeChoice = "Chosen by Claude: candidate \(rank) of \(candidates.count), \(seconds) s"
+            // A move marked as a mistake was a choice to play at the student's level, not an accident.
+            if picked.isMistake { easyPlies.insert(game.moves.count + 1) }
             // A trap is explained after the student's reply; the bait is the reply the line expects.
-            if let trap = choice.trap?.trimmingCharacters(in: .whitespacesAndNewlines), !trap.isEmpty {
+            if !picked.isMistake, let trap = choice.trap?.trimmingCharacters(in: .whitespacesAndNewlines), !trap.isEmpty {
                 let bait = analysis.lines.first { $0.moves.first == picked.uci }?.moves.dropFirst().first
                 pendingTrap = (game.moves.count + 1, trap, bait)
                 gameLog.append("Claude set a trap: \(trap)")
@@ -2810,6 +2841,13 @@ final class AppModel {
                 let position = BoardGeometry.position(of: over) + [0, 0.05, 0]
                 entity.position = position
                 boardScene.showHover(square: over, piecePosition: position)
+            }
+        }
+        // For screenshots of the checkmate effect: bursts the piece on this square a few seconds after launch.
+        if let name = defaults.string(forKey: "RealChessDemoExplode"), let square = Squares.parse(Substring(name)) {
+            Task {
+                try? await Task.sleep(for: .seconds(4))
+                if let piece = game.placement[square] { await boardScene.explodeKing(on: square, side: piece.side) }
             }
         }
         if let spoken = defaults.string(forKey: "RealChessDemoSpoken") {
