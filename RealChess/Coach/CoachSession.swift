@@ -288,7 +288,8 @@ final class CoachSession {
            let key = KeychainStore.read(KeychainStore.openAIAccount), !key.isEmpty {
             for voiceName in [settings.realtimeVoiceName, "ash"] {
                 do {
-                    try await openAISpeech.speak(text, voice: voiceName, key: key)
+                    let style = settings.coachVoiceStyle.trimmingCharacters(in: .whitespacesAndNewlines)
+                    try await openAISpeech.speak(text, voice: voiceName, key: key, style: style.isEmpty ? OpenAISpeech.defaultStyle : style)
                     return
                 } catch {
                     onLog?("OpenAI speech with the \(voiceName) voice failed: \(error.localizedDescription)")

@@ -11,6 +11,15 @@ final class OpenAISpeech: NSObject {
     static let model = "gpt-4o-mini-tts"
     /// The raw format OpenAI streams: 24 kHz, 16-bit, mono.
     static let sampleRate = 24_000.0
+    /// How the lines are read unless the player describes it differently: a calm, wise old coach.
+    static let defaultStyle = """
+    Voice: an older man, a wise and gentle chess teacher in his seventies who has seen every kind of game, \
+    sitting across the board in a quiet study. Tone: calm, soothing and kind, with quiet warmth and a little \
+    gentle humour, never excited, never like an announcer. Pacing: slow and unhurried, with soft pauses between \
+    sentences, as if he has all the time in the world. Lower, softer delivery; let the key idea land with a \
+    slight emphasis. A mistake is met with patience, as something to learn from. Pronounce chess words \
+    naturally: "knight to f3", "castles", "en passant".
+    """
 
     enum Failure: LocalizedError {
         case http(Int, String)
@@ -34,7 +43,7 @@ final class OpenAISpeech: NSObject {
     private(set) var isSpeaking = false
 
     /// Speaks `text` and returns when it has been read out, or when it is stopped.
-    func speak(_ text: String, voice: String, key: String) async throws {
+    func speak(_ text: String, voice: String, key: String, style: String = OpenAISpeech.defaultStyle) async throws {
         stop()
         let mine = generation
         guard let url = Self.endpoint, let format else { return }
@@ -48,7 +57,7 @@ final class OpenAISpeech: NSObject {
             "voice": voice,
             "input": text,
             "response_format": "pcm",
-            "instructions": "Speak as a calm, warm chess coach sitting across the board, at a natural pace.",
+            "instructions": style,
         ])
         let (bytes, response) = try await URLSession.shared.bytes(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0

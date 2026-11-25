@@ -261,10 +261,23 @@ private struct CoachTab: View {
                     }
                     if usesOpenAIVoice {
                         Picker("Voice", selection: $settings.realtimeVoiceName) {
-                            ForEach(CoachSettings.realtimeVoices, id: \.self) { Text(CoachSettings.voiceDescription($0)).tag($0) }
+                            ForEach(mode == .claude ? CoachSettings.readingVoices : CoachSettings.realtimeVoices, id: \.self) {
+                                Text(CoachSettings.voiceDescription($0)).tag($0)
+                            }
                         }
                         .onChange(of: settings.realtimeVoiceName) {
                             Task { await model.restartConversation() }
+                        }
+                        if mode == .claude {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("How the coach sounds")
+                                TextField("A calm, wise old coach", text: $settings.coachVoiceStyle, axis: .vertical)
+                                    .lineLimit(2...5)
+                                    .font(.callout)
+                                Text("Describe the voice in your own words: age, mood, pace, accent. Leave it empty for a calm, wise old coach.")
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.cream.opacity(0.6))
+                            }
                         }
                     } else {
                         Picker("Voice", selection: $settings.voiceIdentifier) {
@@ -287,7 +300,7 @@ private struct CoachTab: View {
                     Button("Test the voice", systemImage: "speaker.wave.2") {
                         model.coach.voice.voiceIdentifier = settings.voiceIdentifier
                         model.coach.voice.rate = settings.speechRate
-                        Task { await model.coach.speakSample("Before you let go of a piece, check what it leaves undefended.") }
+                        Task { await model.coach.speakSample("Nice try. Before you let go of a piece, look at what it leaves behind. Here, my knight can take your pawn for free.") }
                     }
                 } header: {
                     Text("Voice")

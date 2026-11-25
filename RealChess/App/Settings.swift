@@ -126,6 +126,7 @@ final class CoachSettings {
         static let claudeChoosesMoves = "claudeChoosesMoves"
         static let claudeEndpoint = "claudeEndpoint"
         static let claudeReadsWithOpenAIVoice = "claudeReadsWithOpenAIVoice"
+        static let coachVoiceStyle = "coachVoiceStyle"
         static let coachStyle = "coachStyle"
         static let thinkAloud = "thinkAloud"
     }
@@ -186,15 +187,22 @@ final class CoachSettings {
     }
     /// With Claude as the coach, its words are read by OpenAI's text-to-speech voice instead of the system voice.
     var claudeReadsWithOpenAIVoice: Bool { didSet { defaults.set(claudeReadsWithOpenAIVoice, forKey: Keys.claudeReadsWithOpenAIVoice) } }
+    /// How the OpenAI reading voice talks, in the player's words; empty means the calm old coach.
+    var coachVoiceStyle: String { didSet { defaults.set(coachVoiceStyle, forKey: Keys.coachVoiceStyle) } }
     /// Where Claude's Messages API is reached: Anthropic's API, or a gateway that speaks the same API.
     var claudeEndpoint: String { didSet { defaults.set(claudeEndpoint, forKey: Keys.claudeEndpoint) } }
     var coachStyle: PromptBuilder.CoachStyle { didSet { defaults.set(coachStyle.rawValue, forKey: Keys.coachStyle) } }
     var thinkAloud: ThinkAloud { didSet { defaults.set(thinkAloud.rawValue, forKey: Keys.thinkAloud) } }
     static let realtimeVoices = ["cedar", "ash", "ballad", "echo", "verse", "alloy", "marin", "coral", "sage", "shimmer"]
+    /// Voices for reading Claude's words: the live voices plus those only the text-to-speech model has.
+    static let readingVoices = ["cedar", "onyx", "fable", "ash", "ballad", "echo", "verse", "alloy", "marin", "nova", "coral", "sage", "shimmer"]
 
     static func voiceDescription(_ voice: String) -> String {
         switch voice {
         case "cedar": "Cedar · deep, older male"
+        case "onyx": "Onyx · deep male, reading only"
+        case "fable": "Fable · British storyteller, reading only"
+        case "nova": "Nova · bright female, reading only"
         case "ash": "Ash · male"
         case "ballad": "Ballad · male, British"
         case "echo": "Echo · male"
@@ -260,6 +268,7 @@ final class CoachSettings {
         }
         claudeChoosesMoves = defaults.bool(forKey: Keys.claudeChoosesMoves)
         claudeReadsWithOpenAIVoice = defaults.object(forKey: Keys.claudeReadsWithOpenAIVoice) as? Bool ?? true
+        coachVoiceStyle = defaults.string(forKey: Keys.coachVoiceStyle) ?? ""
         claudeEndpoint = defaults.string(forKey: Keys.claudeEndpoint) ?? ClaudeClient.genAIBridgeInApp
         coachStyle = PromptBuilder.CoachStyle(rawValue: defaults.string(forKey: Keys.coachStyle) ?? "") ?? .grandmaster
         thinkAloud = ThinkAloud(rawValue: defaults.string(forKey: Keys.thinkAloud) ?? "") ?? .importantMoves
