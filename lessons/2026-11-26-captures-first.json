@@ -1,0 +1,64 @@
+{
+ "id": "2026-11-26-captures-first",
+ "date": "2026-11-26",
+ "title": "Captures first",
+ "summary": "Since Monday night, 14 times in 8 of your 19 games the best move was a capture and you played a quiet move instead, often in about five seconds.",
+ "theme": "missed_tactic",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "The last lessons were about what your opponent threatens; today is the other half. Since Monday night, fourteen times in eight of your games a capture would have won material, and you played a quiet move instead, usually within a few seconds. Before every move, take two seconds to look at everything you can take, and play the quiet move only once you've checked them all.",
+ "goal": "Find the best move.",
+ "fen": "r2qkbnr/ppp2ppp/2np4/4p2b/2B1P3/2N2N1P/PPPP1PP1/R1BQK2R w KQkq - 1 6",
+ "solution": [
+  "f3e5"
+ ],
+ "explanation": "Knight takes the pawn on e5. With the knight gone from f3, your queen sees your opponent's bishop on h5, so if either piece takes your knight, queen takes the bishop and you come out a pawn ahead. And if the bishop takes your queen, bishop takes f7 is check and leads to checkmate. Pawn to d3 left the pawn alone and the game stayed level.",
+ "firstIntro": "From your game against Thanks-for-the-game-dear last night, move 6. You played pawn to d3 after about six seconds. Find a better move.",
+ "played": "d3",
+ "examples": [
+  {
+   "fen": "r4rk1/1bp2ppp/3b1n2/1p1P4/2B5/2N3P1/1PP2P1P/R1B2RK1 w - - 0 17",
+   "solution": [
+    "a1a8"
+   ],
+   "played": "Nxb5",
+   "intro": "From your game against SR-Semanto late on Monday night, move 17. Your rook and your opponent's rook face each other on the open file. You played knight takes b5 after about four seconds. Find a better move.",
+   "explanation": "Rook takes rook first. After your opponent takes back, your knight can take the pawn on b5, and you have the better game. Knight takes b5 straight away left your rook on a1 hanging, and your opponent's rook could take it for free."
+  },
+  {
+   "fen": "1k1rr3/2b2pp1/7p/1B1p4/P1p2P2/1q2BQ1P/6P1/3R1RK1 w - - 1 30",
+   "solution": [
+    "b5e8"
+   ],
+   "played": "Qf2",
+   "intro": "From your game against stonesuriya late on Monday night, move 30. Your opponent's rook on e8 attacks your bishop on e3. You played queen to f2 after about five seconds. Find a better move.",
+   "explanation": "Bishop takes the rook on e8. If your opponent takes back with the other rook, your rook goes to b1 and pins the queen to the king, winning it. Queen to f2 still left your bishop on e3 attacked twice, by the rook and the queen, and guarded only once."
+  },
+  {
+   "fen": "5rk1/R4ppp/8/8/4rQP1/P7/4qNKP/8 w - - 1 30",
+   "solution": [
+    "f4e4"
+   ],
+   "played": "Qf3",
+   "intro": "From your game against samsudinnurlela late on Monday night, move 30. You played queen to f3 after about eight seconds. Find a better move.",
+   "explanation": "Queen takes the rook on e4. If your opponent's queen takes back, your knight takes the queen, and you're a whole rook ahead. Queen to f3 let the rook stay, and you stayed behind in material."
+  },
+  {
+   "fen": "k6r/pp6/5Q2/2pP1P2/4Pq2/2B5/PPR3rb/7K w - - 0 33",
+   "solution": [
+    "f6h8"
+   ],
+   "intro": "A puzzle from Lichess, rated about 1080. Find the best move.",
+   "explanation": "Queen takes the rook on h8, and it's check. Whatever your opponent puts in the way, you take that too, and you finish a whole rook ahead."
+  },
+  {
+   "fen": "4k2r/pp3ppp/4Bb2/5q2/4pP2/2N5/PPP3PP/R2r1RK1 w k - 0 17",
+   "solution": [
+    "e6f5"
+   ],
+   "intro": "One more from Lichess, rated about 1300. Two captures are on offer here. Find the best one.",
+   "explanation": "Bishop takes the queen. Your opponent's rook on d1 can then take your rook on a1, but your other rook takes back, and you've won a queen for a bishop. Rook takes d1 first lets the pawn on f7 take your bishop, and the queen survives."
+  }
+ ]
+}
