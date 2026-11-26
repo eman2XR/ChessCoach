@@ -22,5 +22,13 @@
   "summary": "7 of your last 60 games reached a winning endgame where the win slipped at least once; 2 ended in draws. The winning move was usually a capture or a check.",
   "theme": "endgame_technique",
   "file": "lessons/2026-11-24-finish-won-endgames.json"
+ },
+ {
+  "id": "2026-11-26-captures-first",
+  "date": "2026-11-26",
+  "title": "Captures first",
+  "summary": "Since Monday night, 14 times in 8 of your 19 games the best move was a capture and you played a quiet move instead, often in about five seconds.",
+  "theme": "missed_tactic",
+  "file": "lessons/2026-11-26-captures-first.json"
  }
 ]
