@@ -1,0 +1,57 @@
+{
+ "id": "2026-11-27-queen-landing-square",
+ "date": "2026-11-27",
+ "title": "Where does your queen land?",
+ "summary": "Since Monday night, 8 times in 6 of your games your queen moved to a square your opponent could take or hit, and 4 times she was lost outright.",
+ "theme": "hanging_piece",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "This week your queen was your biggest leak. Eight times since Monday night she moved to a square where your opponent could take her or hit her, and four of those games turned on losing her. Before your queen moves, take two seconds and look at the square she lands on: which pawns, bishops, knights, rooks and queens can reach it.",
+ "goal": "Find the best move.",
+ "fen": "2r2rk1/pp1bbp1p/1qn1p1p1/8/3NBB2/P1N5/1PQ2PPP/1R2R1K1 b - - 0 16",
+ "solution": [
+  "c6d4"
+ ],
+ "played": "Qxd4",
+ "firstIntro": "From your game against OOOOOMingee last night, move 16. You took the knight on d4 with your queen after about one second. Find a better move.",
+ "explanation": "Knight takes d4. Now your rook on c8 pins your opponent's knight on c3 to their queen on c2, and you come out ahead. Queen takes d4 put your queen on the open d-file, and your opponent's rook came to d1 to chase her away, with your bishop on d7 left hanging behind her.",
+ "examples": [
+  {
+   "fen": "2k3r1/pp6/1b1pq3/4pr2/2P4R/1PP2QP1/P3RPKN/8 w - - 0 34",
+   "solution": [
+    "f3d5"
+   ],
+   "played": "Qe3",
+   "intro": "From your game against r1chhyy yesterday, move 34. You're two pawns up. You played queen to e3 after about eight seconds. Find a better move.",
+   "explanation": "Queen to d5 offers a trade, and with the queens off your two extra pawns should win. Queen to e3 stood on the diagonal of your opponent's bishop on b6, and the bishop took her."
+  },
+  {
+   "fen": "5rk1/5r2/1pNp1n1Q/p1pPp3/4q3/P3B2P/1P4P1/R4RK1 w - - 0 31",
+   "solution": [
+    "f1f3",
+    "e3g5"
+   ],
+   "played": "Qg6+",
+   "intro": "From your game against jimmertek late on Tuesday night, move 31. Your queen is already close to your opponent's king. You played queen to g6 check after about fourteen seconds. Find a better move.",
+   "explanation": "Rook to f3 threatens rook to g3 check, bringing a second piece to the king. It's so strong that your opponent's best reply is to give up their queen for the rook. Queen to g6 check landed on the diagonal of your opponent's queen on e4, and she simply took yours."
+  },
+  {
+   "fen": "5rk1/1P3p1p/5Qp1/3B4/2P5/q2P3P/5PP1/6K1 w - - 0 45",
+   "solution": [
+    "b7b8q"
+   ],
+   "played": "Qe7",
+   "intro": "From your game against DILSHODMANSURBAYEV late on Monday night, move 45. Your pawn is one step from becoming a queen. You played queen to e7 after about two seconds. Find a better move.",
+   "explanation": "Pawn to b8 makes a new queen, and your queen on f6 stays next to your opponent's king, where nothing can take her. You're winning. Queen to e7 stepped onto the diagonal of your opponent's queen on a3, and she took yours for free."
+  },
+  {
+   "fen": "r5k1/3nq1pp/p2p4/1pp1pr2/8/1PPP1bNP/1P3PP1/R2QR1K1 w - - 0 18",
+   "solution": [
+    "g3f5"
+   ],
+   "intro": "A puzzle from Lichess, rated about 1200. This time your opponent's queen is the one standing on a bad square. Their bishop has just taken on f3 and attacks your queen. Find the best move.",
+   "explanation": "Knight takes the rook on f5, and now it attacks your opponent's queen on e7 too. If their bishop takes your queen, your knight takes theirs with check and your rook takes the bishop back, and you've won a whole rook."
+  }
+ ]
+}
