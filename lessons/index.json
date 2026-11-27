@@ -30,5 +30,13 @@
   "summary": "Since Monday night, 14 times in 8 of your 19 games the best move was a capture and you played a quiet move instead, often in about five seconds.",
   "theme": "missed_tactic",
   "file": "lessons/2026-11-26-captures-first.json"
+ },
+ {
+  "id": "2026-11-27-queen-landing-square",
+  "date": "2026-11-27",
+  "title": "Where does your queen land?",
+  "summary": "Since Monday night, 8 times in 6 of your games your queen moved to a square your opponent could take or hit, and 4 times she was lost outright.",
+  "theme": "hanging_piece",
+  "file": "lessons/2026-11-27-queen-landing-square.json"
  }
 ]
