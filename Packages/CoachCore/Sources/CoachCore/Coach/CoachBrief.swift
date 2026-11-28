@@ -400,6 +400,13 @@ public struct BriefBuilder: Sendable {
             brief.facts.append(lines[(moment.moveNumber + moment.fen.count) % lines.count])
             brief.highlights = [refs.add(to, phrase: afterDescriber.piece(at: to), role: .idea)]
             brief.topic = "praise:center"
+        } else if case .mate(let moves)? = moment.playerScore, moves > 0, moves <= 3, !after.isInCheck(student.opponent) {
+            // A quiet move that sets up a forced mate: that is the reason, not general activity.
+            brief.facts.append("Good. That closes the net: checkmate is coming in \(moves == 1 ? "one more move" : "\(moves) moves").")
+            if let king = after.kingSquare(of: student.opponent) {
+                brief.highlights = [refs.add(king, phrase: afterDescriber.piece(at: king), role: .target)]
+            }
+            brief.topic = "praise:mating_net"
         } else if moment.assessment?.quality == .best {
             // A strong move with no single headline reason still deserves to be noticed.
             let lines = ["Good move. That's exactly what I'd have played.", 

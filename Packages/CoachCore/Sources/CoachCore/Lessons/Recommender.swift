@@ -124,7 +124,9 @@ public enum Recommender {
                                  lesson: opening, priority: 52))
         }
 
-        if let next = inputs.curriculum.first(where: { !inputs.completed.contains($0.id) }) {
+        // A course lesson started in the last three days waits, like the others, so an unfinished one doesn't
+        // come back every time the app opens.
+        if let next = inputs.curriculum.first(where: { !inputs.completed.contains($0.id) && !doneRecently.contains($0.id) }) {
             list.append(Activity(kind: .lesson, title: next.title, reason: "Here's the next lesson in your course.", lesson: next, priority: 40))
         }
 

@@ -92,6 +92,24 @@ public struct Lesson: Codable, Sendable, Hashable, Identifiable {
     public var exampleCount: Int { max(1, examples.count) }
     public var hasNextExample: Bool { exampleIndex + 1 < examples.count }
 
+    /// The same lesson with only the examples at `indices`, set up on the first of them. The review's spoken
+    /// count of moments is updated to match.
+    public func keepingExamples(at indices: [Int]) -> Lesson {
+        let kept = indices.filter { examples.indices.contains($0) }.map { examples[$0] }
+        guard !kept.isEmpty, kept.count != examples.count else { return self }
+        var lesson = self
+        func recount(_ text: String) -> String {
+            text.replacingOccurrences(of: "\(examples.count) moment\(examples.count == 1 ? "" : "s")",
+                                      with: "\(kept.count) moment\(kept.count == 1 ? "" : "s")")
+        }
+        let base = recount(storedLessonIntro ?? intro)
+        lesson.storedLessonIntro = base
+        lesson.intro = base
+        lesson.summary = recount(summary)
+        lesson.examples = kept
+        return lesson.example(0)
+    }
+
     /// The same lesson set up on example `index`, introduced briefly since the idea has already been explained.
     public func example(_ index: Int) -> Lesson {
         guard examples.indices.contains(index) else { return self }
@@ -251,6 +269,22 @@ public enum LessonBuilder {
     }
 
     // MARK: Words for themes
+
+    /// A kind of mistake as a phrase that fits in a spoken sentence.
+    public static func mistakeInWords(_ theme: String) -> String {
+        switch theme {
+        case "hanging_piece": "leaving a piece without protection"
+        case "allowed_tactic": "missing what your opponent was setting up"
+        case "allowed_mate", "back_rank": "leaving your king open to checkmate"
+        case "missed_tactic": "missing a tactic you could have played"
+        case "missed_mate": "missing a checkmate"
+        case "missed_threat": "not answering a threat"
+        case "undeveloped_pieces": "leaving pieces at home in the opening"
+        case "early_queen": "bringing the queen out too early"
+        case "endgame_technique": "letting a won endgame slip"
+        default: themeTitle(theme).lowercased()
+        }
+    }
 
     public static func themeTitle(_ theme: String) -> String {
         switch theme {

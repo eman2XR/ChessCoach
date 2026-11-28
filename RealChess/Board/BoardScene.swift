@@ -11,7 +11,7 @@ final class BoardScene {
     let boardRoot = Entity()
     /// Holds the board at the chosen size and tilt; the coach panel stays upright outside it.
     let stand = Entity()
-    private var standScale: Float = 1
+    private(set) var standScale: Float = 1
     private var standTilt: Float = 0
 
     static let labelColor = UIColor(white: 0.93, alpha: 1)
@@ -107,6 +107,7 @@ final class BoardScene {
         let size = Transform(scale: [scale, scale, scale]).matrix
         stand.transform = Transform(matrix: pivot * turn * back * size)
         placePanel()
+        placeTrophyShelf()
     }
 
     /// Stands the panel behind the board's far edge, raised as far as the tilt lifts that edge.
@@ -294,16 +295,34 @@ final class BoardScene {
     private func addLights() {
         let key = Entity()
         key.name = "KeyLight"
-        key.components.set(DirectionalLightComponent(color: .white, intensity: 2800))
+        // A phone adds soft environment light, so its direct lights are gentler (see PhoneLighting).
+        #if os(visionOS)
+        let keyIntensity: Float = 2800
+        let fillIntensity: Float = 1300
+        #else
+        let keyIntensity: Float = 2400
+        let fillIntensity: Float = 350
+        #endif
+        key.components.set(DirectionalLightComponent(color: .white, intensity: keyIntensity))
         key.components.set(DirectionalLightComponent.Shadow(maximumDistance: 1.5, depthBias: 1.0))
         key.look(at: [0, 0, 0], from: [-0.45, 0.9, 0.7], relativeTo: root)
         root.addChild(key)
 
         let fill = Entity()
         fill.name = "FillLight"
-        fill.components.set(DirectionalLightComponent(color: UIColor(red: 0.88, green: 0.92, blue: 1.0, alpha: 1), intensity: 1300))
+        fill.components.set(DirectionalLightComponent(color: UIColor(red: 0.88, green: 0.92, blue: 1.0, alpha: 1), intensity: fillIntensity))
         fill.look(at: [0, 0, 0], from: [0.7, 0.45, -0.5], relativeTo: root)
         root.addChild(fill)
+
+        #if !os(visionOS)
+        // On a phone a low light from the far side of the board draws a bright edge around each piece, so dark
+        // pieces stand out from dark squares.
+        let rim = Entity()
+        rim.name = "RimLight"
+        rim.components.set(DirectionalLightComponent(color: UIColor(red: 0.92, green: 0.95, blue: 1.0, alpha: 1), intensity: 1500))
+        rim.look(at: [0, 0, 0], from: [0.15, 0.3, -1], relativeTo: root)
+        root.addChild(rim)
+        #endif
     }
 
     /// Shows the position before `move` with its two squares tinted, pauses, and plays the move again.
@@ -390,7 +409,7 @@ final class BoardScene {
         coordinateLabels.forEach { $0.removeFromParent() }
         coordinateLabels = []
         // The wooden board has its letters and numbers inlaid in the frame.
-        guard visible, assets?.style != .wood else { return }
+        guard visible, assets?.style.model != .wood else { return }
         let edge = BoardGeometry.squareSize * 4 + 0.033
         let near: Float = viewerSide == .white ? edge : -edge
         let left: Float = viewerSide == .white ? -edge : edge
@@ -477,6 +496,34 @@ final class BoardScene {
             boardRoot.addChild(mark)
             lastMoveMarks.append(mark)
         }
+    }
+
+    /// Carries a piece to a square for a move made by tapping, in one smooth glide that the renderer animates: it
+    /// leaves from wherever it is, slightly raised once chosen, travels at that height and settles onto the square.
+    func glide(_ entity: Entity, to square: Int, duration: Double = 0.3) async {
+        var over = entity.transform
+        let end = BoardGeometry.position(of: square)
+        over.translation = SIMD3<Float>(end.x, max(entity.position.y, end.y + 0.012), end.z)
+        entity.move(to: over, relativeTo: boardRoot, duration: duration, timingFunction: .easeInOut)
+        try? await Task.sleep(for: .seconds(duration))
+        var placed = over
+        placed.translation = end
+        entity.move(to: placed, relativeTo: boardRoot, duration: 0.1, timingFunction: .easeIn)
+        try? await Task.sleep(for: .seconds(0.12))
+        entity.position = end
+    }
+
+    /// Tints the square of the piece chosen by a tap, or clears the tint.
+    func showSelection(_ square: Int?) {
+        boardRoot.findEntity(named: "SelectionMark")?.removeFromParent()
+        guard let square else { return }
+        var material = UnlitMaterial(color: UIColor(red: 0.95, green: 0.78, blue: 0.3, alpha: 1))
+        material.blending = .transparent(opacity: .init(floatLiteral: 0.55))
+        let size = BoardGeometry.squareSize * 0.96
+        let mark = ModelEntity(mesh: .generateBox(width: size, height: 0.0006, depth: size), materials: [material])
+        mark.name = "SelectionMark"
+        mark.position = BoardGeometry.position(of: square) + [0, 0.0006, 0]
+        boardRoot.addChild(mark)
     }
 
     func showMarkers(_ squares: [Int]) {

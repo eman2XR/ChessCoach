@@ -124,6 +124,37 @@ struct CoachMemoryTests {
         #expect(Recommender.activities(inputs).first?.lesson.id != "review-g1")
     }
 
+    @Test func aStartedCourseLessonWaitsForTheNextOne() {
+        var pin = Self.lesson(fen: "r1bq1rk1/ppp1bpp1/2np1n1p/8/2B1P3/2N1Q3/PPPBNPPP/R3K2R w KQ - 0 9")
+        pin.id = "curriculum-pin"
+        var fork = pin
+        fork.id = "curriculum-fork"
+        var notebook = CoachNotebook()
+        notebook.noteStarted(pin)
+        let inputs = Recommender.Inputs(records: [], notebook: notebook, focus: [], daily: [], curriculum: [pin, fork],
+                                        completed: [], rating: 1140)
+        let ids = Recommender.activities(inputs).map(\.lesson.id)
+        #expect(!ids.contains("curriculum-pin"))
+        #expect(ids.contains("curriculum-fork"))
+    }
+
+    @Test func courseLessonsGetHarderPuzzlesOnTheSameIdea() throws {
+        let course = try Curriculum.loadBundled()
+        let pin = try #require(course.first { $0.id.contains("pin") && !$0.id.contains("smothered") })
+        let puzzles = Puzzle.loadBundled()
+        var used = Set<String>()
+        let lesson = Curriculum.withPuzzles(pin, from: puzzles, rating: 1150, used: &used)
+        #expect(lesson.examples.count > pin.examples.count)
+        let added = lesson.examples.dropFirst(max(1, pin.examples.count))
+        #expect(!added.isEmpty)
+        for example in added {
+            let puzzle = try #require(puzzles.first { $0.fen == example.fen })
+            #expect(puzzle.lichessThemes?.contains("pin") == true)
+            #expect(puzzle.rating >= 1100 && puzzle.rating <= 1600)
+        }
+        #expect(used.count == added.count)
+    }
+
     @Test func aReviewedLossLeadsToAReplay() {
         var notebook = CoachNotebook()
         notebook.reviewedGameIDs = ["g1"]

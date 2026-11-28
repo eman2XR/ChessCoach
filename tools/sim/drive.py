@@ -9,11 +9,13 @@ Usage (from the repository root):
   python3 -I tools/sim/drive.py ready             wait until the app is up and the driver answers
   python3 -I tools/sim/drive.py shot NAME          screenshot, saved as build/sim/walk/NAME.png and NAME-small.png
   python3 -I tools/sim/drive.py tree               what's on screen: buttons, text, fields
+  python3 -I tools/sim/drive.py scroll             scroll the main window's list down (scrollup to go back)
   python3 -I tools/sim/drive.py tap "Label"        tap the button or link with exactly this label
   python3 -I tools/sim/drive.py tapc "part"        tap the first button whose label contains this text
   python3 -I tools/sim/drive.py type "text"        type into the chess.com username field, or the goals field when the coach asks for goals
   python3 -I tools/sim/drive.py move e2e4          play your move (engine notation: from square, to square)
   python3 -I tools/sim/drive.py state              the board, whose turn, the level and what the coach said
+  python3 -I tools/sim/drive.py finish win         end the current game as a win, loss or draw (test hook)
   python3 -I tools/sim/drive.py wait 3             wait some seconds
   python3 -I tools/sim/drive.py stop
 """
@@ -36,7 +38,7 @@ WALK = ROOT / "build/sim/walk"
 PANEL_BUTTONS = {"Study my games", "I don't play on chess.com", "Skip for now", "Continue", "Let's start", "Hint", "Undo", "New",
                  "Replay the last move", "Show answer", "Next example", "Next lesson", "Play on", "End lesson", "Next",
                  "Today, lessons and settings", "Stop losing pieces", "Spot forks and pins", "Checkmate patterns",
-                 "Start games well", "Finish games well", "Stop rushing moves"}
+                 "Start games well", "Finish games well", "Stop rushing moves", "Resign this game", "Play the next tournament round"}
 
 
 def send(action, argument="", timeout=40):
@@ -139,6 +141,9 @@ def main():
         print(shot(rest[0] if rest else time.strftime("%H%M%S")))
     elif action == "tree":
         print(compact_tree(send("tree")))
+    elif action in ("scroll", "scrollup"):
+        print(send("scroll" if action == "scroll" else "scrollUp"))
+        time.sleep(1)
     elif action in ("tap", "tapc"):
         label = rest[0] if rest else ""
         if action == "tap" and label in PANEL_BUTTONS:
@@ -171,6 +176,16 @@ def main():
             time.sleep(0.2)
         print(result.read_text() if result.exists() else "the app didn't pick up the move; is the board open?")
         time.sleep(4)
+        print((SHARED / "state.txt").read_text() if (SHARED / "state.txt").exists() else "")
+    elif action == "finish":
+        # Ends the current game with win, loss or draw, through the normal saving (a simulator-only test hook).
+        (SHARED / "finish.txt").write_text(rest[0] if rest else "win")
+        time.sleep(4)
+        print((SHARED / "state.txt").read_text() if (SHARED / "state.txt").exists() else "")
+    elif action == "milestone":
+        # Awards a chess.com rating milestone (a simulator-only test hook).
+        (SHARED / "milestone.txt").write_text(rest[0] if rest else "1200")
+        time.sleep(3)
         print((SHARED / "state.txt").read_text() if (SHARED / "state.txt").exists() else "")
     elif action == "state":
         print((SHARED / "state.txt").read_text() if (SHARED / "state.txt").exists() else "no state yet; is the board open?")

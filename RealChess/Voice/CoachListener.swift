@@ -69,7 +69,12 @@ final class CoachListener {
         }
 
         let session = AVAudioSession.sharedInstance()
+        #if os(iOS)
+        // On a phone, recording would otherwise move the coach's voice to the quiet earpiece.
+        try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+        #else
         try session.setCategory(.playAndRecord, mode: .default)
+        #endif
         try session.setActive(true)
 
         let input = audioEngine.inputNode

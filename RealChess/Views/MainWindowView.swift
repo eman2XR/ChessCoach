@@ -7,6 +7,7 @@ struct MainWindowView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.dismiss) private var dismiss
     /// The open tab; a launch option can pick one for screenshots.
     @State private var tab = UserDefaults.standard.string(forKey: "RealChessDemoTab") ?? "Today"
 
@@ -15,22 +16,22 @@ struct MainWindowView: View {
         TabView(selection: $tab) {
             TodayTab(openBoard: openBoardIfNeeded, toggleBoard: toggleBoard)
                 .background { StudyWood().ignoresSafeArea() }
-                .glassBackgroundEffect(displayMode: .never)
+                .withoutSystemGlass()
                 .tabItem { Label("Today", systemImage: "sun.max") }
                 .tag("Today")
             LearnTab(openBoard: openBoardIfNeeded)
                 .background { StudyWood().ignoresSafeArea() }
-                .glassBackgroundEffect(displayMode: .never)
+                .withoutSystemGlass()
                 .tabItem { Label("Learn", systemImage: "graduationcap") }
                 .tag("Learn")
             SettingsTab()
                 .background { StudyWood().ignoresSafeArea() }
-                .glassBackgroundEffect(displayMode: .never)
+                .withoutSystemGlass()
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag("Settings")
         }
         .background { StudyWood().clipShape(.rect(cornerRadius: 46)) }
-        .glassBackgroundEffect(displayMode: .never)
+        .withoutSystemGlass()
         .clipShape(.rect(cornerRadius: 46))
         .onChange(of: settings.teachNotation) { model.refreshBoardDecorations() }
         .onChange(of: settings.highlightLastMove) { model.refreshBoardDecorations() }
@@ -39,6 +40,7 @@ struct MainWindowView: View {
         .onChange(of: settings.soundVolume) { model.refreshBoardDecorations() }
         .onChange(of: settings.showEvaluation) { model.refreshBoardDecorations() }
         .task {
+            #if os(visionOS)
             // The app always starts at the board: if the system opened this window at launch, swap it for the
             // board. Later, the board's Menu button opens this window and it stays.
             guard !model.launchHandled else { return }
@@ -52,19 +54,29 @@ struct MainWindowView: View {
                     dismissWindow(id: AppModel.mainWindowID)
                 }
             }
+            #endif
         }
     }
 
     private func openBoardIfNeeded() {
+        #if os(visionOS)
         if !model.boardOpen { openWindow(id: AppModel.boardWindowID) }
+        #else
+        // On iPhone this view is a sheet over the board.
+        dismiss()
+        #endif
     }
 
     private func toggleBoard() {
+        #if os(visionOS)
         if model.boardOpen {
             dismissWindow(id: AppModel.boardWindowID)
         } else {
             openWindow(id: AppModel.boardWindowID)
         }
+        #else
+        dismiss()
+        #endif
     }
 }
 
@@ -78,6 +90,8 @@ struct CoachTab: View {
     @State private var hasOpenAIKey = RealtimeConversation.hasKey
     @State private var openAIKeyDraft = ""
     @State private var voices: [AVSpeechSynthesisVoice] = SystemCoachVoice.availableVoices()
+    @State private var hasGeminiKey = KeychainStore.hasGeminiKey
+    @State private var geminiKeyDraft = ""
 
     var body: some View {
         @Bindable var settings = model.settings
@@ -168,7 +182,24 @@ struct CoachTab: View {
                             }
                         }
                     } else {
-                        Picker("Voice", selection: $settings.voiceIdentifier) {
+                        if hasGeminiKey {
+                        Picker("Voice", selection: $settings.geminiVoiceName) {
+                            ForEach(GeminiSpeech.voices, id: \.name) { voice in
+                                Text("\(voice.name) (\(voice.description))").tag(voice.name)
+                            }
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("How the coach sounds")
+                            TextField("A calm, wise old coach", text: $settings.coachVoiceStyle, axis: .vertical)
+                                .lineLimit(2...5)
+                                .font(.callout)
+                            Text("Gemini reads the lines this way. Leave it empty for a calm, wise old coach.")
+                                .font(.caption)
+                                .foregroundStyle(Theme.cream.opacity(0.6))
+                        }
+                        }
+                        // The system voice also reads whenever Gemini can't, for example once its daily quota is used.
+                        Picker(hasGeminiKey ? "When Gemini is unavailable" : "Voice", selection: $settings.voiceIdentifier) {
                             Text("Best available").tag(String?.none)
                             ForEach(voices, id: \.identifier) { voice in
                                 Text("\(voice.name) (\(SystemCoachVoice.qualityLabel(voice)))").tag(Optional(voice.identifier))
@@ -184,6 +215,11 @@ struct CoachTab: View {
                                 voices = SystemCoachVoice.availableVoices()
                             }
                         }
+                        if !SystemCoachVoice.hasPremiumVoice {
+                            Text("Siri's voices can't be used by apps. For a better system voice, download an Enhanced or Premium English voice in Settings, Accessibility, Read & Speak, Voices.")
+                                .font(.caption)
+                                .foregroundStyle(Theme.cream.opacity(0.6))
+                        }
                     }
                     Button("Test the voice", systemImage: "speaker.wave.2") {
                         model.coach.voice.voiceIdentifier = settings.voiceIdentifier
@@ -198,6 +234,21 @@ struct CoachTab: View {
 
                 Section {
                     DisclosureGroup("Accounts and connection") {
+                        if hasGeminiKey {
+                            LabeledContent("Gemini key", value: "Saved")
+                            Button("Remove Gemini key", role: .destructive) {
+                                KeychainStore.delete(KeychainStore.geminiAccount)
+                                hasGeminiKey = false
+                            }
+                        } else {
+                            SecureField("Gemini API key", text: $geminiKeyDraft)
+                                .textContentType(.password)
+                            Button("Save Gemini key") {
+                                hasGeminiKey = KeychainStore.save(geminiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines), for: KeychainStore.geminiAccount)
+                                geminiKeyDraft = ""
+                            }
+                            .disabled(geminiKeyDraft.isEmpty)
+                        }
                         if hasOpenAIKey {
                             LabeledContent("OpenAI key", value: RealtimeConversation.savedKeyDescription ?? "Saved")
                             Button("Remove OpenAI key", role: .destructive) {
@@ -300,14 +351,21 @@ struct BoardTab: View {
 
                 Section {
                     Picker("Set", selection: $settings.chessSet) {
-                        ForEach(ChessSetStyle.allCases) { Text($0.title).tag($0) }
+                        ForEach(ChessSetStyle.allCases.filter(model.isUnlocked)) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
+                    ForEach(ChessSetStyle.allCases.filter { !model.isUnlocked($0) }) { style in
+                        LabeledContent {
+                            Text(style.requirement ?? "").font(.caption)
+                        } label: {
+                            Label("\(style.title) set", systemImage: "lock.fill")
+                        }
+                    }
                     BoardStandControls()
                 } header: {
                     Text("Chess set")
                 } footer: {
-                    Text(settings.chessSet == .wood
+                    Text(settings.chessSet.model == .wood
                          ? "Wooden set: \"Classic wooden chess set\" by Numbian on Sketchfab, CC BY 4.0. Marble set: Poly Haven, CC0. At 100% the board is real tournament size; the tilt lifts the far edge toward you."
                          : "Marble set: Poly Haven, CC0. At 100% the board is real tournament size; the tilt lifts the far edge toward you.")
                 }

@@ -11,8 +11,8 @@ enum BoardGeometry {
 
     /// Switches to the measurements of `style`, from tools/blender/process_*_set.py.
     static func use(_ style: ChessSetStyle) {
-        switch style {
-        case .marble:
+        switch style.model {
+        case .marble, .ebony, .gilded:
             boardTop = 0.017350
             boardWidth = 0.553238
         case .wood:

@@ -43,6 +43,22 @@ devicectl device process launch --device <device id> com.emanuelapple.RealChess
 `devicectl` lives in `/Applications/Xcode.app/Contents/Developer/usr/bin/`. Signing is Sign to Run Locally
 (ad hoc, `AD_HOC_CODE_SIGNING_ALLOWED = YES`).
 
+## Build and run on iPhone
+
+The `RealChessPhone` target is the same app for iPhone (files in `RealChessPhone/`): the board fills the screen,
+the coach's portrait and latest line run across the top, and the buttons stand in a column or a row. It builds with
+Xcode4, which has the iOS SDK, and is signed by the developer's Personal Team, so an install lasts seven days.
+
+```sh
+DEVELOPER_DIR=/Applications/Xcode4.app/Contents/Developer xcodebuild -project RealChess.xcodeproj \
+  -scheme RealChessPhone -destination 'generic/platform=iOS' -derivedDataPath build/phone \
+  -allowProvisioningUpdates build
+devicectl device install app --device <device id> build/phone/Build/Products/Debug-iphoneos/RealChess.app
+```
+
+Use Xcode4's `devicectl` for the phone. Without Claude, a saved Gemini key gives the coach Gemini's words, a
+Gemini Live voice and spoken questions through Gemini Live; without either, the built-in coach and the system voice.
+
 The app uses no Swift packages: the installed visionOS Xcode has no macOS SDK, which SwiftPM needs to compile
 package manifests. ChessKit and CoachCore build as framework targets, and ChessKitEngine is vendored.
 
@@ -75,7 +91,10 @@ python3 -I tools/sim/drive.py shot first-move
 ```
 
 Run the `test-without-building` step directly; started through another process, the test runner can't reach
-`testmanagerd` under the command sandbox.
+`testmanagerd` under the command sandbox. Other commands: `tree` (what's on screen), `scroll` (the main window's list;
+swipes don't reach it while the board is in front of it), `state`, and test hooks that end the current game
+(`finish win|loss|draw`), award a rating milestone (`milestone 1200`) or start the next tournament round
+(`tap "Play the next tournament round"`).
 
 ## Simulator screenshots
 

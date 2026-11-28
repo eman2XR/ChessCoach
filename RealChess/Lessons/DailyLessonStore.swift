@@ -25,8 +25,8 @@ final class DailyLessonStore {
         case failed(String)
     }
 
-    static let repository = "eman2XR/ChessCoach"
-    static let tokenAccount = "github-read-token"
+    nonisolated static let repository = "eman2XR/ChessCoach"
+    nonisolated static let tokenAccount = "github-read-token"
 
     private(set) var entries: [Entry] = []
     private(set) var lessons: [String: Lesson] = [:]
@@ -62,9 +62,9 @@ final class DailyLessonStore {
         guard state != .loading else { return }
         state = .loading
         do {
-            let index = try JSONDecoder().decode([Entry].self, from: try await download("lessons/index.json", token: token))
+            let index = try JSONDecoder().decode([Entry].self, from: try await Self.download("lessons/index.json", token: token))
             for entry in index where lessons[entry.id] == nil {
-                let data = try await download(entry.file, token: token)
+                let data = try await Self.download(entry.file, token: token)
                 if let lesson = try Curriculum.dailyLesson(from: data) {
                     lessons[entry.id] = lesson
                     try? data.write(to: cacheURL(for: entry.id), options: .completeFileProtectionUntilFirstUserAuthentication)
@@ -82,7 +82,13 @@ final class DailyLessonStore {
         }
     }
 
-    private func download(_ path: String, token: String) async throws -> Data {
+    /// The published index alone, oldest first, for a background check that doesn't need the lessons themselves.
+    nonisolated static func fetchIndex() async throws -> [Entry] {
+        guard let token = KeychainStore.read(tokenAccount) else { throw DailyLessonError.tokenRejected }
+        return try JSONDecoder().decode([Entry].self, from: try await download("lessons/index.json", token: token))
+    }
+
+    private nonisolated static func download(_ path: String, token: String) async throws -> Data {
         guard let url = URL(string: "https://api.github.com/repos/\(Self.repository)/contents/\(path)") else {
             throw URLError(.badURL)
         }

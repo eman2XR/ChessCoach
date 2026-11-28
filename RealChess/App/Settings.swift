@@ -128,6 +128,7 @@ final class CoachSettings {
         static let claudeChoosesMoves = "claudeChoosesMoves"
         static let claudeEndpoint = "claudeEndpoint"
         static let claudeReadsWithOpenAIVoice = "claudeReadsWithOpenAIVoice"
+        static let geminiVoice = "geminiVoiceName"
         static let coachVoiceStyle = "coachVoiceStyle"
         static let coachStyle = "coachStyle"
         static let thinkAloud = "thinkAloud"
@@ -192,6 +193,8 @@ final class CoachSettings {
     }
     /// With Claude as the coach, its words are read by OpenAI's text-to-speech voice instead of the system voice.
     var claudeReadsWithOpenAIVoice: Bool { didSet { defaults.set(claudeReadsWithOpenAIVoice, forKey: Keys.claudeReadsWithOpenAIVoice) } }
+    /// The Gemini voice that reads the coach's lines when a Gemini key is saved.
+    var geminiVoiceName: String { didSet { defaults.set(geminiVoiceName, forKey: Keys.geminiVoice) } }
     /// How the OpenAI reading voice talks, in the player's words; empty means the calm old coach.
     var coachVoiceStyle: String { didSet { defaults.set(coachVoiceStyle, forKey: Keys.coachVoiceStyle) } }
     /// Where Claude's Messages API is reached: Anthropic's API, or a gateway that speaks the same API.
@@ -295,6 +298,7 @@ final class CoachSettings {
         claudeChoosesMoves = defaults.bool(forKey: Keys.claudeChoosesMoves)
         claudeReadsWithOpenAIVoice = defaults.object(forKey: Keys.claudeReadsWithOpenAIVoice) as? Bool ?? true
         coachVoiceStyle = defaults.string(forKey: Keys.coachVoiceStyle) ?? ""
+        geminiVoiceName = defaults.string(forKey: Keys.geminiVoice) ?? GeminiSpeech.defaultVoice
         focusCategory = defaults.string(forKey: Keys.focusCategory) ?? ""
         claudeEndpoint = defaults.string(forKey: Keys.claudeEndpoint) ?? ClaudeClient.defaultEndpoint
         coachStyle = PromptBuilder.CoachStyle(rawValue: defaults.string(forKey: Keys.coachStyle) ?? "") ?? .grandmaster
@@ -316,6 +320,9 @@ enum KeychainStore {
     /// A bearer token for a gateway in front of the Messages API, used instead of an Anthropic API key.
     static let claudeGatewayAccount = "claude-gateway-token"
     static let openAIAccount = "openai-api-key"
+    static let geminiAccount = "gemini-api-key"
+
+    static var hasGeminiKey: Bool { read(geminiAccount) != nil }
 
     static func read(_ account: String) -> String? {
         let query: [String: Any] = [

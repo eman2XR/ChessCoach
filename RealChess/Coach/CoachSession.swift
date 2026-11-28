@@ -44,8 +44,13 @@ final class CoachSession {
     let conversation = RealtimeConversation()
     let listener = CoachListener()
     let openAISpeech = OpenAISpeech()
+    let geminiSpeech = GeminiSpeech()
+    let geminiLive = GeminiLiveSpeech()
+    let liveAsk = GeminiLiveAsk()
     /// Writes a line to the game log.
     @ObservationIgnored var onLog: ((String) -> Void)?
+    /// How many half-moves have been played, so a line written for an earlier position can be dropped.
+    @ObservationIgnored var currentPly: (() -> Int)?
 
     /// Called when the coach points at something, or stops pointing.
     @ObservationIgnored var onGuidanceChange: ((CoachGuidance?) -> Void)?
@@ -74,6 +79,9 @@ final class CoachSession {
     @ObservationIgnored var recentTips: () -> Set<String> = { [] }
     @ObservationIgnored var onTip: ((String) -> Void)?
     /// For a student past the beginner stage: opening basics (centre pawns, developing, castling) go without saying.
+    /// The opponent's name when the game is against a rival rather than the coach.
+    @ObservationIgnored var opponentName: String?
+
     /// Set for the student's move after they asked for help: praise for it is left out.
     @ObservationIgnored var suppressPraise = false
 
@@ -150,11 +158,13 @@ final class CoachSession {
 
     var latest: CoachLine? { lines.last }
 
-    var isSpeaking: Bool { voice.isSpeaking || conversation.isSpeaking || openAISpeech.isSpeaking }
+    var isSpeaking: Bool { voice.isSpeaking || conversation.isSpeaking || openAISpeech.isSpeaking || geminiSpeech.isSpeaking || geminiLive.isSpeaking || liveAsk.isSpeaking }
 
     /// How far through the line being read the voice is, from 0 to 1, or nil when no line is being read.
     var spokenFraction: Double? {
         if openAISpeech.isSpeaking { return openAISpeech.spokenFraction }
+        if geminiSpeech.isSpeaking { return geminiSpeech.spokenFraction }
+        if geminiLive.isSpeaking { return geminiLive.spokenFraction }
         if voice.isSpeaking { return voice.spokenFraction }
         return nil
     }
@@ -181,6 +191,9 @@ final class CoachSession {
     func stopSpeaking() {
         voice.stop()
         openAISpeech.stop()
+        geminiSpeech.stop()
+        geminiLive.stop()
+        liveAsk.stop()
         conversation.interrupt()
     }
 
@@ -209,6 +222,13 @@ final class CoachSession {
     }
 
     /// Speaks a fixed line.
+    /// Shows a line that has already been spoken by another voice, such as a Gemini Live answer.
+    func showSpokenLine(_ text: String, source: String) {
+        let line = CoachLine(text: Self.clean(text), kind: .question, source: source)
+        lines.append(line)
+        onLine?(line)
+    }
+
     func say(_ text: String, source: String = "Built-in coach") async {
         guard !isStale else { return }
         await waitForConversation()
@@ -266,6 +286,9 @@ final class CoachSession {
             // Taking the coach's advice deserves no second lecture on the same idea; only a real blunder is worth words.
             if followed, unprompted, moment.assessment?.quality != .blunder { return }
         }
+        // Kept so a line dropped for arriving late leaves no trace of having been given.
+        let habitBefore = lastHabit
+        let adviceBefore = lastAdvice
         let avoid = memory.strategyTopicsToAvoid(at: ply, verbosity: settings.verbosity).union(recentTips())
         var brief = BriefBuilder.build(from: moment, recentLines: recentTexts, notation: settings.teachNotation, focus: focus, avoid: avoid)
         // A habit tip is worth hearing now and then, not after every slip: at most one every ten half-moves, and
@@ -322,9 +345,20 @@ final class CoachSession {
         let (reply, source) = await makeReply(for: brief)
         isThinking = false
         guard !isStale else { return }
+        // A slow comment on a position the student has already moved on from would only confuse them. Greetings,
+        // hints and answers, which aren't about a single move, are never dropped.
+        if unprompted, let now = currentPly?(), now != ply {
+            onLog?("Dropped a late line about half-move \(ply); the board is at \(now)")
+            lastHabit = habitBefore
+            lastAdvice = adviceBefore
+            return
+        }
 
         // The coach is also the opponent, so its pieces are "my" pieces, as the live voice says them.
-        let text = Self.clean(PerspectiveRewriter.firstPerson(reply.say, coach: moment.playerSide.opponent))
+        // The coach speaks as the opponent, unless the game is against a rival, who is named instead.
+        let spoken = opponentName.map { PerspectiveRewriter.named(reply.say, opponent: $0) }
+            ?? PerspectiveRewriter.firstPerson(reply.say, coach: moment.playerSide.opponent)
+        let text = Self.clean(spoken)
         guard !text.isEmpty else { return }
         memory.record(topic: brief.topic, ply: ply, unprompted: unprompted)
         if let topic = brief.topic, topic.hasPrefix("strategy:") { onTip?(topic) }
@@ -374,6 +408,15 @@ final class CoachSession {
     }
 
     private func speak(_ text: String) async {
+        #if DEBUG
+        let started = Date()
+        GeminiSpeech.record("SAY start (board at half-move \(currentPly?() ?? -1)): \(text)")
+        defer { GeminiSpeech.record(String(format: "SAY end after %.1fs (board at half-move %d)", Date().timeIntervalSince(started), currentPly?() ?? -1)) }
+        #endif
+        await speakNow(text)
+    }
+
+    private func speakNow(_ text: String) async {
         guard !isStale else { return }
         // While the student is talking to the coach, a line that arrives is shown but not read over them.
         guard !listener.isListening else { return }
@@ -388,6 +431,25 @@ final class CoachSession {
                 } catch {
                     onLog?("OpenAI speech with the \(voiceName) voice failed: \(error.localizedDescription)")
                 }
+            }
+        }
+        // A saved Gemini key reads every line with a Gemini voice: a Live session first, then the speech model,
+        // whose free daily quota is small.
+        if let key = KeychainStore.read(KeychainStore.geminiAccount)?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty {
+            let style = settings.coachVoiceStyle.trimmingCharacters(in: .whitespacesAndNewlines)
+            let manner = style.isEmpty ? GeminiSpeech.defaultStyle : style
+            do {
+                try await geminiLive.speak(text, voice: settings.geminiVoiceName, key: key, style: manner)
+                return
+            } catch {
+                onLog?("Gemini Live with the \(settings.geminiVoiceName) voice failed: \(error.localizedDescription)")
+            }
+            guard !isStale else { return }
+            do {
+                try await geminiSpeech.speak(text, voice: settings.geminiVoiceName, key: key, style: manner)
+                return
+            } catch {
+                onLog?("Gemini speech with the \(settings.geminiVoiceName) voice failed: \(error.localizedDescription)")
             }
         }
         voice.voiceIdentifier = settings.voiceIdentifier
@@ -423,15 +485,16 @@ final class CoachSession {
     private func brains() -> [any CoachBrain] {
         // Claude through the same endpoint as the coach's moves: GenAIBridge in this app, or the Anthropic API.
         let claude: (any CoachBrain)? = ClaudeClient.saved(endpoint: settings.claudeEndpoint, model: settings.claudeModel).map {
-            ClaudeBrain(client: $0, coach: settings.claudeChoosesMoves ? conversation.coachSide : nil, cues: claudeCues())
+            ClaudeBrain(client: $0, coach: settings.claudeChoosesMoves && opponentName == nil ? conversation.coachSide : nil, cues: claudeCues())
         }
         // With Claude as the coach, Claude writes the words whatever the brain setting says.
         if settings.claudeChoosesMoves { return [claude].compactMap { $0 } }
-        // Otherwise Claude explains only with an Anthropic key, as before.
+        // Otherwise Claude explains only with an Anthropic key, as before, and Gemini with a saved Gemini key.
         let keyed = KeychainStore.read(KeychainStore.anthropicAccount) != nil ? claude : nil
+        let gemini: (any CoachBrain)? = GeminiClient.saved().map { GeminiBrain(client: $0, cues: claudeCues()) }
         switch settings.brain {
         case .automatic, .claude:
-            return [keyed].compactMap { $0 }
+            return [keyed, gemini].compactMap { $0 }
         case .onDevice:
             return OnDeviceBrain.isAvailable ? [OnDeviceBrain()] : []
         case .templates:

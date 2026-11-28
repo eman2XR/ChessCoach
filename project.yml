@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: com.emanuelapple
   deploymentTarget:
     visionOS: "26.0"
+    iOS: "26.0"
   createIntermediateGroups: true
 settings:
   base:
@@ -15,11 +16,17 @@ settings:
     DEVELOPMENT_TEAM: ""
     PROVISIONING_PROFILE_SPECIFIER: ""
     AD_HOC_CODE_SIGNING_ALLOWED: YES
+    # The iPhone build is signed by the developer's Personal Team, which a stock iPhone requires.
+    "CODE_SIGN_STYLE[sdk=iphoneos*]": Automatic
+    "CODE_SIGN_IDENTITY[sdk=iphoneos*]": Apple Development
+    "DEVELOPMENT_TEAM[sdk=iphoneos*]": 7S3ADY372U
 targets:
   ChessKit:
     type: framework
-    platform: visionOS
-    deploymentTarget: "26.0"
+    supportedDestinations: [visionOS, iOS]
+    deploymentTarget:
+      visionOS: "26.0"
+      iOS: "26.0"
     sources:
       - path: Packages/CoachCore/Sources/ChessKit
     settings:
@@ -28,12 +35,14 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         SKIP_INSTALL: YES
         DEFINES_MODULE: YES
-        TARGETED_DEVICE_FAMILY: "7"
+        TARGETED_DEVICE_FAMILY: "1,7"
 
   CoachCore:
     type: framework
-    platform: visionOS
-    deploymentTarget: "26.0"
+    supportedDestinations: [visionOS, iOS]
+    deploymentTarget:
+      visionOS: "26.0"
+      iOS: "26.0"
     sources:
       - path: Packages/CoachCore/Sources/CoachCore
         excludes:
@@ -52,7 +61,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         SKIP_INSTALL: YES
         DEFINES_MODULE: YES
-        TARGETED_DEVICE_FAMILY: "7"
+        TARGETED_DEVICE_FAMILY: "1,7"
 
   RealChess:
     type: application
@@ -97,6 +106,72 @@ targets:
         PRODUCT_NAME: RealChess
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "7"
+        ENABLE_PREVIEWS: YES
+        SWIFT_OBJC_BRIDGING_HEADER: RealChess/Support/RealChess-Bridging-Header.h
+        CLANG_CXX_LANGUAGE_STANDARD: gnu++17
+        CLANG_ENABLE_OBJC_ARC: YES
+        GCC_PREPROCESSOR_DEFINITIONS:
+          - "$(inherited)"
+          - "NNUE_EMBEDDING_OFF=1"
+          - "NO_PEXT=1"
+          - "NDEBUG=1"
+        "GCC_PREPROCESSOR_DEFINITIONS[arch=arm64]":
+          - "$(inherited)"
+          - "NNUE_EMBEDDING_OFF=1"
+          - "NO_PEXT=1"
+          - "NDEBUG=1"
+          - "IS_64BIT=1"
+          - "USE_POPCNT=1"
+          - "USE_NEON=8"
+    dependencies:
+      - target: ChessKit
+      - target: CoachCore
+
+  # The same app for iPhone: the board on screen with the coach below it.
+  RealChessPhone:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    scheme: {}
+    sources:
+      - path: RealChess
+        excludes:
+          - "Resources/**"
+      - path: RealChess/Resources
+        buildPhase: resources
+        excludes:
+          - "ChessSet/chess_set_metrics.json"
+      - path: RealChessPhone
+      - path: Vendor/ChessKitEngine/Swift
+      - path: Vendor/ChessKitEngine/Core
+      - path: Vendor/ChessKitEngine/Stockfish/src
+        compilerFlags: ["-O3"]
+        excludes:
+          - "Makefile"
+          - "incbin/UNLICENCE"
+    info:
+      path: Config/RealChessPhone-Info.plist
+      properties:
+        CFBundleDisplayName: Real Chess
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSMicrophoneUsageDescription: Real Chess uses the microphone when you tap Ask to put a question to your coach. If you turn on the live voice, it also listens while you talk with the coach, and your voice is sent to OpenAI.
+        NSSpeechRecognitionUsageDescription: Your questions to the coach are turned into text so it can answer them.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.emanuelapple.RealChessPhone.lessons]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.emanuelapple.RealChessPhone
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+        PRODUCT_NAME: RealChess
+        ASSETCATALOG_COMPILER_APPICON_NAME: PhoneIcon
+        TARGETED_DEVICE_FAMILY: "1"
         ENABLE_PREVIEWS: YES
         SWIFT_OBJC_BRIDGING_HEADER: RealChess/Support/RealChess-Bridging-Header.h
         CLANG_CXX_LANGUAGE_STANDARD: gnu++17

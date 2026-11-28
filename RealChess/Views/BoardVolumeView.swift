@@ -1,3 +1,4 @@
+#if os(visionOS)
 import RealityKit
 import SwiftUI
 
@@ -74,3 +75,4 @@ struct BoardVolumeView: View {
             .onEnded { value in model.dragEnded(value) }
     }
 }
+#endif

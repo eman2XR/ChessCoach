@@ -105,4 +105,56 @@ public enum Curriculum {
         let harder = lessons.filter { ($0.minRating ?? 0) > rating }
         return fits + easier + harder
     }
+
+    /// The Lichess tags of puzzles that practice each course lesson's idea, and a sentence that says why the move
+    /// works. Lessons that aren't here, such as endgame technique and strategy, keep their own positions only.
+    static let puzzleMotifs: [String: (tags: [String], why: String)] = [
+        "back-rank": (["backRankMate"], "the king is shut in behind its own pawns, so a check on the back row is mate."),
+        "smothered": (["smotheredMate"], "the king is boxed in by its own pieces, and the knight checks it where nothing can block."),
+        "anastasia": (["anastasiaMate"], "the knight takes away the king's escape squares while the rook or queen checks along the edge."),
+        "arabian": (["arabianMate"], "the rook and knight work together in the corner, the knight guarding the rook."),
+        "epaulette": (["epauletteMate"], "the king's own pieces on both sides take its escape squares."),
+        "opera-game": (["operaMate"], "a sacrifice opens the king, and the rook and bishop finish it off."),
+        "royal-fork": (["fork"], "one piece attacks two at once, and only one of them can be saved."),
+        "queen-fork": (["fork"], "one piece attacks two at once, and only one of them can be saved."),
+        "pawn-fork": (["fork"], "one piece attacks two at once, and only one of them can be saved."),
+        "skewer": (["skewer"], "the more valuable piece in front has to move, and the one behind it falls."),
+        "pin": (["pin"], "the pinned piece can't move without exposing something worth more behind it."),
+        "discovered-check": (["discoveredCheck", "discoveredAttack"], "moving one piece uncovers an attack from the piece behind it, so two threats land at once."),
+        "hanging-piece": (["hangingPiece"], "something was left without a defender, and it can simply be taken."),
+        "remove-defender": (["capturingDefender", "deflection"], "taking or chasing away the defender leaves what it guarded open."),
+    ]
+
+    /// `lesson` with up to `count` real puzzles on the same idea after its own positions, rated a little above the
+    /// student, so the idea is practiced in busy positions like those in their games. `used` holds puzzle ids already
+    /// in other lessons, so the same puzzle isn't given twice.
+    public static func withPuzzles(_ lesson: Lesson, from puzzles: [Puzzle], rating: Int, count: Int = 3,
+                                   used: inout Set<String>) -> Lesson {
+        guard let key = puzzleMotifs.keys.first(where: { lesson.id.contains($0) }), let motif = puzzleMotifs[key] else { return lesson }
+        // A little harder than the student's level: the course positions alone are simple illustrations.
+        let target = rating + 200
+        let matching = puzzles
+            .filter { puzzle in !used.contains(puzzle.id) && !(puzzle.lichessThemes ?? []).filter(motif.tags.contains).isEmpty }
+            .filter { $0.rating >= rating - 50 && $0.rating <= rating + 450 }
+            .sorted { abs($0.rating - target) < abs($1.rating - target) }
+            .prefix(count)
+        guard !matching.isEmpty else { return lesson }
+        var result = lesson
+        if result.examples.isEmpty, let fen = result.fen {
+            result.examples = [Lesson.Example(fen: fen, solutionUCIs: result.solutionUCIs, solutionSAN: result.solutionSAN,
+                                              explanation: result.explanation ?? "", mateIn: result.mateIn)]
+        }
+        for puzzle in matching {
+            guard let first = puzzle.line.first else { continue }
+            used.insert(puzzle.id)
+            let side = Snapshot(fen: puzzle.fen)?.sideToMove == .black ? "Black" : "White"
+            let goal = puzzle.mateIn.map { "Find checkmate in \($0 == 1 ? "one" : $0 == 2 ? "two" : "\($0)")." } ?? "Find the best move."
+            result.examples.append(Lesson.Example(
+                fen: puzzle.fen, solutionUCIs: [first], solutionSAN: nil,
+                explanation: "It works because \(motif.why)",
+                mateIn: puzzle.mateIn,
+                intro: "Now one from a real game, harder than the last, rated about \((puzzle.rating + 25) / 50 * 50). You play \(side). \(goal)"))
+        }
+        return result
+    }
 }

@@ -47,6 +47,12 @@ public enum PerspectiveRewriter {
         return result
     }
 
+    /// For a game against someone other than the coach: "your opponent" becomes their name.
+    public static func named(_ text: String, opponent name: String) -> String {
+        text.replacingOccurrences(of: #"\b[Yy]our opponent's\b"#, with: "\(name)'s", options: .regularExpression)
+            .replacingOccurrences(of: #"\b[Yy]our opponent\b"#, with: name, options: .regularExpression)
+    }
+
     public static func firstPerson(_ text: String, coach: Side) -> String {
         let student = coach.opponent
         let mine = coach.rawValue

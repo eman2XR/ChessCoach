@@ -32,7 +32,7 @@ final class BoardSounds {
     func load(for style: ChessSetStyle) async {
         guard loadedStyle != style else { return }
         loadedStyle = style
-        let prefix = style == .wood ? "wood_" : ""
+        let prefix = style.model == .wood ? "wood_" : ""
         for effect in Effect.allCases {
             resources[effect] = try? await AudioFileResource(named: "\(prefix)\(effect.rawValue).wav")
         }

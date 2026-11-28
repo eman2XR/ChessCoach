@@ -156,3 +156,14 @@ struct StudyWood: View {
         }
     }
 }
+
+extension View {
+    /// Turns off the system glass behind a window on visionOS; other platforms draw no glass.
+    @ViewBuilder func withoutSystemGlass() -> some View {
+        #if os(visionOS)
+        glassBackgroundEffect(displayMode: .never)
+        #else
+        self
+        #endif
+    }
+}

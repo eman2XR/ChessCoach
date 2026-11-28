@@ -81,6 +81,28 @@ struct LevelPage: View {
             }
 
             Section {
+                if let goal = model.study.state.goal {
+                    Stepper("Goal: \(String(goal.rating)) in \(goal.timeClass.title)",
+                            value: Binding(get: { goal.rating }, set: { model.setGoal(rating: $0, date: goal.date) }), in: 400...3000, step: 50)
+                    DatePicker("By", selection: Binding(get: { goal.date }, set: { model.setGoal(rating: goal.rating, date: $0) }),
+                               in: Date.now..., displayedComponents: .date)
+                    if let progress = model.goalProgressText { Text(progress) }
+                    Button("Remove the goal", role: .destructive) { model.clearGoal() }
+                } else {
+                    Button("Set a season goal", systemImage: "flag.checkered") {
+                        let current = model.ratingHistory.last?.rating ?? model.playerRating
+                        var target = (current / 100 + 1) * 100
+                        if target - current < 50 { target += 100 }
+                        model.setGoal(rating: target, date: Date.now.addingTimeInterval(60 * 86_400))
+                    }
+                }
+            } header: {
+                Text("Season goal")
+            } footer: {
+                Text("A target for your chess.com rating. The Today tab shows how you're doing, and your coach mentions it in your weekly recap.")
+            }
+
+            Section {
                 Picker("You play", selection: $settings.sidePreference) {
                     ForEach(SidePreference.allCases) { Text($0.title).tag($0) }
                 }

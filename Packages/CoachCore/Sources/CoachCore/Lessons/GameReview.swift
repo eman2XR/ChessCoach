@@ -164,7 +164,7 @@ public enum PracticeGame {
             kind: .themedGame,
             title: "Endgame practice from your game against \(record.opponentName)",
             summary: "Play out the endgame where \(move.san) went wrong.",
-            intro: "Here's the endgame from your game against \(record.opponentName), move \((move.ply + 1) / 2). You played \(SpokenNotation.speak(san: move.san)) here. Let's play it out properly: activate your king and look at every check before you push a pawn.",
+            intro: "Here's the endgame from your game against \(record.opponentName), move \((move.ply + 1) / 2). You played \(SpokenNotation.speak(san: move.san)) here. Let's play it out properly. Before each move, count the race: whose pawn queens first, and whose king gets there in time.",
             playerSide: record.playerSide,
             theme: "endgame_technique",
             opponentRating: max(400, rating - 50),

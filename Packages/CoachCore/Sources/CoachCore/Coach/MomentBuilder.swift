@@ -250,6 +250,7 @@ public struct MomentBuilder: Sendable {
         if let fenBefore = inputs.fenBefore, let uci = inputs.lastMoveUCI {
             moment.isObviousMove = MoveObviousness.isObvious(fenBefore: fenBefore, uci: uci,
                                                              positionBeforeOpponent: inputs.gameFENs.dropLast(2).last)
+                || MoveObviousness.takesFreePawn(fenBefore: fenBefore, uci: uci)
             moment.tookFreePiece = !moment.isObviousMove && MoveObviousness.takesFreePiece(fenBefore: fenBefore, uci: uci)
         }
         return moment

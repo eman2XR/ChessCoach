@@ -7,6 +7,18 @@ struct TodayTab: View {
     let openBoard: () -> Void
     let toggleBoard: () -> Void
 
+    /// On iPhone the board is always on screen behind this view.
+    #if os(visionOS)
+    private static let boardAlwaysOpen = false
+    #else
+    private static let boardAlwaysOpen = true
+    #endif
+
+    private var boardButtonTitle: String {
+        if Self.boardAlwaysOpen { return "Back to the board" }
+        return model.boardOpen ? "Put the board away" : "Sit down at the board"
+    }
+
     var body: some View {
         NavigationStack {
             StudyForm {
@@ -20,8 +32,7 @@ struct TodayTab: View {
                                 .font(Theme.serif(.title3))
                                 .fixedSize(horizontal: false, vertical: true)
                             Button(action: toggleBoard) {
-                                Label(model.boardOpen ? "Put the board away" : "Sit down at the board",
-                                      systemImage: model.boardOpen ? "xmark.circle" : "play.fill")
+                                Label(boardButtonTitle, systemImage: model.boardOpen && !Self.boardAlwaysOpen ? "xmark.circle" : "play.fill")
                                     .font(.title3.weight(.semibold))
                                     .frame(maxWidth: .infinity, minHeight: 44)
                             }
@@ -32,8 +43,13 @@ struct TodayTab: View {
                     .padding(.vertical, 6)
                 }
                 if model.settings.onboarded {
+                    NewsSection()
                     LevelSection()
                     UpNextSection(openBoard: openBoard)
+                    TournamentSection(openBoard: openBoard)
+                    WeekSection(openBoard: openBoard)
+                    ProgressSection()
+                    StudySection()
                     if model.settings.developerTools {
                         DailyLessonSection(openBoard: openBoard)
                     }
@@ -41,7 +57,10 @@ struct TodayTab: View {
             }
             .navigationTitle("Today")
         }
-        .onAppear { model.refreshChessComGamesOnLaunch() }
+        .onAppear {
+            model.refreshChessComGamesOnLaunch()
+            model.refreshTournament()
+        }
     }
 }
 
@@ -83,6 +102,19 @@ struct LearnTab: View {
     var body: some View {
         NavigationStack {
             StudyForm {
+                Section {
+                    NavigationLink {
+                        PatternBookPage(openBoard: openBoard)
+                    } label: {
+                        let found = Set(model.patternFinds.map(\.kind)).count
+                        Label("Your pattern book: \(found) of \(PatternKind.allCases.count) found", systemImage: "book.closed")
+                    }
+                    NavigationLink {
+                        ThisGamePage()
+                    } label: {
+                        Label("This game: your moves, the coach's and what was said", systemImage: "list.number")
+                    }
+                }
                 trainingPlan
                 LessonsSection(openBoard: openBoard)
                 if !model.settings.chessComUsername.isEmpty || !model.recentChessComGames.isEmpty {
@@ -102,13 +134,6 @@ struct LearnTab: View {
                         Text(model.settings.chessComUsername.isEmpty ? "Your games" : "Latest games of \(model.settings.chessComUsername)")
                     } footer: {
                         Text("New games are downloaded from chess.com each time the app opens, and every move you made is rated on this device.")
-                    }
-                }
-                Section {
-                    NavigationLink {
-                        ThisGamePage()
-                    } label: {
-                        Label("This game: your moves, the coach's and what was said", systemImage: "list.number")
                     }
                 }
             }

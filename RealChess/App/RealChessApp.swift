@@ -4,7 +4,24 @@ import SwiftUI
 struct RealChessApp: App {
     @State private var model = AppModel()
 
+    init() {
+        #if os(iOS)
+        LessonNotifier.install()
+        #endif
+        #if DEBUG
+        // A development launch argument can hand the app a Gemini key, which is kept in the Keychain.
+        if let key = UserDefaults.standard.string(forKey: "RealChessImportGeminiKey"), !key.isEmpty {
+            KeychainStore.save(key.trimmingCharacters(in: .whitespacesAndNewlines), for: KeychainStore.geminiAccount)
+        }
+        // The same for the read-only GitHub token that downloads the daily lessons.
+        if let token = UserDefaults.standard.string(forKey: "RealChessImportGitHubToken"), !token.isEmpty {
+            KeychainStore.save(token.trimmingCharacters(in: .whitespacesAndNewlines), for: DailyLessonStore.tokenAccount)
+        }
+        #endif
+    }
+
     var body: some Scene {
+        #if os(visionOS)
         // The board opens at launch; the main window comes from its Menu button.
         WindowGroup(id: AppModel.boardWindowID) {
             BoardVolumeView()
@@ -35,5 +52,19 @@ struct RealChessApp: App {
             }
             return WindowPlacement()
         }
+        #else
+        WindowGroup {
+            PhoneRootView()
+                .environment(model)
+                .task {
+                    LessonNotifier.onTap = { [model] in Task { await model.openTappedLesson() } }
+                    await LessonNotifier.start()
+                }
+                .onChange(of: model.dailyLessons.entries) { _, entries in LessonNotifier.markSeen(entries) }
+        }
+        .backgroundTask(.appRefresh(LessonNotifier.taskID)) {
+            await LessonNotifier.check()
+        }
+        #endif
     }
 }

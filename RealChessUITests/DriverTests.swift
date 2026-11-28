@@ -47,6 +47,15 @@ final class DriverTests: XCTestCase {
                 result = "submitted"
             case "tree":
                 result = app.debugDescription
+            case "scroll", "scrollUp":
+                // Scrolls the main window's list, so what's below (or above) comes into view.
+                let list = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
+                if list.exists {
+                    if command["action"] as? String == "scroll" { list.swipeUp() } else { list.swipeDown() }
+                    result = "scrolled"
+                } else {
+                    result = "nothing to scroll"
+                }
             case "quit":
                 write("bye", to: "result-\(id).txt")
                 return

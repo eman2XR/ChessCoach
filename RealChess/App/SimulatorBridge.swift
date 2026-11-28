@@ -17,6 +17,8 @@ enum SimulatorBridge {
         let inbox = folder.appendingPathComponent("move.txt")
         let typed = folder.appendingPathComponent("type.txt")
         let pressed = folder.appendingPathComponent("press.txt")
+        let finished = folder.appendingPathComponent("finish.txt")
+        let milestone = folder.appendingPathComponent("milestone.txt")
         let stateFile = folder.appendingPathComponent("state.txt")
         Task { @MainActor in
             var lastState = ""
@@ -25,7 +27,9 @@ enum SimulatorBridge {
                 if let text = try? String(contentsOf: inbox, encoding: .utf8) {
                     try? FileManager.default.removeItem(at: inbox)
                     let uci = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if GameSession.appliedMove(uci, from: model.game.fen) == nil {
+                    if !model.game.isPlayerTurn {
+                        try? "not your turn: \(uci)".write(to: folder.appendingPathComponent("move-result.txt"), atomically: true, encoding: .utf8)
+                    } else if GameSession.appliedMove(uci, from: model.game.fen) == nil {
                         try? "illegal: \(uci) in \(model.game.fen)".write(to: folder.appendingPathComponent("move-result.txt"), atomically: true, encoding: .utf8)
                     } else {
                         try? "played: \(uci)".write(to: folder.appendingPathComponent("move-result.txt"), atomically: true, encoding: .utf8)
@@ -44,6 +48,45 @@ enum SimulatorBridge {
                     let result = press(label.trimmingCharacters(in: .whitespacesAndNewlines), model: model)
                     try? result.write(to: folder.appendingPathComponent("press-result.txt"), atomically: true, encoding: .utf8)
                 }
+                // Writes what a spoken question would be told about the position, without asking it.
+                if FileManager.default.fileExists(atPath: folder.appendingPathComponent("askcontext.txt").path) {
+                    try? FileManager.default.removeItem(at: folder.appendingPathComponent("askcontext.txt"))
+                    Task {
+                        let context = await model.liveAskContext()
+                        try? context.write(to: folder.appendingPathComponent("askcontext-result.txt"), atomically: true, encoding: .utf8)
+                    }
+                }
+                // Starts a lesson by its id: a game review ("review-<game id>") or a daily lesson.
+                if let text = try? String(contentsOf: folder.appendingPathComponent("lesson.txt"), encoding: .utf8) {
+                    try? FileManager.default.removeItem(at: folder.appendingPathComponent("lesson.txt"))
+                    let id = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    var lesson: Lesson?
+                    if id == "endgame" {
+                        lesson = PracticeGame.endgame(from: model.library.records, rating: model.currentOpponentRating)
+                    } else if id.hasPrefix("review-") {
+                        let gameID = String(id.dropFirst("review-".count))
+                        lesson = model.library.records.first { $0.id == gameID }.flatMap { GameReview.lesson(for: $0) }
+                    } else {
+                        lesson = model.dailyLessons.available.first { $0.lesson.id == id || $0.entry.id == id }?.lesson
+                    }
+                    let result = lesson.map { "started: \($0.title)" } ?? "no lesson \(id)"
+                    try? result.write(to: folder.appendingPathComponent("lesson-result.txt"), atomically: true, encoding: .utf8)
+                    if let lesson { Task { await model.startLesson(lesson) } }
+                }
+                // Ends the current game with a result, as if it had been played out, to test what follows a game.
+                if let text = try? String(contentsOf: finished, encoding: .utf8) {
+                    try? FileManager.default.removeItem(at: finished)
+                    if let result = GameRecord.Result(rawValue: text.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                        Task { await model.simulatorFinish(result) }
+                    }
+                }
+                // Awards a rating milestone, as if chess.com showed one, to test the plaque and what it unlocks.
+                if let text = try? String(contentsOf: milestone, encoding: .utf8) {
+                    try? FileManager.default.removeItem(at: milestone)
+                    let rating = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 1200
+                    model.award(Trophy.forMilestone(RatingMilestone(timeClass: .blitz, rating: rating)),
+                                news: "You crossed \(rating) in blitz on chess.com. Well done.")
+                }
                 let state = describe(model)
                 if state != lastState {
                     try? state.write(to: stateFile, atomically: true, encoding: .utf8)
@@ -56,7 +99,7 @@ enum SimulatorBridge {
     /// The buttons on the coach panel and in its More menu.
     static let panelButtons = ["Study my games", "I don't play on chess.com", "Skip for now", "Continue", "Let's start", "Hint", "Undo", "New",
                                "Replay the last move", "Show answer", "Next example", "Next lesson", "Play on", "End lesson", "Next",
-                               "Today, lessons and settings"] + AppModel.welcomeGoals.map(\.title)
+                               "Today, lessons and settings", "Resign this game", "Play the next tournament round"] + AppModel.welcomeGoals.map(\.title)
 
     private static func press(_ label: String, model: AppModel) -> String {
         func run(_ enabled: Bool, _ work: @escaping @MainActor () async -> Void) -> String {
@@ -97,6 +140,11 @@ enum SimulatorBridge {
         case "Play on": return run(model.activeLesson != nil && solvedOrShown) { await model.playOnFromLesson() }
         case "End lesson": return run(model.activeLesson != nil) { await model.endLesson() }
         case "Next": return run(model.pausedLesson != nil && model.activeLesson == nil) { await model.resumeLesson() }
+        case "Play the next tournament round":
+            // The Play button on the Today tab, which can be out of reach of simulator taps.
+            return run(model.nextRival != nil) { await model.playTournamentRound() }
+        case "Resign this game":
+            return run(model.canResign) { await model.resign() }
         case "Today, lessons and settings":
             model.menuRequested += 1
             return "opened the main window"
@@ -125,6 +173,14 @@ enum SimulatorBridge {
             lines.append("lesson intro: \(lesson.intro)")
         }
         if let status = model.statusMessage { lines.append("status: \(status)") }
+        if let rival = model.currentRival { lines.append("playing: \(rival.fullName), \(model.rivalRating(rival)) Elo") }
+        if let tournament = model.tournament {
+            let table = tournament.standings().map { "\($0.entrant.name) \($0.points)" }.joined(separator: ", ")
+            lines.append("tournament \(tournament.weekID): round \(tournament.currentRound), \(tournament.isFinished ? "finished" : "next: \(model.nextRival?.name ?? "none")"); \(table)")
+        }
+        let trophies = model.study.state.trophies.map(\.title)
+        if !trophies.isEmpty { lines.append("trophies: \(trophies.joined(separator: ", "))") }
+        if !model.pendingNews.isEmpty { lines.append("news: \(model.pendingNews.joined(separator: " | "))") }
         let said = model.coach.lines.suffix(4).map { "  \($0.source == "You" ? "you" : "coach"): \($0.text)" }
         if !said.isEmpty { lines.append("coach said, latest last:") ; lines += said }
         return lines.joined(separator: "\n") + "\n"

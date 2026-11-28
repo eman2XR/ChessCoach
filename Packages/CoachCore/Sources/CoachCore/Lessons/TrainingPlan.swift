@@ -85,6 +85,8 @@ public struct Puzzle: Codable, Sendable, Hashable {
     public var line: [String]
     public var rating: Int
     public var mateIn: Int?
+    /// Lichess's own tags for the puzzle's idea, such as "fork" or "backRankMate".
+    public var lichessThemes: [String]?
 
     /// Every bundled puzzle.
     public static func loadBundled() -> [Puzzle] {

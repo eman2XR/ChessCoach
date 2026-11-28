@@ -34,6 +34,13 @@ public enum MoveObviousness {
     }
 
     /// Taking a piece that was simply free: undefended, or attacked by something cheaper. Worth a word, not a fuss.
+    /// Whether the move takes a pawn nothing defends: right, but not worth praise.
+    public static func takesFreePawn(fenBefore: String, uci: String) -> Bool {
+        guard let before = Snapshot(fen: fenBefore), let to = Squares.parse(uci.dropFirst(2).prefix(2)),
+              let victim = before[to], victim.kind == .pawn else { return false }
+        return TacticsDetector.loosePieces(of: victim.side, in: before).contains(to)
+    }
+
     public static func takesFreePiece(fenBefore: String, uci: String) -> Bool {
         guard let before = Snapshot(fen: fenBefore), let to = Squares.parse(uci.dropFirst(2).prefix(2)),
               let victim = before[to], victim.kind != .pawn else { return false }
