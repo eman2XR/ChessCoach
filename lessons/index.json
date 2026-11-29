@@ -46,5 +46,13 @@
   "summary": "You've lost 7 of your last 13 Advance French games. Your setup is right; the slips come in the first ten moves, mostly played in one to three seconds, around White's bishop on b5 and your queen on b6.",
   "theme": "opening",
   "file": "lessons/2026-11-28-french-advance.json"
+ },
+ {
+  "id": "2026-11-28-white-openings",
+  "date": "2026-11-28",
+  "title": "Your white openings: a plan and the traps",
+  "summary": "From your white games: a missed attack in the Italian, the knight to d4 trap that cost a game, the Scandinavian you've lost four of five times, and a plan to play instead of an early knight to c3.",
+  "theme": "opening",
+  "file": "lessons/2026-11-28-white-openings.json"
  }
 ]
