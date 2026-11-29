@@ -1,0 +1,57 @@
+{
+ "id": "2026-11-28-white-openings",
+ "date": "2026-11-28",
+ "title": "Your white openings: a plan and the traps",
+ "summary": "From your white games: a missed attack in the Italian, the knight to d4 trap that cost a game, the Scandinavian you've lost four of five times, and a plan to play instead of an early knight to c3.",
+ "theme": "opening",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "As white you nearly always start with pawn to e4, and after knight to f3 and bishop to c4 your games go well. The trouble comes from a few moments: an attack you missed, a trap that cost you a game, a quiet move against the early queen, and an early knight to c3 that blocks your plan. Let's go through them, then the plan, then one famous trap you can set yourself.",
+ "goal": "Find the best move.",
+ "fen": "r1bqkb1r/ppp2ppp/2n5/3np1N1/2B5/2N5/PPPP1PPP/R1BQK2R w KQkq - 0 7",
+ "solution": [
+  "g5f7"
+ ],
+ "played": "Qf3",
+ "firstIntro": "From your game against jrvtoledo1997 on 16 November, move 7. Your knight is on g5 and Black has just taken back on d5. You played queen to f3. Find a better move.",
+ "explanation": "Knight takes f7! After your opponent's king takes it, bishop takes d5 is check, and the king is stuck in the open while your queen joins with checks from h5 and f3. Your knight on c3 is what makes it work: it attacks the knight on d5 a second time. Queen to f3 let your opponent's queen take your knight on g5, and the game was only level.",
+ "examples": [
+  {
+   "fen": "rnb1kbnr/ppp1pppp/8/q7/8/2N5/PPPP1PPP/R1BQKBNR w KQkq - 2 4",
+   "solution": [
+    "d2d4"
+   ],
+   "played": "d3",
+   "intro": "From your game against Never_say_never_007 on 19 November, move 4. You've reached this five times this autumn, always with pawn to d3, and lost four of them. Find a better move.",
+   "explanation": "Pawn to d4. Black's queen has already moved twice, so take the whole centre while you can, then bring the knight to f3 and the bishop to c4 and castle. Pawn to d3 shuts in your bishop and gives Black time to catch up."
+  },
+  {
+   "fen": "r1bqkbnr/pppp1ppp/8/4p3/2BnP3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+   "solution": [
+    "f3d4"
+   ],
+   "played": "Nxe5",
+   "intro": "From your game against bigokey on 24 October, move 4. Black's knight jumped to d4 and left the pawn on e5 unguarded, and you took it. Find a better move.",
+   "explanation": "Knight takes d4, then castle: you're ahead in development. The pawn on e5 is bait. Knight takes e5 lets your opponent's queen go to g5, attacking your knight and your pawn on g2 at once, and you end up worse."
+  },
+  {
+   "fen": "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+   "solution": [
+    "c2c3",
+    "g8f6",
+    "d2d3"
+   ],
+   "intro": "A plan for the Italian. Your knight often goes to c3 here, which blocks your c-pawn. Find the two pawn moves that prepare pawn to d4 later and keep your e-pawn guarded.",
+   "explanation": "Pawn to c3, then pawn to d3: the classic Italian. The c-pawn gets ready to push to d4 and take the centre when you're ready, and leaves your bishop a way back to c2. Pawn to d3 guards your e-pawn, so you can castle without losing it. Then castle, put your rook on e1, and bring the knight from b1 to d2, f1 and g3."
+  },
+  {
+   "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5",
+   "solution": [
+    "f3e5"
+   ],
+   "intro": "You've met bishop to g4 here five times this autumn. If Black follows with a slow move like pawn to g6, there's a famous trap. Find the best move.",
+   "explanation": "Knight takes e5! If your opponent's bishop takes your queen, bishop takes f7 is check, the king has to go to e7, and knight to d5 is checkmate. If the pawn takes your knight instead, your queen takes the bishop on g4 and you're a pawn up."
+  }
+ ]
+}
