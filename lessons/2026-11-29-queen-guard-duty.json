@@ -1,0 +1,58 @@
+{
+ "id": "2026-11-29-queen-guard-duty",
+ "date": "2026-11-29",
+ "title": "Your queen's other job",
+ "summary": "Five of today's games turned on your queen: taken where she landed, walking away from a rook she was guarding, or missing a mate. Two questions before she moves.",
+ "theme": "hanging_piece",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "Five of your games today turned on your queen. Twice she was taken on the square she moved to, twice she walked away from a rook she was guarding, and once she missed a mate. Before your queen moves, ask two things: can anything take her there, and what was she guarding that is now left alone?",
+ "goal": "Find the best move.",
+ "fen": "r1b3r1/1p3k2/p1p1p3/5p2/6q1/3BR2Q/PPP2PP1/3R2K1 w - - 3 27",
+ "solution": [
+  "h3g4",
+  "d3e2"
+ ],
+ "played": "Qh2",
+ "firstIntro": "From your game against bhanu_eluri this morning, move 27. Your opponent's queen has just come to g4. You played queen to h2 after about ten seconds. Find a better move.",
+ "explanation": "Queen takes g4, or bishop to e2 to block. Your opponent's queen was attacking two things at once: your queen, and your rook on d1, which nothing else guarded. Queen to h2 saved your queen but left the rook, and the queen took it with check.",
+ "examples": [
+  {
+   "fen": "4krr1/1p1b3R/p1p1p3/5p2/8/8/PPP2PPQ/3q1BK1 w - - 6 31",
+   "solution": [
+    "h2b8"
+   ],
+   "mateIn": 4,
+   "played": "Qh5+",
+   "intro": "Same game, move 31. You played queen to h5 check after about two seconds. There's a checkmate in four. Find it.",
+   "explanation": "Queen to b8 check. Your rook on h7 guards the whole seventh rank, so the king can't run, and your queen comes in along the back rank to mate. Queen to h5 check put your queen where your opponent's queen on d1 could take it."
+  },
+  {
+   "fen": "2kr4/pbpq2rp/1pn1p1p1/8/P1N1Bn2/1P3N2/2P1QPPP/R2R2K1 w - - 2 17",
+   "solution": [
+    "e2e1"
+   ],
+   "played": "Qe3",
+   "intro": "From your game against Ha135797a just after midnight, move 17. Your rook on d1 faces your opponent's queen and rook on the d-file. You played queen to e3 after about thirteen seconds. Find a better move.",
+   "explanation": "Queen to e1. Your rook on d1 was attacked twice, by the queen and the rook on the d-file, and guarded twice, by your queen and your other rook. Queen to e1 keeps both guards, and you keep the better game. Queen to e3 took one away, and after the trades on d1 you had lost both your rooks."
+  },
+  {
+   "fen": "r1bqk1nr/1p1p1pbp/p3p1p1/2p1n1N1/2B1P3/2N2Q2/PPPP1PPP/R1B2RK1 w kq - 2 8",
+   "solution": [
+    "f3g3"
+   ],
+   "played": "Qd3",
+   "intro": "From your game against Chakrabortymihir just after midnight, move 8. Your opponent's knight on e5 has just attacked your queen. You played queen to d3 after about twelve seconds. Find a better move.",
+   "explanation": "Queen to g3: the only square where she's safe and still guards your knight on g5. You're still worse, because queen to f3 a move earlier already cost you, but queen to d3 went where the knight on e5 could take her, and that lost the queen."
+  },
+  {
+   "fen": "3r4/1pr4k/p1bp2p1/4q2p/3QP3/2N4P/PP1R2P1/5RK1 w - - 4 28",
+   "solution": [
+    "d4e5"
+   ],
+   "intro": "A puzzle from Lichess, rated about 1160. This time it's your opponent's pawn that has two jobs. Find the best move.",
+   "explanation": "Queen takes queen. Your opponent's pawn on d6 has to take back, and then it no longer guards the rook on d8, so your rook takes it and you're a rook ahead."
+  }
+ ]
+}
