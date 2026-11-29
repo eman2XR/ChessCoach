@@ -51,7 +51,14 @@
     "f3e5"
    ],
    "intro": "You've met bishop to g4 here five times this autumn. If Black follows with a slow move like pawn to g6, there's a famous trap. Find the best move.",
-   "explanation": "Knight takes e5! If your opponent's bishop takes your queen, bishop takes f7 is check, the king has to go to e7, and knight to d5 is checkmate. If the pawn takes your knight instead, your queen takes the bishop on g4 and you're a pawn up."
+   "explanation": "Knight takes e5! Watch what happens if your opponent's bishop takes your queen: bishop takes f7 is check, the king has to go to e7, and knight to d5 is checkmate. If the pawn takes your knight instead, your queen takes the bishop on g4 and you're a pawn up.",
+   "show": [
+    "f3e5",
+    "g4d1",
+    "c4f7",
+    "e8e7",
+    "c3d5"
+   ]
   }
  ]
 }
