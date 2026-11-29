@@ -38,5 +38,13 @@
   "summary": "Since Monday night, 8 times in 6 of your games your queen moved to a square your opponent could take or hit, and 4 times she was lost outright.",
   "theme": "hanging_piece",
   "file": "lessons/2026-11-27-queen-landing-square.json"
+ },
+ {
+  "id": "2026-11-28-french-advance",
+  "date": "2026-11-28",
+  "title": "The Advance French: where your games slip",
+  "summary": "You've lost 7 of your last 13 Advance French games. Your setup is right; the slips come in the first ten moves, mostly played in one to three seconds, around White's bishop on b5 and your queen on b6.",
+  "theme": "opening",
+  "file": "lessons/2026-11-28-french-advance.json"
  }
 ]
