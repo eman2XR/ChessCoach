@@ -2,7 +2,7 @@
  "id": "2026-11-29-queen-guard-duty",
  "date": "2026-11-29",
  "title": "Your queen's other job",
- "summary": "Five of today's games turned on your queen: taken where she landed, walking away from a rook she was guarding, or missing a mate. Two questions before she moves.",
+ "summary": "Five of today's games turned on your queen: taken where she landed, walking away from a piece she should guard, or missing a mate. Two questions before she moves.",
  "theme": "hanging_piece",
  "category": "daily",
  "minRating": 0,
@@ -38,13 +38,14 @@
    "explanation": "Queen to e1. Your rook on d1 was attacked twice, by the queen and the rook on the d-file, and guarded twice, by your queen and your other rook. Queen to e1 keeps both guards, and you keep the better game. Queen to e3 took one away, and after the trades on d1 you had lost both your rooks."
   },
   {
-   "fen": "r1bqk1nr/1p1p1pbp/p3p1p1/2p1n1N1/2B1P3/2N2Q2/PPPP1PPP/R1B2RK1 w kq - 2 8",
+   "fen": "r1bqk1nr/1p1p1pbp/p1n1p1p1/2p3N1/2B1P3/2N5/PPPP1PPP/R1BQ1RK1 w kq - 0 7",
    "solution": [
-    "f3g3"
+    "d2d3",
+    "f2f4"
    ],
-   "played": "Qd3",
-   "intro": "From your game against Chakrabortymihir just after midnight, move 8. Your opponent's knight on e5 has just attacked your queen. You played queen to d3 after about twelve seconds. Find a better move.",
-   "explanation": "Queen to g3: the only square where she's safe and still guards your knight on g5. You're still worse, because queen to f3 a move earlier already cost you, but queen to d3 went where the knight on e5 could take her, and that lost the queen."
+   "played": "Qf3",
+   "intro": "From your game against Chakrabortymihir just after midnight, move 7. Black has just played pawn to e6. You played queen to f3 after about six seconds. Find a better move.",
+   "explanation": "Pawn to d3, so your bishop on c1 guards the knight; pawn to f4 or the knight back to f3 are fine too. Black's pawn to e6 opened the line from the queen on d8 to your knight on g5, and queen to f3 didn't guard it, so the queen could simply take it. Your opponent missed that, but a move later the queen was chased again and you lost a piece anyway."
   },
   {
    "fen": "3r4/1pr4k/p1bp2p1/4q2p/3QP3/2N4P/PP1R2P1/5RK1 w - - 4 28",
