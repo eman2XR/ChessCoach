@@ -88,5 +88,20 @@
     "moveNumber" : 1,
     "playerSide" : "white",
     "question" : "Soy un lago de Itu."
+  },
+  {
+    "answer" : "Moving your queen to that square would block your own knight and leave your knight on g5 completely unprotected.",
+    "answeredBy" : "Gemini Live",
+    "date" : "2026-11-29T23:00:08Z",
+    "device" : "iphone",
+    "fen" : "r1bqk1nr\/1p1p1pbp\/p3p1p1\/2p1n1N1\/2B1P3\/2N3Q1\/PPPP1PPP\/R1B2RK1 b kq - 3 8",
+    "id" : "4D75E403-82D8-4F9F-BB8C-E871DCC88A0C",
+    "lastMove" : "Qg3",
+    "lesson" : "Your queen's other job",
+    "lessonID" : "daily-2026-11-29-queen-guard-duty",
+    "lessonPosition" : 4,
+    "moveNumber" : 1,
+    "playerSide" : "white",
+    "question" : "So why wouldn't I move the queen to E2 to protect the bishop?"
   }
 ]
