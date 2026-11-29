@@ -1,0 +1,57 @@
+{
+ "id": "2026-11-28-french-advance",
+ "date": "2026-11-28",
+ "title": "The Advance French: where your games slip",
+ "summary": "You've lost 7 of your last 13 Advance French games. Your setup is right; the slips come in the first ten moves, mostly played in one to three seconds, around White's bishop on b5 and your queen on b6.",
+ "theme": "opening",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "Your French holds up well, except when White pushes the pawn to e5 on move three: you've lost seven of your last thirteen games there. Your setup is the right one. The trouble comes in the first ten moves, which you play in one to three seconds each, and it's the same two things: White's bishop coming to b5 against your knight on c6, and White's pieces hitting your queen on b6. When either happens, slow down and look for the tactic.",
+ "goal": "Find the best move.",
+ "fen": "r2qkbnr/pp1b1ppp/2n1p3/1BppP3/3P4/2P2N2/PP3PPP/RNBQK2R b KQkq - 4 6",
+ "solution": [
+  "c6e5"
+ ],
+ "played": "cxd4",
+ "firstIntro": "From your game against Dolphine777 on 21 November, move 6. White's bishop has come to b5, against your knight on c6. You played pawn takes d4 after about one second. Find a better move.",
+ "explanation": "Knight takes e5! With your knight gone from c6, your bishop on d7 now attacks White's bishop on b5. If White takes back on e5, your bishop takes on b5, and either way you've won a pawn. Pawn takes d4 let White take your knight on c6 and break up your pawns.",
+ "examples": [
+  {
+   "fen": "r1b1kb1r/pp2nppp/4p3/1N1pq3/8/4B3/PPQ2PPP/R3KB1R b KQkq - 1 11",
+   "solution": [
+    "e7c6"
+   ],
+   "played": "Nf5",
+   "intro": "From your game against Beariaki13 on 15 November, move 11. White's knight on b5 eyes the c7 square, with the queen behind it on the c-file. You played knight to f5 after about nine seconds. Find a better move.",
+   "explanation": "Knight to c6. It closes the c-file, so if the knight jumps to c7 with check, your queen takes it and White's queen can't take back. Knight to f5 left the file open, and knight to c7 check forked your king and rook."
+  },
+  {
+   "fen": "r2qkbnr/pp1b1ppp/2n1p3/1B1p4/3N1B2/2N2Q2/PPP2PPP/R3K2R b KQkq - 5 9",
+   "solution": [
+    "c6d4"
+   ],
+   "played": "Qb6",
+   "intro": "From your game against mahesh23 on 9 November, move 9. White's bishop on b5 pins your knight on c6. You played queen to b6 after about two seconds. Find a better move.",
+   "explanation": "Knight takes d4: nothing guards White's knight there. The bishop on b5 can take yours on d7 with check, but your queen takes back and you're a piece up. Queen to b6 let bishop take c6, and your pawns were wrecked."
+  },
+  {
+   "fen": "r1b1kbnr/p4ppp/1qp1p3/3pP3/5B2/1PN5/P1P2PPP/R2QKB1R b KQkq - 0 9",
+   "solution": [
+    "f8b4"
+   ],
+   "played": "c5",
+   "intro": "From your game against junemouff801 on 7 November, move 9. You played pawn to c5 after about three seconds. Find a better move.",
+   "explanation": "Bishop to b4 pins White's knight on c3 to the king, and your queen comes to d4 to win the pawn on e5. Pawn to c5 opened the way for bishop to b5 with check, and your king had to walk to e7."
+  },
+  {
+   "fen": "r1b1kbnr/pp3ppp/1qn1p3/2ppP3/3P4/1P2BN2/P1P2PPP/RN1QKB1R b KQkq - 2 6",
+   "solution": [
+    "c5d4"
+   ],
+   "played": "Nge7",
+   "intro": "From your game against Sann300706 on 2 November, move 6. Your queen on b6 and knight on c6 both press on d4. You played knight to e7 after about three seconds. Find a better move.",
+   "explanation": "Pawn takes d4 first, while your queen and knight both aim at that square, so the trades happen on your terms. Knight to e7 let pawn take c5, hitting your queen, and you lost time getting it back."
+  }
+ ]
+}
