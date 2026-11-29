@@ -13,5 +13,20 @@
     "moveNumber" : 2,
     "playerSide" : "white",
     "question" : "Look at your queen on H2."
+  },
+  {
+    "answer" : "Queen to e3 removed the guard on your d1 rook, and trading rooks there would lose you both of them. My queen and rook would dominate the board against your lone queen.",
+    "answeredBy" : "Gemini Live",
+    "date" : "2026-11-29T22:31:08Z",
+    "device" : "iphone",
+    "fen" : "2kr4\/pbpq2rp\/1pn1p1p1\/8\/P1N1Bn2\/1P3N2\/2P2PPP\/R2RQ1K1 b - - 3 17",
+    "id" : "2D021F8F-3ACC-494F-8904-A29AE7DB977B",
+    "lastMove" : "Qe1",
+    "lesson" : "Your queen's other job",
+    "lessonID" : "daily-2026-11-29-queen-guard-duty",
+    "lessonPosition" : 3,
+    "moveNumber" : 1,
+    "playerSide" : "white",
+    "question" : "Es un aparato sacrifice two rooks versus a queen and a rook."
   }
 ]
