@@ -1,0 +1,17 @@
+[
+  {
+    "answer" : "Yes, your queen on h2 has a powerful move available that forces a checkmate in four. Try moving her to b8 and see the result.",
+    "answeredBy" : "Gemini Live",
+    "date" : "2026-11-29T22:28:32Z",
+    "device" : "iphone",
+    "fen" : "1Qb1krr1\/1p5R\/p1p1p3\/5p2\/8\/8\/PPP2PP1\/3q1BK1 w - - 8 32",
+    "id" : "7AE29A06-E089-48A3-973E-DAC39042F050",
+    "lastMove" : "Bc8",
+    "lesson" : "Your queen's other job",
+    "lessonID" : "daily-2026-11-29-queen-guard-duty",
+    "lessonPosition" : 2,
+    "moveNumber" : 2,
+    "playerSide" : "white",
+    "question" : "Look at your queen on H2."
+  }
+]
