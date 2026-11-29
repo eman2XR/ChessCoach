@@ -40,14 +40,6 @@
   "file": "lessons/2026-11-27-queen-landing-square.json"
  },
  {
-  "id": "2026-11-28-french-advance",
-  "date": "2026-11-28",
-  "title": "The Advance French: where your games slip",
-  "summary": "You've lost 7 of your last 13 Advance French games. Your setup is right; the slips come in the first ten moves, mostly played in one to three seconds, around White's bishop on b5 and your queen on b6.",
-  "theme": "opening",
-  "file": "lessons/2026-11-28-french-advance.json"
- },
- {
   "id": "2026-11-28-white-openings",
   "date": "2026-11-28",
   "title": "Your white openings: a plan and the traps",
@@ -73,5 +65,14 @@
   "theme": "allowed_tactic",
   "file": "lessons/2026-11-29-count-who-takes-back.json",
   "updated": "2026-11-29T23:38:48+00:00"
+ },
+ {
+  "id": "2026-11-28-french-advance",
+  "date": "2026-11-28",
+  "title": "The Advance French: where your games slip",
+  "summary": "You've lost 7 of your last 13 Advance French games. Your setup is right; the slips come in the first ten moves, mostly played in one to three seconds, around White's bishop on b5 and your queen on b6.",
+  "theme": "opening",
+  "file": "lessons/2026-11-28-french-advance.json",
+  "updated": "2026-11-29T23:39:13+00:00"
  }
 ]
