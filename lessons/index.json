@@ -64,5 +64,14 @@
   "theme": "hanging_piece",
   "file": "lessons/2026-11-29-queen-guard-duty.json",
   "updated": "2026-11-29T22:36:39+00:00"
+ },
+ {
+  "id": "2026-11-29-count-who-takes-back",
+  "date": "2026-11-29",
+  "title": "Count who takes back",
+  "summary": "Since yesterday you've lost a piece or been hit by a double attack in 30 games. Twice it was yesterday's knight takes e5 trick played where it doesn't work. Before you take, count who takes back.",
+  "theme": "allowed_tactic",
+  "file": "lessons/2026-11-29-count-who-takes-back.json",
+  "updated": "2026-11-29T23:38:48+00:00"
  }
 ]
