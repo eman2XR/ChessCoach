@@ -55,5 +55,14 @@
   "theme": "opening",
   "file": "lessons/2026-11-28-white-openings.json",
   "updated": "2026-11-29T04:39:10+00:00"
+ },
+ {
+  "id": "2026-11-29-queen-guard-duty",
+  "date": "2026-11-29",
+  "title": "Your queen's other job",
+  "summary": "Five of today's games turned on your queen: taken where she landed, walking away from a rook she was guarding, or missing a mate. Two questions before she moves.",
+  "theme": "hanging_piece",
+  "file": "lessons/2026-11-29-queen-guard-duty.json",
+  "updated": "2026-11-29T20:01:45+00:00"
  }
 ]
