@@ -1,0 +1,13 @@
+[
+  {
+    "answer" : "(stopped by the player) When you castle queenside, your king moves two squares towards that side, landing on the c-file. My pieces can't stop you from doing that safely right now. It also tucks your king away from the open d-file that my rooks might use later.",
+    "answeredBy" : "Gemini Live",
+    "date" : "2026-11-30T00:06:18Z",
+    "device" : "iphone",
+    "fen" : "rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w KQkq - 0 1",
+    "id" : "BA28BF7F-0EF5-4139-AFD0-BE9AD94CD96B",
+    "moveNumber" : 1,
+    "playerSide" : "white",
+    "question" : "How can I can go to the C file?"
+  }
+]
