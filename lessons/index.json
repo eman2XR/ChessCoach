@@ -74,5 +74,14 @@
   "theme": "opening",
   "file": "lessons/2026-11-28-french-advance.json",
   "updated": "2026-11-29T23:39:13+00:00"
+ },
+ {
+  "id": "2026-12-01-king-before-pawns",
+  "date": "2026-12-01",
+  "title": "Your king before their pawns",
+  "summary": "Three losses since Sunday ended in mate in one, each with time to stop it: twice you took a pawn instead, once your queen left the back rank. Check your king before you grab.",
+  "theme": "allowed_mate",
+  "file": "lessons/2026-12-01-king-before-pawns.json",
+  "updated": "2026-12-01T20:40:03+00:00"
  }
 ]
