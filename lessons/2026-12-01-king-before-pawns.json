@@ -1,0 +1,58 @@
+{
+ "id": "2026-12-01-king-before-pawns",
+ "date": "2026-12-01",
+ "title": "Your king before their pawns",
+ "summary": "Three losses since Sunday ended in mate in one, each with time to stop it: twice you took a pawn instead, once your queen left the back rank. Check your king before you grab.",
+ "theme": "allowed_mate",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "Since Sunday night, three of your games ended in checkmate in one move, and every time there was a move that stopped it. Twice your opponent's queen and one helper were already aiming at a square next to your king, and you took a pawn instead; once your queen walked away from guarding your back rank. Before you grab anything, look at the squares around your king: if your opponent's queen can land there with a helper behind her, stop that first.",
+ "goal": "Find the best move.",
+ "fen": "4r1k1/5ppp/3q3r/pQp1b3/N2p4/1P4P1/P1P2P1P/3R1RK1 b - - 1 24",
+ "solution": [
+  "d6c6",
+  "e8c8"
+ ],
+ "played": "Qg6",
+ "firstIntro": "From your game against kawng345 just after midnight, move 24. Your opponent's queen on b5 is looking at your rook on e8. You played queen to g6 after about eleven seconds. Find a better move.",
+ "explanation": "Queen to c6, offering the trade, or the rook to c8 out of the way. Your queen on d6 was the only thing guarding f8, so queen takes e8 could be answered by queen to f8. Queen to g6 left that square, and queen takes e8 was checkmate on the back rank.",
+ "examples": [
+  {
+   "fen": "6k1/5p2/p4PpQ/1p1p4/1PpPr1p1/P1PnBq1P/3R1P2/R5K1 b - - 1 32",
+   "solution": [
+    "f3f6"
+   ],
+   "played": "Qxh3",
+   "intro": "From your game against adelaenelajedrez last night, move 32. Your opponent's queen is on h6, right next to your king, and their pawn on f6 touches g7. You played queen takes h3 after about twenty-eight seconds. Find a better move.",
+   "explanation": "Queen takes f6. The pawn on f6 was the helper: it guarded g7, so queen to g7 was a checkmate waiting to happen. Take the helper and the mate is gone. Queen takes h3 won a pawn, and queen to g7 was mate."
+  },
+  {
+   "fen": "2k3rr/3n1p2/2q2n2/p3pQ2/2B5/4P2P/PP4P1/4RR1K w - - 2 27",
+   "solution": [
+    "f5f3"
+   ],
+   "played": "Bxf7",
+   "intro": "From your game against mickealm on Sunday night, move 27. Your opponent's queen on c6 points down the long diagonal at g2, and their rook on g8 points down the g-file at the same square. You played bishop takes f7 after about five seconds. Find a better move.",
+   "explanation": "Queen to f3. It blocks the diagonal and offers the trade, and if your opponent's queen takes, your rook takes back and you're still in the game. Queen and rook were both aimed at g2, next to your king. Bishop takes f7 won a pawn, and queen takes g2 was mate."
+  },
+  {
+   "fen": "r3qrk1/pbpnb1pp/1p1pN3/3p4/2P1p3/2Q3P1/PP3PBP/R1B1R1K1 w - - 2 15",
+   "solution": [
+    "c3g7"
+   ],
+   "mateIn": 1,
+   "intro": "A puzzle from Lichess, rated about nine hundred. Now you're the one attacking. Your queen and one helper aim at the same square next to the king. Find the mate.",
+   "explanation": "Queen takes g7, checkmate. Your knight on e6 guards g7, so the king can't take your queen. It's the same picture as against adelaenelajedrez, from the other side."
+  },
+  {
+   "fen": "5rk1/pp2p2p/4p1p1/4P3/6Q1/N1P5/P2q1PPP/R5K1 b - - 0 20",
+   "solution": [
+    "d2f2"
+   ],
+   "mateIn": 3,
+   "intro": "A puzzle from Lichess, rated about eleven hundred. Your opponent's king is behind its own pawns, with nothing guarding the back rank. Find the mate in three.",
+   "explanation": "Queen takes f2 check. Your rook on f8 guards the queen, so the king must go to h1. Then queen to f1 check, the rook has to take, and your rook takes back with mate, because the pawns in front of the king block every escape. That's what happened to you against kawng345."
+  }
+ ]
+}
