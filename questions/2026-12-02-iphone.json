@@ -1,0 +1,16 @@
+[
+  {
+    "answer" : "Ah, yes, my friend, taking that far forward pawn with your queen is the best way to hold on. It captures a threat and lets you bring your queen back to help defend, creating a much more solid position for your king. That's the crucial difference.",
+    "answeredBy" : "Gemini Live",
+    "date" : "2026-12-02T02:22:57Z",
+    "device" : "iphone",
+    "fen" : "6k1\/5p2\/p4PpQ\/1p1p4\/1PpPr1p1\/P1PnBq1P\/3R1P2\/R5K1 b - - 1 32",
+    "id" : "6E321B0F-24DC-426C-B91F-726DAC4E8E0D",
+    "lesson" : "Your king before their pawns",
+    "lessonID" : "daily-2026-12-01-king-before-pawns",
+    "lessonPosition" : 2,
+    "moveNumber" : 1,
+    "playerSide" : "black",
+    "question" : "Is there really anything I can do here to stop the mate?"
+  }
+]
