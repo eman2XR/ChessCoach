@@ -83,5 +83,14 @@
   "theme": "allowed_mate",
   "file": "lessons/2026-12-01-king-before-pawns.json",
   "updated": "2026-12-01T20:40:03+00:00"
+ },
+ {
+  "id": "2026-12-03-win-it-dont-trade-it",
+  "date": "2026-12-03",
+  "title": "Win it, don't trade it",
+  "summary": "Three times yesterday you played bishop takes d4, an even trade, when a pin, a pawn push or a trapped piece would have won that piece outright.",
+  "theme": "missed_tactic",
+  "file": "lessons/2026-12-03-win-it-dont-trade-it.json",
+  "updated": "2026-12-03T19:53:57+00:00"
  }
 ]
