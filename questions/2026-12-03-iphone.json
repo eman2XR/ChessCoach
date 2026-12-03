@@ -1,0 +1,17 @@
+[
+  {
+    "answer" : "If your bishop captures my bishop on that square, my pawn will just take it back. That leaves you with no piece for it, losing material straightaway. It is actually far better to keep the pressure on me with your pawn move, challenging my bishop directly.",
+    "answeredBy" : "Gemini Live",
+    "date" : "2026-12-03T06:10:14Z",
+    "device" : "iphone",
+    "fen" : "r4rk1\/ppp3p1\/4pn1p\/3qp3\/1P1bN3\/P1PP3P\/1B2QPP1\/1R3RK1 b - - 0 16",
+    "id" : "5DFAB336-9F6F-44DB-B5FC-34D65193E9FD",
+    "lastMove" : "c3",
+    "lesson" : "Review: your game against SteveRS26",
+    "lessonID" : "review-https:\/\/www.chess.com\/game\/live\/188567681818",
+    "lessonPosition" : 1,
+    "moveNumber" : 1,
+    "playerSide" : "white",
+    "question" : "So, why is it not a good idea to trade bishops here?"
+  }
+]
