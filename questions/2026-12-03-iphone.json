@@ -42,5 +42,20 @@
     "moveNumber" : 1,
     "playerSide" : "black",
     "question" : "In this scenario, wouldn't I just lose the queen to the knight?"
+  },
+  {
+    "answer" : "Leaving your queen there allows my knight on c6 to simply take her for free. Capturing that loose piece is a decisive blow you simply cannot afford to overlook.",
+    "answeredBy" : "Gemini Live",
+    "date" : "2026-12-03T20:08:16Z",
+    "device" : "iphone",
+    "fen" : "r1bq1rk1\/p2n1pp1\/2N1p2p\/3p4\/7b\/2N5\/PPP2PPP\/R2QR1K1 w - - 0 15",
+    "id" : "81C0221E-1349-4AC8-8E62-9603E7FF79C1",
+    "lastMove" : "Bxh4",
+    "lesson" : "Review: your game against SAndrea38",
+    "lessonID" : "review-https:\/\/www.chess.com\/game\/live\/188639313690",
+    "lessonPosition" : 3,
+    "moveNumber" : 1,
+    "playerSide" : "black",
+    "question" : "saying that's the solution to this puzzle."
   }
 ]
