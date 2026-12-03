@@ -13,5 +13,19 @@
     "moveNumber" : 1,
     "playerSide" : "white",
     "question" : "So, why is it not a good idea to trade bishops here?"
+  },
+  {
+    "answer" : "(stopped by the player) Look closely, your bishop is definitely gone there. If my pawn takes your bishop back, there's no piece there to capture it in return, as your pawn on c3 currently guards it, so you would just lose a piece. Pushing that pawn forward right now is much better, as it threatens my bishop directly and keeps the pressure on. See the difference?",
+    "answeredBy" : "Gemini Live",
+    "date" : "2026-12-03T06:10:38Z",
+    "device" : "iphone",
+    "fen" : "r4rk1\/ppp3p1\/4pn1p\/3q4\/1P2N3\/P1pP3P\/4QPP1\/1R3RK1 w - c3 1 18",
+    "id" : "D76F25AA-7116-4E36-A15E-FB0BD7BE4F2E",
+    "lesson" : "Review: your game against SteveRS26",
+    "lessonID" : "review-https:\/\/www.chess.com\/game\/live\/188567681818",
+    "lessonPosition" : 2,
+    "moveNumber" : 1,
+    "playerSide" : "white",
+    "question" : "I'm not losing material, though. I'm just trading bishops."
   }
 ]
