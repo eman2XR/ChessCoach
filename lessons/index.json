@@ -92,5 +92,14 @@
   "theme": "missed_tactic",
   "file": "lessons/2026-12-03-win-it-dont-trade-it.json",
   "updated": "2026-12-03T19:53:57+00:00"
+ },
+ {
+  "id": "2026-12-04-the-move-after-their-mistake",
+  "date": "2026-12-04",
+  "title": "The move after their mistake",
+  "summary": "In 133 of your last 197 games your opponent handed you a winning position, and 48 got away, often on your very next move. Punish first, then check their answer.",
+  "theme": "missed_tactic",
+  "file": "lessons/2026-12-04-the-move-after-their-mistake.json",
+  "updated": "2026-12-04T18:08:10+00:00"
  }
 ]
