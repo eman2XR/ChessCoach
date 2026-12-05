@@ -73,5 +73,25 @@
     "moveNumber" : 2,
     "playerSide" : "white",
     "question" : "Which pawn is undefended?"
+  },
+  {
+    "answer" : "Indeed, that is the trick: once your knight captures my central pawn, pushing your own pawn forward attacks both my bishop and your knight at the same time. This double threat forces me to trade pieces, which simplifies the position nicely for you.",
+    "answeredBy" : "Gemini",
+    "date" : "2026-12-05T18:35:18Z",
+    "device" : "iphone",
+    "facts" : [
+      "After 4.Nc3, knight takes e4 is Black's best move (about equal). After knight takes back on e4, pawn to d5 is the only good move: it attacks White's bishop on c4 and knight on e4 at once.",
+      "The usual line: knight takes e4, knight takes e4, pawn to d5, bishop to d3, pawn takes e4, bishop takes e4: material is level and the game is about equal.",
+      "Bishop takes f7 check instead of knight takes e4 is worse for White, about -1.5 for White.",
+      "In the Italian with pawns on c3 and d3, the pawn on d3 guards e4, so knight takes e4 just loses the knight (about -4 for Black)."
+    ],
+    "fen" : "r1bqkb1r\/pppp1ppp\/2n2n2\/4p3\/2B1P3\/2N2N2\/PPPP1PPP\/R1BQK2R b KQkq - 5 4",
+    "id" : "8E53FD6E-4CDE-4F8F-96B7-CF0734A5F1F0",
+    "lesson" : "Your questions, answered properly",
+    "lessonID" : "daily-2026-12-05-your-questions-answered",
+    "lessonPosition" : 2,
+    "moveNumber" : 1,
+    "playerSide" : "black",
+    "question" : "It was the trick?"
   }
 ]
