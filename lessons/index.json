@@ -101,5 +101,14 @@
   "theme": "missed_tactic",
   "file": "lessons/2026-12-04-the-move-after-their-mistake.json",
   "updated": "2026-12-04T18:08:10+00:00"
+ },
+ {
+  "id": "2026-12-04-italian-c3-plan",
+  "date": "2026-12-04",
+  "title": "Your Italian: the c3 plan",
+  "summary": "In the Italian you play knight to c3 in four games out of five and score 39% from level middlegames. Today: c3 and d3, the knight's trip to g3, and d4 when Black is slow.",
+  "theme": "opening",
+  "file": "lessons/2026-12-04-italian-c3-plan.json",
+  "updated": "2026-12-05T07:50:42+00:00"
  }
 ]
