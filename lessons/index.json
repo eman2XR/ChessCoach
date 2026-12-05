@@ -119,5 +119,14 @@
   "theme": "opening",
   "file": "lessons/2026-12-04-against-d4-play-c5.json",
   "updated": "2026-12-05T07:50:56+00:00"
+ },
+ {
+  "id": "2026-12-05-your-questions-answered",
+  "date": "2026-12-05",
+  "title": "Your questions, answered properly",
+  "summary": "Four positions you asked the coach about this week, with the answers checked by Stockfish: the pin on your knight, the fork trick, the queen for two pieces, and guarding the knight on g5.",
+  "theme": "review",
+  "file": "lessons/2026-12-05-your-questions-answered.json",
+  "updated": "2026-12-05T09:07:22+00:00"
  }
 ]
