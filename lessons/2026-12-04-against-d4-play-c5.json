@@ -1,0 +1,52 @@
+{
+ "id": "2026-12-04-against-d4-play-c5",
+ "date": "2026-12-04",
+ "title": "Against 1.d4: your French plan",
+ "summary": "Against 1.d4 you score 48% with an early ...c5 and 36% without it, and against the Queen's Gambit you usually leave it out. Hit d4 with ...c5, like in your French.",
+ "theme": "opening",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "Against the Advance French you play pawn to c5 and knight to c6 almost every game. The same idea works against 1.d4: with an early c5 you score 48 percent, without it 36, and against the Queen's Gambit you usually leave it out.",
+ "goal": "Play the moves of the plan.",
+ "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3",
+ "solution": [
+  "c7c5",
+  "c2c3",
+  "b8c6"
+ ],
+ "firstIntro": "From your game against Kevermesimisi last night, move 3. Against the London you already use the French plan. Play its first two moves, starting with your c-pawn.",
+ "explanation": "Pawn to c5 and knight to c6, then queen to b6: the same three moves as against the Advance French. With the bishop gone to f4 nothing guards b2, so your queen hits it while your pawn and knight press on d4.",
+ "examples": [
+  {
+   "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR b KQkq - 1 3",
+   "solution": [
+    "g8f6",
+    "g1f3",
+    "c7c5"
+   ],
+   "show": [
+    "c7c5",
+    "c4d5",
+    "f6d5"
+   ],
+   "played": "c6",
+   "intro": "From your game against winwinau on November 7, move 3. This is the Queen's Gambit. You played pawn to c6 after two seconds. Develop your knight first, then play the move from your French.",
+   "explanation": "Knight to f6, then pawn to c5, hitting d4 like in your French. If White takes on d5, take back with the knight and your pieces come out fast. Pawn to c6 is slower and lets White push e4."
+  },
+  {
+   "fen": "rnbqkbnr/ppp2ppp/4p3/3P4/3P4/8/PP2PPPP/RNBQKBNR b KQkq - 0 3",
+   "solution": [
+    "e6d5"
+   ],
+   "played": "Qxd5",
+   "intro": "From your game against Abaouimaibon last Sunday, move 3. White has just taken on d5. You took back with your queen in under two seconds. Find a better move.",
+   "explanation": "Pawn takes d5. Taking with the queen brings her out too early: in the game, knight to c3 chased her straight back to d8. With a pawn on d5 you keep your share of the centre, and c5 can come later."
+  }
+ ],
+ "show": [
+  "b8c6",
+  "g1f3",
+  "d8b6"
+ ]
+}
