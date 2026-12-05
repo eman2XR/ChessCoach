@@ -1,0 +1,70 @@
+{
+ "id": "2026-12-05-the-pin-that-isnt",
+ "date": "2026-12-05",
+ "title": "The pin that isn't a wall",
+ "summary": "This morning White's knight took on d5 against your pinned knight, and queen takes d5 would have won a piece: you've missed it twice in eight days. Plus the knight jump that wins the pawn back, and why b2 could wait.",
+ "theme": "missed_tactic",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "In your game this morning, White's knight took your pawn on d5, counting on the pin on your knight, and you missed two ways to win a piece. A knight pinned to your queen isn't a wall: the queen can still take.",
+ "goal": "Find the best move.",
+ "fen": "rnbqk2r/pp3ppp/5n2/2bN2B1/8/8/PP2PPPP/R2QKBNR b KQkq - 0 7",
+ "solution": [
+  "d8d5",
+  "f6d5"
+ ],
+ "played": "Qa5+",
+ "firstIntro": "From your game against GAMEZErDixon this morning, move 7. White's knight has just taken your pawn on d5. You played queen to a5 check after six seconds. Find a better move.",
+ "explanation": "Queen takes d5. Your knight on f6 is pinned to your queen, but the queen can take herself, and then the pin is gone: you win a knight for a pawn. Knight takes d5 also works, thanks to bishop to b4 check.",
+ "facts": [
+  "The bishop on g5 pins the student's knight on f6 to the queen on d8. It is a pin to the queen, not the king: if the queen itself captures, there is no pin any more.",
+  "Queen takes d5 wins a knight for a pawn: queen takes d5, queen takes queen, knight takes back on d5, about +4.3 for the student.",
+  "Knight takes d5 also wins a piece: if White's bishop takes the queen on d8, bishop to b4 is check, then bishop takes d2 after queen to d2, and the king takes back on d8, about +3.9.",
+  "The game move, queen to a5 check, was still good (+1.3), but after knight back to c3 White kept the extra pawn."
+ ],
+ "examples": [
+  {
+   "fen": "rnb1k2r/pp3ppp/5n2/q1b3B1/8/2N5/PP2PPPP/R2QKBNR b KQkq - 2 8",
+   "solution": [
+    "f6e4"
+   ],
+   "played": "Be7",
+   "intro": "Same game, move 8. White's knight went back to c3 with your pawn. You played bishop to e7 after nine seconds. Find a stronger move.",
+   "explanation": "Knight to e4. Your queen on a5 pins the knight on c3 to White's king, and now it's attacked twice while your knight also hits the bishop on g5. Bishop to e7 let White off, and you stayed a pawn down.",
+   "facts": [
+    "After knight to e4, White's knight on c3 is pinned to the king by the queen on a5, attacked twice and defended once, and the bishop on g5 is attacked too.",
+    "Stockfish's line: bishop to e3, knight takes c3, pawn takes c3, bishop takes e3, pawn takes e3: the student wins the pawn back and White's pawns are wrecked, about +2.2.",
+    "Bishop takes f2 check instead only gives a small edge (+0.5), and the game move, bishop to e7, left the student a pawn down (about -0.4)."
+   ]
+  },
+  {
+   "fen": "rnb1k2r/pp2bppp/1q3n2/8/8/2N2N2/PP1BPPPP/R2QKB1R b KQkq - 6 10",
+   "solution": [
+    "e8g8"
+   ],
+   "played": "Qxb2",
+   "intro": "Same game, move 10. You're a pawn down, and the pawn on b2 is there for the taking. You took it in two seconds. Find a better move.",
+   "explanation": "Castle. Your queen on b2 is far from home: after rook to b1, queen to a3 and knight to b5, White would have been clearly better. Castling keeps the game close to level, and the pawn can wait.",
+   "facts": [
+    "Queen takes b2 wins the pawn back but scores about -2.6: after rook to b1, queen to a3, knight to b5, queen to c5 and rook to c1, the queen has to run and White's rook takes on c8 with check.",
+    "Castling (-0.7) or knight to c6 (-0.8) keeps the game close to level even a pawn down, because Black develops quickly.",
+    "In the game White missed knight to b5 and played e4, and later bishop to b5, which let Black back in."
+   ]
+  },
+  {
+   "fen": "r1bq1rk1/pp3ppp/2n2n2/1BbN2B1/8/5N2/PPP2PPP/R2Q1RK1 b - - 0 10",
+   "solution": [
+    "d8d5"
+   ],
+   "played": "Be6",
+   "intro": "You've met this before: your game against duckpawnd on November 27, move 10. White's knight has just taken on d5, and your knight on f6 is pinned again. Find the move this time.",
+   "explanation": "Queen takes d5, the same idea: the queen takes herself, and the pin is gone. If White's queen takes back, your knight takes her. Bishop to e6 let the knight take on f6 and break up your king's pawns.",
+   "facts": [
+    "Queen takes d5 wins a knight for a pawn, about +4.1: if White's queen takes back on d5, the knight on f6 takes her, because it is no longer pinned.",
+    "Knight takes d5 here loses the queen: bishop takes d8, about -5.",
+    "The game move, bishop to e6, let the knight take on f6 with check and break up the pawns in front of the king, about -3.1."
+   ]
+  }
+ ]
+}
