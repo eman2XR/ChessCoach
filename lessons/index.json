@@ -128,5 +128,14 @@
   "theme": "review",
   "file": "lessons/2026-12-05-your-questions-answered.json",
   "updated": "2026-12-05T09:07:22+00:00"
+ },
+ {
+  "id": "2026-12-05-the-pin-that-isnt",
+  "date": "2026-12-05",
+  "title": "The pin that isn't a wall",
+  "summary": "This morning White's knight took on d5 against your pinned knight, and queen takes d5 would have won a piece: you've missed it twice in eight days. Plus the knight jump that wins the pawn back, and why b2 could wait.",
+  "theme": "missed_tactic",
+  "file": "lessons/2026-12-05-the-pin-that-isnt.json",
+  "updated": "2026-12-05T19:08:26+00:00"
  }
 ]
