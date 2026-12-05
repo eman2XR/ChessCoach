@@ -93,5 +93,29 @@
     "moveNumber" : 1,
     "playerSide" : "black",
     "question" : "It was the trick?"
+  },
+  {
+    "answer" : "While that pawn on the side of the board may look like a tempting snack, grabbing it lures your queen too far from home. Once I respond with my rook to the back, your queen will find herself trapped in a chase that ends with my rook capturing your bishop with a check. It is far better to finish developing your pieces and castle instead, keeping your king safe and the game balanced.",
+    "answeredBy" : "Gemini",
+    "date" : "2026-12-05T19:27:46Z",
+    "device" : "iphone",
+    "facts" : [
+      "Queen takes b2 wins the pawn back but scores about -2.6: after rook to b1, queen to a3, knight to b5, queen to c5 and rook to c1, the queen has to run and White's rook takes on c8 with check.",
+      "Castling (-0.7) or knight to c6 (-0.8) keeps the game close to level even a pawn down, because Black develops quickly.",
+      "In the game White missed knight to b5 and played e4, and later bishop to b5, which let Black back in.",
+      "Your last move, castles kingside (O-O) in the position before it: Stockfish's best answer is e3 Nc6 Qb3 Qxb3 axb3 Rd8. Score after it: -0.8 for you. It is Stockfish's best move there.",
+      "In the position before it, queen takes b2 (Qxb2, your move): Stockfish's best answer is Rb1 Qa3 Nb5 Qc5 Rc1 Qxb5. Your queen takes White's pawn on b2: in all, you win a pawn. Score after it: -2.6 for you. Stockfish's best move there is castles kingside (O-O), scoring -0.8 for you.",
+      "In the position before it, queen takes f2, check (Qxf2+, your move): Stockfish's best answer is Kxf2 Nc6 Kg1 Bf5 Qe1 O-O-O. Your queen takes White's pawn on f2, then White's king takes your queen on f2: in all, you get a pawn for your queen, so you come out behind. Score after it: -6.6 for you. Stockfish's best move there is castles kingside (O-O), scoring -0.8 for you.",
+      "White's pawn on b2 is attacked by your queen on b6 and nothing defends it."
+    ],
+    "fen" : "rnb2rk1\/pp2bppp\/1q3n2\/8\/8\/2N2N2\/PP1BPPPP\/R2QKB1R w KQ - 7 11",
+    "id" : "CEB84FBE-383C-412D-A1C8-AB6130816830",
+    "lastMove" : "O-O",
+    "lesson" : "The pin that isn't a wall",
+    "lessonID" : "daily-2026-12-05-the-pin-that-isnt",
+    "lessonPosition" : 3,
+    "moveNumber" : 1,
+    "playerSide" : "black",
+    "question" : "Why shouldn't I take the pawn here though if it's free?"
   }
 ]
