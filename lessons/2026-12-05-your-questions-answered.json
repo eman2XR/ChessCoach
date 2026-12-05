@@ -1,0 +1,89 @@
+{
+ "id": "2026-12-05-your-questions-answered",
+ "date": "2026-12-05",
+ "title": "Your questions, answered properly",
+ "summary": "Four positions you asked the coach about this week, with the answers checked by Stockfish: the pin on your knight, the fork trick, the queen for two pieces, and guarding the knight on g5.",
+ "theme": "review",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "These are four positions you asked me about this week, where my answers weren't good enough. This time every answer is checked with Stockfish, and if you ask again, I'll work out the moves you name before I answer.",
+ "goal": "Find the best move.",
+ "fen": "r2qk2r/ppp2ppp/2np1n2/2b1p3/2B1P1b1/2PP1N2/PP3PPP/RNBQ1RK1 w kq - 2 7",
+ "solution": [
+  "h2h3",
+  "g4h5",
+  "b1d2"
+ ],
+ "show": [
+  "b1d2",
+  "e8g8",
+  "f1e1"
+ ],
+ "firstIntro": "You asked how to handle the pin when your opponent's bishop comes to g4. Here it is, from your Italian plan. Two moves: first question the bishop, then bring out the knight that can take back on f3.",
+ "explanation": "Pawn to h3, then knight to d2. From d2 your knight can take back on f3, so bishop takes f3 never doubles your pawns. Don't chase the bishop with g4: it loosens your king for nothing.",
+ "facts": [
+  "The knight on f3 is pinned to the queen on d1, not to the king, so it can still move if that wins something; the pin only means the queen would be exposed.",
+  "Stockfish's best answers to bishop to g4 here: pawn to h3 (+0.4) or knight b1 to d2 (+0.4). After pawn to h3, bishop to h5, knight to d2 is best (+0.5).",
+  "Pawn to g4 after pawn to h3 and bishop to h5 throws the edge away (+0.0): it weakens the student's king, and Black can sacrifice a knight on g4.",
+  "Queen to b3, attacking b7 and f7, is worse here (-0.2), and bishop to e3 lets Black trade it and double the student's pawns (+0.0)."
+ ],
+ "examples": [
+  {
+   "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 5 4",
+   "solution": [
+    "f6e4",
+    "c3e4",
+    "d7d5"
+   ],
+   "show": [
+    "d7d5",
+    "e4c3",
+    "d5c4"
+   ],
+   "intro": "You asked what the trick was. This is the position after knight to c3, your old move, and this time you're Black. Play the trick yourself, two moves.",
+   "explanation": "Knight takes e4, then pawn to d5: the pawn attacks the bishop and the knight at once, so Black wins the piece back with a level game. With a pawn on d3, as in your Italian plan, the trick fails.",
+   "facts": [
+    "After 4.Nc3, knight takes e4 is Black's best move (about equal). After knight takes back on e4, pawn to d5 is the only good move: it attacks White's bishop on c4 and knight on e4 at once.",
+    "The usual line: knight takes e4, knight takes e4, pawn to d5, bishop to d3, pawn takes e4, bishop takes e4: material is level and the game is about equal.",
+    "Bishop takes f7 check instead of knight takes e4 is worse for White, about -1.5 for White.",
+    "In the Italian with pawns on c3 and d3, the pawn on d3 guards e4, so knight takes e4 just loses the knight (about -4 for Black)."
+   ]
+  },
+  {
+   "fen": "r1bq1rk1/p2nbpp1/2N1p2p/3p4/7B/2N5/PPP2PPP/R2QR1K1 b - - 3 14",
+   "solution": [
+    "e7h4"
+   ],
+   "played": "Qe8",
+   "intro": "From your game against SAndrea38, move 14, where you asked whether you just lose the queen. You played queen to e8. Find the best deal.",
+   "explanation": "Bishop takes h4: after knight takes your queen, your bishop takes back on d8, so you get a bishop and a knight for her. Saving the queen loses your bishop with check instead, and queen to e8 lost it the same way.",
+   "facts": [
+    "White's knight on c6 attacks the student's queen on d8 and bishop on e7 at once, and nothing saves both.",
+    "Bishop takes h4, knight takes d8, bishop takes d8: the student gets a bishop and a knight for the queen. Stockfish's best, about -2.4 for the student.",
+    "Saving the queen is worse: after queen to b6, knight takes e7 is check, so the student never gets White's bishop on h4 back (about -4.1).",
+    "In the game, queen to e8 was answered by knight takes e7 check, winning the bishop (about -6)."
+   ],
+   "show": [
+    "e7h4",
+    "c6d8",
+    "h4d8"
+   ]
+  },
+  {
+   "fen": "r1bqk1nr/1p1p1pbp/p1n1p1p1/2p3N1/2B1P3/2N5/PPPP1PPP/R1BQ1RK1 w kq - 0 7",
+   "solution": [
+    "d2d3"
+   ],
+   "played": "Qf3",
+   "intro": "From your game against Chakrabortymihir, move 7, where you asked about queen to e2 a move later. Your knight on g5 needs a guard right now. Find the move.",
+   "explanation": "Pawn to d3. It opens the line for your bishop on c1, which then guards the knight on g5 against the queen on d8. Queen to f3 didn't guard it, and after knight to e5 you were losing a piece either way.",
+   "facts": [
+    "The knight on g5 is attacked by Black's queen on d8 along the diagonal, and nothing guards it.",
+    "Pawn to d3 opens the diagonal for the bishop on c1 to guard g5: Stockfish's best move, about -0.6.",
+    "Queen to f3 doesn't guard g5: queen takes g5 wins the knight (about -3.9).",
+    "After queen to f3 and knight to e5, a piece is lost whatever White does: queen to g3 lets pawn to h6 trap the knight (about -3.2); queen to e2 guards the bishop, but knight takes c4 still wins it, and taking back with the queen runs into queen takes g5 (about -3.9)."
+   ]
+  }
+ ]
+}
