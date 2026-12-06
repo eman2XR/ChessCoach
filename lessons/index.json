@@ -155,5 +155,14 @@
   "theme": "allowed_tactic",
   "file": "lessons/2026-12-06-castle-first.json",
   "updated": "2026-12-06T19:31:33+00:00"
+ },
+ {
+  "id": "2026-12-06-what-do-they-have",
+  "date": "2026-12-06",
+  "title": "What do they have?",
+  "summary": "Your losses most often start with a quick move that hands your opponent one shot: 41% of deciding mistakes took under five seconds. Play their side and find the shot, three times, then find the safe move yourself.",
+  "theme": "allowed_tactic",
+  "file": "lessons/2026-12-06-what-do-they-have.json",
+  "updated": "2026-12-06T19:40:28+00:00"
  }
 ]
