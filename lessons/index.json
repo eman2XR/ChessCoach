@@ -137,5 +137,14 @@
   "theme": "missed_tactic",
   "file": "lessons/2026-12-05-the-pin-that-isnt.json",
   "updated": "2026-12-05T19:08:26+00:00"
+ },
+ {
+  "id": "2026-12-06-where-would-your-king-go",
+  "date": "2026-12-06",
+  "title": "Where would your king go?",
+  "summary": "Three of your losses since yesterday ended in checkmate after one move played in seconds: each time a single check found your king with no square to go to. Check the checks, and keep the escape square.",
+  "theme": "allowed_mate",
+  "file": "lessons/2026-12-06-where-would-your-king-go.json",
+  "updated": "2026-12-06T19:18:15+00:00"
  }
 ]
