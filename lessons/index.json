@@ -164,5 +164,14 @@
   "theme": "allowed_tactic",
   "file": "lessons/2026-12-06-what-do-they-have.json",
   "updated": "2026-12-06T19:40:28+00:00"
+ },
+ {
+  "id": "2026-12-09-what-do-they-have-2",
+  "date": "2026-12-09",
+  "title": "What do they have? Round two",
+  "summary": "Since the last lesson your blunders fell from 2.0 to 1.6 a game. Three more shots your opponents got from quick moves, played from their side, then one of your own from last night.",
+  "theme": "allowed_tactic",
+  "file": "lessons/2026-12-09-what-do-they-have-2.json",
+  "updated": "2026-12-09T19:09:48+00:00"
  }
 ]
