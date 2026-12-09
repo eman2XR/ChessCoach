@@ -1,0 +1,22 @@
+[
+  {
+    "answer" : "In this position with pawns scattered across both sides of the board, your bishops are generally superior to my knight as they can influence distant squares much more effectively. While a knight prefers a cramped game where pawns are locked on one side, your bishop pair is a powerful force for controlling space across the entire board. Just keep your king active and your pieces coordinated, and you will find that advantage carries quite a bit of weight.",
+    "answeredBy" : "Gemini",
+    "date" : "2026-12-09T19:08:20Z",
+    "device" : "iphone",
+    "facts" : [
+      "Your last move, bishop to g3 (Bg3) in the position before it: Stockfish's best answer is c4 Bg2 Ke3 Bf1 Kf3 Be5. White's pawn on c3 can go to c4 and attack your bishop on d5. Score after it: +4.5 for you. It is Stockfish's best move there.",
+      "Your bishop on g3 is not defended, and nothing attacks it.",
+      "White's knight on b7 is not defended, and nothing attacks it."
+    ],
+    "fen" : "8\/pN2k3\/2p4p\/P2b4\/1P1K2P1\/2P3bP\/8\/8 w - - 7 35",
+    "id" : "41A5B7E2-50D0-4787-9C42-97B76C25A935",
+    "lastMove" : "Bg3",
+    "lesson" : "Positions to revisit",
+    "lessonID" : "revisit-20796",
+    "lessonPosition" : 2,
+    "moveNumber" : 1,
+    "playerSide" : "black",
+    "question" : "And this kind of game is better to have knights or bishops."
+  }
+]
