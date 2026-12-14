@@ -182,5 +182,14 @@
   "theme": "missed_mate",
   "file": "lessons/2026-12-13-check-your-checks.json",
   "updated": "2026-12-14T00:33:12+00:00"
+ },
+ {
+  "id": "2026-12-13-three-tactics-explained",
+  "date": "2026-12-13",
+  "title": "Three tactics, explained",
+  "summary": "Three tactics from your games this week, each explained before you try it: a supported mate and a back-rank mate you missed, and a shield that moved and lost your queen.",
+  "theme": "missed_mate",
+  "file": "lessons/2026-12-13-three-tactics-explained.json",
+  "updated": "2026-12-14T01:17:46+00:00"
  }
 ]
