@@ -1,0 +1,24 @@
+[
+  {
+    "answer" : "If you take that pawn, my queen doesn't retreat passively—she steps to f4 and counter-attacks. You end up losing your bishop for just a single pawn, leaving me with a winning advantage. Sliding your bishop to f5 instead keeps the game balanced.",
+    "answeredBy" : "Gemini",
+    "date" : "2026-12-14T01:09:10Z",
+    "device" : "iphone",
+    "facts" : [
+      "The move you played in the game, bishop takes h3 (Bxh3) in the position on the board now: Stockfish's best answer is Qf4 Bc8 b4 Qxa3 Rb3 Qa2. Your bishop takes White's pawn on h3: in all, you win a pawn. Score after it: -2.8 for you. Stockfish's best move there is bishop to f5 (Bf5), scoring -0.3 for you.",
+      "In the position on the board now, queen takes a3 (Qxa3, your move): Stockfish's best answer is bxa3 Bxh3 gxh3 Rxe3 fxe3 b6. Your queen takes White's pawn on a3, then White's pawn takes your queen on a3, then your bishop takes White's pawn on h3, then White's pawn takes your bishop on h3, then your rook takes White's queen on e3, then White's pawn takes your rook on e3: in all, you get a pawn, a pawn and a queen for your queen, your bishop and your rook, so you come out behind. Score after it: -7.2 for you. Stockfish's best move there is bishop to f5 (Bf5), scoring -0.3 for you.",
+      "In the position on the board now, queen takes c5 (Qxc5, your move): Stockfish's best answer is dxc5 Bxh3 Qxe8+ Rxe8 gxh3 Ne4. Your queen takes White's knight on c5, then White's pawn takes your queen on c5, then your bishop takes White's pawn on h3, then White's queen takes your rook on e8, then your rook takes White's queen on e8, then White's pawn takes your bishop on h3: in all, you get a knight, a pawn and a queen for your queen, your rook and your bishop, so you come out behind. Score after it: -5.6 for you. Stockfish's best move there is bishop to f5 (Bf5), scoring -0.3 for you.",
+      "Your pawn on b7 is attacked by White's knight on c5 and nothing defends it.",
+      "Your bishop on e6 is pinned to your rook on e8 by White's queen on e3: if it moves, your rook on e8 can be taken.",
+      "Your opponent's threat, if you ignored it: White's pawn on b2 can go to b4 and attack your queen on a5."
+    ],
+    "fen" : "r3r1k1\/ppp2pp1\/2n1bn1p\/q1Np4\/3P4\/P2BQN1P\/1PP2PP1\/1R3RK1 b - - 6 18",
+    "id" : "49CF838F-1396-4EE4-A094-5069D11AE21C",
+    "lesson" : "Review: your game against a7b8c9d",
+    "lessonID" : "review-https:\/\/www.chess.com\/game\/live\/1e918908-f729-11f1-8fb8-9f671601000f",
+    "lessonPosition" : 1,
+    "moveNumber" : 1,
+    "playerSide" : "black",
+    "question" : "What's wrong with this move though? When I just grab the free pawn because now the queen has to retreat?"
+  }
+]
