@@ -1,0 +1,87 @@
+{
+ "id": "2026-12-13-check-your-checks",
+ "date": "2026-12-13",
+ "title": "Check your checks",
+ "summary": "In five days you missed checkmate in one four times, twice in one game on back-to-back moves, and a mate in two. Before every move, look at every check you can give. Plus one quick move that left your queen open.",
+ "theme": "missed_mate",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "In five days you missed checkmate in one four times, twice in one game on back-to-back moves. Before every move, look at every check you can give, and ask if it's mate.",
+ "goal": "Find checkmate.",
+ "fen": "rkr5/pp1R1pp1/4n3/4P1q1/4Q1P1/5P2/PP3R1N/6K1 w - - 5 29",
+ "solution": [
+  "d7b7"
+ ],
+ "mateIn": 1,
+ "played": "Rxf7",
+ "firstIntro": "From your game against abhi_bhadauria last night, move 29. You took on f7 in four seconds. Find the mate in one.",
+ "explanation": "Rook takes b7, checkmate: your queen guards b7 and the king has nowhere to go. A move later, queen takes b7 was mate too, and you missed it again.",
+ "facts": [
+  "Rook takes b7 is checkmate: the queen on e4 guards b7 along the long diagonal, and Black's king on b8 has no square.",
+  "White played rook takes f7 instead and was still winning, about +3.9.",
+  "On the next move, queen takes b7 was checkmate too, and White played rook to f5 instead."
+ ],
+ "examples": [
+  {
+   "fen": "q5k1/P7/6p1/7p/3Q3P/6PK/5P2/8 b - - 12 53",
+   "solution": [
+    "a8h1"
+   ],
+   "mateIn": 1,
+   "played": "Kf7",
+   "intro": "From your game against leondemchuk just after midnight, move 53. You played king to f7 in three seconds and later lost. Find the mate in one.",
+   "explanation": "Queen to h1, checkmate. White's king is boxed in by its own pawns. King to f7 let the a-pawn queen.",
+   "facts": [
+    "Queen to h1 is checkmate: the king on h3 has no square, and nothing can take on h1 or block.",
+    "King to f7 instead lost: White promoted the a-pawn and eventually mated Black.",
+    "A king boxed in by its own pawns needs only one check on the right square."
+   ]
+  },
+  {
+   "fen": "r2q1rk1/p2nb1p1/bp2p2p/3pp2Q/3P4/P1N1P1R1/1PB3PP/R1B3K1 b - - 1 16",
+   "solution": [
+    "f8f1"
+   ],
+   "mateIn": 1,
+   "played": "Bg5",
+   "intro": "From your game against Rusia7 last night, move 16. You thought for eleven seconds and played bishop to g5. Find the mate in one.",
+   "explanation": "Rook to f1, checkmate on the back row: the king is shut in by its own pawns and nothing guards f1.",
+   "facts": [
+    "Rook to f1 is checkmate: the king on g1 is blocked by its own pawns on g2 and h2, and nothing can take on f1 or block.",
+    "Black played bishop to g5 instead, still about +3, and won the game later."
+   ]
+  },
+  {
+   "fen": "3r1r2/8/3n1b1p/2pB2p1/2Pk4/P2pR1P1/3BRPKP/8 w - - 4 44",
+   "solution": [
+    "e3e4",
+    "d6e4",
+    "e2e4"
+   ],
+   "mateIn": 2,
+   "played": "Re1",
+   "intro": "From your game against Shakhzodtokhirov yesterday morning, move 44. Black's king has walked up to d4. Find the mate in two.",
+   "explanation": "Rook to e4 check. The knight has to take, and your other rook takes back: checkmate.",
+   "facts": [
+    "Rook from e3 to e4 is check; the only answer is knight takes e4, and rook takes e4 is checkmate.",
+    "White played rook to e1 instead, about equal, and won the game later."
+   ]
+  },
+  {
+   "fen": "rn2k1r1/1p3p1p/pq2p2B/1b1p2P1/4n2P/4P3/2PP1P2/1R1QKBNR b Kq - 2 14",
+   "solution": [
+    "b6c5",
+    "b8c6"
+   ],
+   "played": "Bxf1",
+   "intro": "Now the other habit, from your game against HaroldNorman last night. You took on f1 in under two seconds. Ask what White can take after it, then find a good move.",
+   "explanation": "Queen to c5, or knight to c6. Your bishop on b5 was shielding your queen from the rook on b1. Taking on f1 moved it, and rook takes b6 won your queen.",
+   "facts": [
+    "The bishop on b5 shields the queen on b6 from White's rook on b1; any bishop move off the b-file lets the rook take the queen.",
+    "Bishop takes f1 lost the queen to rook takes b6, about -6.",
+    "Queen to c5 or knight to c6 keep Black slightly better, about +0.5."
+   ]
+  }
+ ]
+}
