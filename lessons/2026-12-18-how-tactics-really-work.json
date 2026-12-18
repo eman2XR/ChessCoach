@@ -1,0 +1,76 @@
+{
+ "id": "2026-12-18-how-tactics-really-work",
+ "date": "2026-12-18",
+ "title": "How tactics really work: see the relationships",
+ "summary": "A guided lesson on forks, pins, discovered attacks and moving defenders, using four of your own games. Learn the idea first, then play the moves.",
+ "theme": "allowed_tactic",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "Today I want to teach you how to recognize tactics, not test how many puzzles you can solve. A tactic usually comes from a relationship between pieces: two targets a single piece can attack, a valuable piece behind another, or a defender that cannot afford to move. In blitz, scan your opponent's threats first, then look for these relationships on both sides.",
+ "goal": "Follow the coaching and play the move we discuss.",
+ "fen": "1r6/5n2/1Np1pk2/1p3p1p/3P3P/2P2K2/PP6/6R1 w - - 2 37",
+ "solution": [
+  "b6d7"
+ ],
+ "firstIntro": "Let's start with your game against 87_kart. You were Black and moved your rook to b8 in under two seconds. We'll look at the board from your opponent's side.",
+ "teach": "A fork is one piece attacking two targets at once. Knights are particularly good at forks because their attacks jump over other pieces. Look at the king on f6 and the rook on b8. A knight on d7 attacks both. Because it gives check, Black must deal with the king before saving the rook. Play knight to d7 and we'll look at the consequence.",
+ "explanation": "That is the fork. If the king goes to e7, the knight takes the rook on b8. In your games, before moving a rook or queen near your king, look for every enemy knight check and ask what else that check attacks.",
+ "show": [
+  "b6d7",
+  "f6e7",
+  "d7b8"
+ ],
+ "facts": [
+  "Knight to d7 checks Black's king on f6 and attacks the rook on b8.",
+  "King to e7 and knight takes b8 is one legal illustration of the fork.",
+  "In the game rook to b8 allowed the fork; rook to d8 was a safer choice."
+ ],
+ "examples": [
+  {
+   "fen": "r1bq1rk1/pp3ppp/2n2n2/1BbN2B1/8/5N2/PPP2PPP/R2Q1RK1 b - - 0 10",
+   "solution": [
+    "d8d5"
+   ],
+   "played": "Be6",
+   "intro": "Next, your game against duckpawnd, move ten. You developed your bishop and missed the chance to win a knight.",
+   "teach": "A pin to a king is different from a pin to a queen. Moving a piece that exposes your king to check is illegal. Moving a piece that exposes your queen is legal, but it may cost material. Here your knight on f6 is pinned to the queen on d8. Don't assume that means the knight on d5 is safe. The queen herself can take it, and the knight will defend her on d5. Play queen takes d5.",
+   "explanation": "If your opponent's queen takes back on d5, your knight takes it. You have exchanged queens and won a knight for a pawn. The general lesson is to examine what is behind a pin, and whether moving that target breaks the pin.",
+   "show": [
+    "d8d5",
+    "d1d5",
+    "f6d5"
+   ]
+  },
+  {
+   "fen": "r4rk1/pp1n1pp1/4b2p/3p4/3q1P2/3B4/PPPQ4/2KR3R w - - 0 21",
+   "solution": [
+    "d3h7"
+   ],
+   "intro": "Now switch sides again in your game against pabloeskoja. You were Black and had just taken on d4 with your queen.",
+   "teach": "A discovered attack happens when one piece moves out of the way of another piece. Look down the d-file. White's queen on d2 and Black's queen on d4 are separated by White's bishop on d3. If the bishop moves with check, Black has to answer the check before dealing with the newly opened attack. Play bishop to h7 with check.",
+   "explanation": "If Black's king takes the bishop, White's queen takes the queen on d4. Whenever you put your queen on a line with an enemy rook, bishop or queen, notice which piece stands between them and whether it can move with check.",
+   "show": [
+    "d3h7",
+    "g8h7",
+    "d2d4"
+   ]
+  },
+  {
+   "fen": "rn2k1r1/1p3p1p/pq2p2B/1b1p2P1/4n2P/4P3/2PP1P2/1R1QKBNR b Kq - 2 14",
+   "solution": [
+    "b6c5",
+    "b8c6"
+   ],
+   "played": "Bxf1",
+   "intro": "Finally, your game against HaroldNorman. You took a bishop on f1 in under two seconds and lost your queen.",
+   "teach": "Every piece has a job, even if it isn't attacking anything. Your bishop on b5 is shielding your queen on b6 from the rook on b1. Taking the bishop on f1 looks tempting, but it removes that shield. This time, keep your bishop where it is. Try queen to c5 or develop the knight to c6.",
+   "explanation": "Good. In the game your bishop took on f1 and the rook immediately took your queen on b6. Before every capture, ask what line you open and what your piece was protecting. Use this same habit against forks, pins and discovered attacks. Think about their strongest reply before you commit.",
+   "mistake": "Bishop takes f1 opens the b-file. White's rook takes the queen on b6.",
+   "gameLine": [
+    "b5f1",
+    "b1b6"
+   ]
+  }
+ ]
+}
