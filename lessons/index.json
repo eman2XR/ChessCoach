@@ -199,5 +199,13 @@
   "summary": "Two losses on December 17 and a missed finish in a win on December 16 shared the same queen and bishop mate.",
   "theme": "allowed_mate",
   "file": "lessons/2026-12-18-follow-the-bishop.json"
+ },
+ {
+  "id": "2026-12-18-attack-or-defend",
+  "date": "2026-12-18",
+  "title": "Attack or defend? The two-second test",
+  "summary": "A mixed review of four positions from your games: stop mate, preserve an escape square, spot a finish, and punish a loose piece.",
+  "theme": "review",
+  "file": "lessons/2026-12-18-attack-or-defend.json"
  }
 ]
