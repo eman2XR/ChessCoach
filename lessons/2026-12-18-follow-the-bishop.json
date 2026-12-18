@@ -1,0 +1,49 @@
+{
+ "id": "2026-12-18-follow-the-bishop",
+ "date": "2026-12-18",
+ "title": "Follow the bishop",
+ "summary": "Two losses on December 17 and a missed finish in a win on December 16 shared the same queen and bishop mate.",
+ "theme": "allowed_mate",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "You lost twice yesterday to a queen landing next to your king on a square guarded by a bishop. You had the same finish yourself the day before. Before you move, trace each bishop toward the other king and ask which square the queen can reach safely.",
+ "goal": "Find mate in one.",
+ "fen": "6k1/p1p3p1/4p2p/2b5/5P2/2B3PP/PP1Q3K/3q4 b - - 1 33",
+ "solution": [
+  "d1g1"
+ ],
+ "mateIn": 1,
+ "explanation": "Queen to g1 is mate. The bishop on c5 guards g1, and the white queen can no longer take there from d2.",
+ "firstIntro": "Against guy1301 you spent ten seconds on queen to d2 on move 33. Switch sides and play Black.",
+ "examples": [
+  {
+   "fen": "r4rk1/pp1bqppp/4p3/2bpP2Q/8/PP1BP3/1B1N1PPP/R4RK1 w - - 1 15",
+   "solution": [
+    "h5h7"
+   ],
+   "mateIn": 1,
+   "intro": "Against kagan_35 you moved your bishop to c5 in about six seconds on move 14. Play White and find the finish.",
+   "explanation": "Queen takes h7 is mate. Trace the diagonal from the bishop on d3 through e4, f5 and g6 to see why the king cannot take the queen."
+  },
+  {
+   "fen": "2k5/5Q2/p5pp/1qpPB2n/1p6/1P2b2P/P1P3P1/5R1K w - - 3 30",
+   "solution": [
+    "f7c7"
+   ],
+   "mateIn": 1,
+   "intro": "Back to your own side against chazbruto. You spent twelve seconds on queen to e6 on move 30 and went on to win. Can you finish immediately?",
+   "explanation": "Queen to e6 let the king slip to b7. Queen to c7 covers b7 and lands on the square your bishop on e5 protects.",
+   "played": "Qe6+"
+  },
+  {
+   "fen": "4rrk1/2q2ppp/1ppp1n1B/p7/P2PP1Q1/2N5/1PP3PP/R5K1 w - - 0 20",
+   "solution": [
+    "g4g7"
+   ],
+   "mateIn": 1,
+   "intro": "One fresh puzzle. Find the landing square before you move the queen.",
+   "explanation": "Queen takes g7 is mate. Even tucked away on h6, the bishop protects the queen right next to the king."
+  }
+ ]
+}
