@@ -24,6 +24,19 @@ final class BoardScene {
     var pieces: [Int: Entity] = [:]
     private var captured: [Side: [Entity]] = [.white: [], .black: []]
     private var markers: [Entity] = []
+    private var speechRing: Entity?
+
+    /// Independent of guidance so a spoken square never removes a demonstration arrow.
+    func pointDuringSpeech(at square: Int?) {
+        speechRing?.removeFromParent()
+        speechRing = nil
+        guard let square else { return }
+        let ring = makeRing(on: square, color: .systemCyan)
+        ring.position.y += 0.001
+        boardRoot.addChild(ring)
+        speechRing = ring
+    }
+
     private var guidance: [Entity] = []
     private var coordinateLabels: [Entity] = []
     private var squareLabels: [Entity] = []
@@ -124,6 +137,7 @@ final class BoardScene {
 
     /// Rebuilds every piece without animation, including the captured pieces beside the board.
     func reset(to placement: [Int: PlacedPiece]) {
+        pointDuringSpeech(at: nil)
         placementGeneration &+= 1
         showCheck(on: nil)
         clearGuidance()

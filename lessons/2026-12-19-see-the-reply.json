@@ -17,7 +17,7 @@
   "a4b4"
  ],
  "teach": "Find two targets you can attack in one move. Before you play, name the piece you expect to win.",
- "explanation": "Queen to a4 checks along the diagonal to e8 and attacks the bishop on b4. Black blocks with one bishop, but the other is still yours. Take it before looking for another check.",
+ "explanation": "Your queen checks along the diagonal and attacks a bishop at the same time. Black blocks with the other bishop. The first one is still yours to take.",
  "facts": [
   "The checking diagonal runs through b5, c6 and d7.",
   "The bishop from c8 blocks on d7. It does not defend b4."
@@ -32,7 +32,7 @@
    ],
    "intro": "Black to move. White has two bishops pointing into your half of the board.",
    "teach": "This time look for a capture that changes what another piece can see. After the reply, scan the whole board again.",
-   "explanation": "Your knight takes on d5 and clears f6. When the bishop from c4 takes back, your bishop on e7 can see all the way to h4. The knights cancel out and you win a bishop.",
+   "explanation": "Your knight takes their knight and opens a diagonal for your bishop. After White takes back, follow that diagonal to the bishop on the edge. You’ve won a piece.",
    "facts": [
     "The diagonal from e7 to h4 passes through f6 and g5.",
     "White’s bishop on d5 is the one that started on c4."
@@ -47,7 +47,7 @@
    ],
    "intro": "Black to move. White’s queen and rook look safe for now.",
    "teach": "Try a move that takes nothing. What square could you safely use to threaten both pieces? Check who protects it.",
-   "explanation": "Bishop to c2 hits the queen on b3 and the rook on d1. Your rook on c8 backs up the bishop. When the queen takes it, follow the file down and take the queen.",
+   "explanation": "Your bishop attacks the queen and rook together. Look straight up the file from the bishop to its defender. When White takes with the queen, your rook takes the queen.",
    "facts": [
     "The bishop travels from f5 through e4 and d3.",
     "The rook on c8 has a clear path to c2."
@@ -64,7 +64,7 @@
    ],
    "intro": "White to move. Black’s queen is deep in your position. You have three moves to play.",
    "teach": "Picture the board after the first exchange. Which square could your queen use if a pawn were drawn onto it?",
-   "explanation": "Bishop takes c6 with check draws the b7 pawn away. Your queen takes on c6 with another check. When the knight blocks, the path through b7 to the rook on a8 is clear.",
+   "explanation": "Your bishop draws a pawn away from the corner rook. Your queen takes that pawn with check. When the knight blocks, follow the other diagonal to the rook in the corner.",
    "facts": [
     "The pawn on b7 initially blocks the diagonal from c6 to a8.",
     "The knight from f6 blocks the check on d7. It leaves the rook on a8 exposed."

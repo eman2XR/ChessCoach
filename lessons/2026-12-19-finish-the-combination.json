@@ -17,7 +17,7 @@
   "d1d2"
  ],
  "teach": "Compare both capture orders. Which one leaves your opponent no time to save the other rook?",
- "explanation": "Queen takes a8 comes with check. While the king moves, the rook on d2 has to wait. Now your rook can take it. Reverse the order and Black has time to rescue the rook on a8.",
+ "explanation": "Take the corner rook with your queen first. The king has to move, so the other rook can’t escape. Now your own rook can take it.",
  "facts": [
   "The queen on e4 reaches a8 through d5, c6 and b7.",
   "If White takes on d2 first, Black can save the other rook by moving it to f8."
@@ -30,9 +30,9 @@
     "g1h1",
     "c5b7"
    ],
-   "intro": "Black to move. White’s bishop is attacking your rook on a8.",
+   "intro": "Black to move. White’s bishop attacks your corner rook.",
    "teach": "Decide whether that threat needs an immediate answer. Find the order that gets you the most material.",
-   "explanation": "Queen takes d4 with check removes the knight. After the king moves, your knight takes the bishop on b7. You saved the rook and collected a knight along the way.",
+   "explanation": "Your queen takes the knight with check. While White moves the king, your knight gets time to take the bishop threatening your rook. You’ve saved the rook and won an extra piece.",
    "facts": [
     "The checking diagonal goes through e3 and f2 to g1.",
     "The knight on c5 can reach b7 after the check."
@@ -49,7 +49,7 @@
    ],
    "intro": "White to move. You’ll play three moves. Look at who guards each black rook.",
    "teach": "Before you trade, imagine which piece will have to move to take back. What job will it leave behind?",
-   "explanation": "Trading queens pulls the rook from c8 to d8. Now knight to e7 checks the king and attacks the rook on c6. Take that rook. Its former defender is one file too far away.",
+   "explanation": "Trading queens draws the back rook away from its partner. Your knight checks the king and attacks the other rook at the same time. Its defender has moved away, so you can take it.",
    "facts": [
     "The rook on c8 originally guards c6 through c7.",
     "The knight on e7 attacks both g8 and c6."
@@ -64,9 +64,9 @@
     "a1e1",
     "e8e1"
    ],
-   "intro": "Black to move. Your rook on e8 is attacked.",
+   "intro": "Black to move. White’s knight attacks your back rook.",
    "teach": "Find a forcing move. Then count how many times each side can take on the same square.",
-   "explanation": "Knight to d4 checks and clears the e-file. Your front rook takes on e1. When White takes back from a1, your second rook comes all the way down from e8. You traded one rook for two.",
+   "explanation": "Your knight checks and clears the path for both rooks. Your front rook takes first. When White takes back, the second rook comes all the way down. You traded one rook for two.",
    "facts": [
     "The knight starts on e2, blocking the rook on e4.",
     "The rook on e8 guards the front rook once it lands on e1."
@@ -83,7 +83,7 @@
    ],
    "intro": "White to move. Plan all three moves.",
    "teach": "Which piece should move first, and which piece should you save for the final capture?",
-   "explanation": "Bishop takes c4 with check and clears the second rank for your rook. Use the rook to take on d2 first. After the pawn takes it, your queen takes last. You’ve won a bishop and a pawn.",
+   "explanation": "Your bishop takes a bishop with check and clears the way for your rook. Use the rook to take their rook. Once the pawn takes back, your queen can safely finish the exchange. You’ve won a bishop and a pawn.",
    "facts": [
     "The bishop on c4 checks along d5, e6 and f7.",
     "The pawn on c3 guards d2. Taking there with the queen first lets that pawn take your queen."

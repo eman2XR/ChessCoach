@@ -232,7 +232,7 @@
   "summary": "Two recaptures from your blitz games and one fresh puzzle. Can you spot a stronger move before you grab the piece?",
   "theme": "missed_tactic",
   "file": "lessons/2026-12-19-before-you-take.json",
-  "updated": "2026-12-19T11:45:05+00:00"
+  "updated": "2026-12-19T11:54:37+00:00"
  },
  {
   "id": "2026-12-19-see-the-reply",
@@ -241,7 +241,7 @@
   "summary": "Four positions, nine moves for you. Predict the reply before touching a piece.",
   "theme": "missed_tactic",
   "file": "lessons/2026-12-19-see-the-reply.json",
-  "updated": "2026-12-19T11:50:02+00:00"
+  "updated": "2026-12-19T11:54:38+00:00"
  },
  {
   "id": "2026-12-19-finish-the-combination",
@@ -250,6 +250,6 @@
   "summary": "Five mixed positions, thirteen moves for you. Decide when to take, when to trade and when to check first.",
   "theme": "missed_tactic",
   "file": "lessons/2026-12-19-finish-the-combination.json",
-  "updated": "2026-12-19T11:50:03+00:00"
+  "updated": "2026-12-19T11:54:39+00:00"
  }
 ]

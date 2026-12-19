@@ -80,6 +80,7 @@ and publish one lesson that targets the thing most worth fixing right now. The V
   a question names, and `daily.py questions` prints the facts each answer was given.
 - The coach in the app plays the other side, so in explanations write about the opponent's pieces as "your
   opponent's"; the app turns that into first person.
+- The player finds spoken coordinates hard to follow. Start with the piece, its job and a visual landmark. Prefer “your rook behind the pawn” or “the empty corner beside the king”. Keep coordinates in the solution and facts. In narration, use a square only to resolve ambiguity, one at a time, written as a single token like f6 so the board can highlight it. Apply this to hints, watch notes and recaps too.
 - Plain spoken English: say moves in words ("knight to f3"), one or two short sentences per explanation, no symbols.
 - Keep it short enough for five minutes: the concept in two sentences (about 45 words), each intro under 30 words
   and each explanation under 45. `daily.py check` estimates the length from the spoken words (2.3 words a second,

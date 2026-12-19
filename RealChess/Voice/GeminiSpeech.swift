@@ -307,9 +307,13 @@ final class PCMStreamPlayer {
         resumeFinished()
     }
 
-    func playedFraction(estimatedSeconds: Double) -> Double? {
+    var playbackSeconds: Double? {
         guard let format, let nodeTime = node.lastRenderTime, let playerTime = node.playerTime(forNodeTime: nodeTime) else { return nil }
-        let played = Double(playerTime.sampleTime) / format.sampleRate
+        return Double(playerTime.sampleTime) / format.sampleRate
+    }
+
+    func playedFraction(estimatedSeconds: Double) -> Double? {
+        guard let format, let played = playbackSeconds else { return nil }
         let received = Double(receivedFrames) / format.sampleRate
         let total = streamDone ? received : max(received, estimatedSeconds)
         return min(1, max(0, played / max(0.1, total)))

@@ -104,6 +104,9 @@ final class CoachSession {
     /// Shows a better move on the board: the move in engine notation and the position it is played from.
     @ObservationIgnored var onShowMove: ((String, String) async -> Void)?
 
+    @ObservationIgnored var onSpeechSquare: ((String?) -> Void)?
+    @ObservationIgnored private var speechID = 0
+
     /// Called with the squares the coach names while speaking in the live conversation.
     @ObservationIgnored var onSquaresMentioned: ((String) -> Void)? {
         didSet { conversation.onSquaresMentioned = onSquaresMentioned }
@@ -189,6 +192,8 @@ final class CoachSession {
     }
 
     func stopSpeaking() {
+        speechID &+= 1
+        onSpeechSquare?(nil)
         voice.stop()
         openAISpeech.stop()
         geminiSpeech.stop()
@@ -413,7 +418,35 @@ final class CoachSession {
         GeminiSpeech.record("SAY start (board at half-move \(currentPly?() ?? -1)): \(text)")
         defer { GeminiSpeech.record(String(format: "SAY end after %.1fs (board at half-move %d)", Date().timeIntervalSince(started), currentPly?() ?? -1)) }
         #endif
-        await speakNow(text)
+        guard !isStale, !Task.isCancelled, !listener.isListening else { return }
+        speechID &+= 1
+        let id = speechID
+        onSpeechSquare?(nil)
+        let line = SpokenBoardLine(text, pointAtPieces: settings.coachArrows && onSpeechSquare != nil)
+        guard !line.cues.isEmpty, settings.coachArrows else {
+            await speakNow(text)
+            return
+        }
+        // System speech reports character ranges. Streaming voices estimate progress
+        // from rendered audio, so keep the ring visible for a short phrase.
+        let tracker = Task { @MainActor [weak self] in
+            var previous: String?
+            while let self, self.speechID == id, !Task.isCancelled {
+                if let progress = self.spokenFraction {
+                    let square = line.square(at: progress)
+                    if square != previous {
+                        self.onSpeechSquare?(square)
+                        previous = square
+                    }
+                }
+                try? await Task.sleep(for: .milliseconds(45))
+            }
+        }
+        defer {
+            tracker.cancel()
+            if speechID == id { onSpeechSquare?(nil) }
+        }
+        await speakNow(line.speech)
     }
 
     private func speakNow(_ text: String) async {
@@ -503,5 +536,61 @@ final class CoachSession {
         case .templates:
             return []
         }
+    }
+}
+
+/// Keep the original transcript for review. Audio can point instead of reading
+/// a piece's address, but must still say destinations and explicit instructions.
+struct SpokenBoardLine {
+    struct Cue: Equatable {
+        let name: String
+        let offset: Int
+    }
+
+    let speech: String
+    let cues: [Cue]
+
+    init(_ text: String, pointAtPieces: Bool = false) {
+        var result = ""
+        var events: [Cue] = []
+        var cursor = text.startIndex
+        let ranks = ["one", "two", "three", "four", "five", "six", "seven", "eight"]
+        let pattern = /(?i)\b(?:(the|your|my|our|his|her|their|white['’]s|black['’]s) (king|queen|rook|bishop|knight|pawn) on )?([a-h])[\u{20}\-]?([1-8]|one|two|three|four|five|six|seven|eight)\b/
+        for match in text.matches(of: pattern) {
+            let (_, owner, piece, file, rank) = match.output
+            let number = Int(rank) ?? ranks.firstIndex(of: rank.lowercased()).map { $0 + 1 }
+            guard let number else { continue }
+            // "a five minute game" and "a 3 second pause" are not coordinates.
+            if file.lowercased() == "a", text[file.endIndex..<rank.startIndex] == " ", owner == nil {
+                let previous = text[..<file.startIndex].split(whereSeparator: { !$0.isLetter }).last?.lowercased()
+                if !["to", "from", "on", "at", "takes", "square", "play", "covers", "guards"].contains(previous ?? "") {
+                    continue
+                }
+            }
+            result += text[cursor..<match.range.lowerBound]
+            let address = file.lowercased() + String(number)
+            if pointAtPieces, let owner, let piece {
+                result += owner + " "
+                events.append(Cue(name: address, offset: result.utf16.count))
+                result += "highlighted " + piece
+            } else {
+                let addressStart = file.startIndex
+                result += text[match.range.lowerBound..<addressStart]
+                events.append(Cue(name: address, offset: result.utf16.count))
+                result += text[addressStart..<match.range.upperBound]
+            }
+            cursor = match.range.upperBound
+        }
+        result += text[cursor...]
+        speech = result
+        cues = events
+    }
+
+    func square(at fraction: Double) -> String? {
+        let length = Double(max(1, speech.utf16.count))
+        let position = fraction * length
+        guard let cue = cues.last(where: { Double($0.offset) <= position + 2 }),
+              position - Double(cue.offset) <= 40 else { return nil }
+        return cue.name
     }
 }

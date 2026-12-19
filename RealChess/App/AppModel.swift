@@ -301,6 +301,10 @@ final class AppModel {
             guard let self else { return "" }
             return self.boardText(self.game.fen)
         }
+        coach.onSpeechSquare = { [weak self] name in
+            self?.pointDuringSpeech(name)
+        }
+        coach.liveAsk.onSpeechSquare = coach.onSpeechSquare
         coach.onSquaresMentioned = { [weak self] text in
             self?.highlightSpoken(text)
         }
@@ -515,9 +519,16 @@ final class AppModel {
         refreshEvaluation()
     }
 
+    private func pointDuringSpeech(_ name: String?) {
+        let square = name.flatMap { Squares.parse($0[...]) }
+        boardScene.pointDuringSpeech(at: settings.coachArrows ? square : nil)
+    }
+
     /// Draws what the coach is saying: an arrow for each move it names ("knight to g5"), green for the player's
-    /// moves and red for the opponent's, and a ring around each square it names on its own.
+    /// moves and red for the opponent's, and a ring on the current spoken square.
     private func highlightSpoken(_ text: String) {
+        // In puzzles and demos only identify the spoken square. Never infer an answer.
+        pointDuringSpeech(SpokenBoardLine(text).cues.last?.name)
         guard !watching, settings.coachArrows, !isPreviewing, !isSolvingPuzzle else { return }
         boardScene.clearGuidance()
         shownGuidance = nil
@@ -538,22 +549,7 @@ final class AppModel {
                 break
             }
         }
-        let arrowSquares = Set(arrows.flatMap { [$0.from, $0.to] })
-        let placement = game.placement
-        var seen = Set<Int>()
-        // Rings only mark pieces the coach talks about, and only when it isn't already pointing with an arrow; a
-        // bare square name is often part of a move that couldn't be drawn, and a ring there would look random.
-        let named = arrows.isEmpty ? text.lowercased().matches(of: /\b([a-h][1-8])\b/).compactMap { Squares.parse($0.output.1) }
-            .filter { !arrowSquares.contains($0) && placement[$0] != nil && seen.insert($0).inserted } : []
-        let marks = named.suffix(3).map { square -> GuidanceMark in
-            let role: HighlightRole = switch placement[square]?.side {
-            case game.playerSide?: .yours
-            case nil: .idea
-            default: .target
-            }
-            return GuidanceMark(square: square, role: role)
-        }
-        boardScene.showGuidance(CoachGuidance(marks: Array(marks), arrow: nil, moreArrows: Array(arrows.suffix(2))))
+        boardScene.showGuidance(CoachGuidance(marks: [], arrow: nil, moreArrows: Array(arrows.suffix(2))))
     }
 
     /// Glows red under a king in check.
@@ -3221,7 +3217,7 @@ final class AppModel {
     in one to three short spoken sentences, from your notes on the game, the board facts and Stockfish's lines you \
     are given. Work out on the board what a line shows before you describe it, and never claim anything the board \
     and lines don't support. When facts were worked out for the question, answer from them: say what happens in the \
-    line, naming the pieces and squares, and how it compares with the best move when that helps. Questions are \
+    line, describing the pieces by their jobs, and how it compares with the best move when that helps. Questions are \
     often about the student's last move or the move from their game, and those facts say so. Never call a piece \
     defended or undefended, or a move good or bad, against what the facts say. If the facts and lines don't settle \
     the question, say what they do show and that you aren't sure of the rest. The notes name owners as "the coach" and "the student" only so you know whose piece is \
@@ -4053,7 +4049,7 @@ final class AppModel {
                 learningNotation: settings.teachNotation, style: settings.coachStyle,
                 memory: notebookStore.notebook.summary(records: library.records, focus: focusAreas)
                     + "\n" + coach.levelGuidance
-            ),
+            ) + "\n" + CoachMoveChoice.squareRule,
             tools: Self.conversationTools
         )
     }

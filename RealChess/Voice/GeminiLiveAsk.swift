@@ -8,6 +8,7 @@ import OSLog
 @MainActor
 @Observable
 final class GeminiLiveAsk {
+    @ObservationIgnored var onSpeechSquare: ((String?) -> Void)?
     private(set) var isListening = false
     private(set) var isSpeaking = false
     /// True after the question is over and before the answer starts, while Gemini works it out.
@@ -79,6 +80,7 @@ final class GeminiLiveAsk {
 
     func stop() {
         generation += 1
+        onSpeechSquare?(nil)
         stopMicrophone()
         restoreAudio()
         socket?.cancel(with: .normalClosure, reason: nil)
@@ -120,6 +122,24 @@ final class GeminiLiveAsk {
             ],
         ])
         var answer = ""
+        var cueCount = 0
+        var audioBytes = 0
+        var pending: [(time: Double, name: String)] = []
+        let tracker = Task { @MainActor [weak self] in
+            while let self, mine == self.generation, !Task.isCancelled {
+                if let cue = pending.first, let time = self.player.playbackSeconds, time >= cue.time {
+                    pending.removeFirst()
+                    self.onSpeechSquare?(cue.name)
+                    try? await Task.sleep(for: .milliseconds(300))
+                } else {
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+            }
+        }
+        defer {
+            tracker.cancel()
+            if mine == generation { onSpeechSquare?(nil) }
+        }
         answerSoFar = ""
         var heardAudio = false
         let started = Date.now
@@ -197,6 +217,12 @@ final class GeminiLiveAsk {
             if let said = (content["outputTranscription"] as? [String: Any])?["text"] as? String {
                 answer += said
                 answerSoFar = answer
+                let cues = SpokenBoardLine(answer).cues
+                // Anchor mentions to the queued 24 kHz mono PCM, not network time.
+                for cue in cues.dropFirst(cueCount) {
+                    pending.append((max(0, Double(audioBytes) / 48_000 - 0.25), cue.name))
+                }
+                cueCount = cues.count
             }
             let parts = (content["modelTurn"] as? [String: Any])?["parts"] as? [[String: Any]] ?? []
             for part in parts {
@@ -213,6 +239,7 @@ final class GeminiLiveAsk {
                     GeminiSpeech.record("ask answer started \(String(format: "%.1f", Date.now.timeIntervalSince(started)))s in, \(wait)s after the question ended")
                 }
                 try player.enqueue(pcm16: audio, sampleRate: 24_000)
+                audioBytes += audio.count
             }
             if content["turnComplete"] as? Bool == true, heardAudio { break }
         }

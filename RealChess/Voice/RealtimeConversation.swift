@@ -57,9 +57,7 @@ final class RealtimeConversation {
     /// Called with what the coach has said so far in the reply being spoken, in step with the audio, whenever it
     /// names a new square; called with an empty string when the reply starts and some time after it ends.
     @ObservationIgnored var onSquaresMentioned: ((String) -> Void)?
-    @ObservationIgnored private var mentionedSquares: [Int] = []
-    /// Squares already lit for the reply being spoken.
-    @ObservationIgnored private var litSquares: [Int] = []
+    @ObservationIgnored private var mentionCount = 0
     /// When this reply's audio started playing, to light squares as the voice reaches them.
     @ObservationIgnored private var replyAudioStart: Date?
     @ObservationIgnored private var replyNumber = 0
@@ -161,6 +159,8 @@ final class RealtimeConversation {
     }
 
     func stop() {
+        replyNumber += 1
+        if mentionCount > 0 { onSquaresMentioned?("") }
         receiver?.cancel()
         receiver = nil
         socket?.cancel(with: .goingAway, reason: nil)
@@ -182,6 +182,8 @@ final class RealtimeConversation {
 
     /// Stops the coach mid-sentence.
     func interrupt() {
+        replyNumber += 1
+        if mentionCount > 0 { onSquaresMentioned?("") }
         audio.flushPlayback()
         if responseActive { Task { try? await send(["type": "response.cancel"]) } }
         if state == .speaking { state = .listening }
@@ -317,7 +319,6 @@ final class RealtimeConversation {
             Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .seconds(2.5))
                 guard let self, self.replyNumber == reply, !self.isBusy else { return }
-                self.litSquares = []
                 self.onSquaresMentioned?("")
             }
         }
@@ -501,8 +502,7 @@ final class RealtimeConversation {
             replyStalled = false
             replySaid = nil
             replyAudioBytes = 0
-            mentionedSquares = []
-            litSquares = []
+            mentionCount = 0
             replyAudioStart = nil
             replyNumber += 1
             onSquaresMentioned?("")
@@ -609,10 +609,9 @@ final class RealtimeConversation {
 
     /// Finds square names such as "f3" in what the coach has said so far and reports new ones.
     private func noteSquares(in text: String) {
-        let found = text.matches(of: /\b([a-h][1-8])\b/).compactMap { Squares.parse($0.output.1) }
-        let new = found.filter { !mentionedSquares.contains($0) }
-        guard !new.isEmpty else { return }
-        mentionedSquares += new
+        let cues = SpokenBoardLine(text).cues
+        guard cues.count > mentionCount else { return }
+        mentionCount = cues.count
         // The words arrive ahead of the audio; light each square when playback reaches the audio received with it.
         let position = Double(replyAudioBytes) / 48_000
         let fireAt = (replyAudioStart ?? Date()).addingTimeInterval(max(0, position - 0.2))
@@ -622,7 +621,6 @@ final class RealtimeConversation {
             let delay = fireAt.timeIntervalSinceNow
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard let self, self.replyNumber == reply else { return }
-            self.litSquares += new
             self.onSquaresMentioned?(spoken)
         }
     }
