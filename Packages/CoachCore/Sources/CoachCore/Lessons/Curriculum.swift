@@ -7,6 +7,7 @@ public enum Curriculum {
     /// A separate tutorial track. Practice answers are alternatives, never an implicit replay.
     public struct Walkthrough: Codable, Hashable, Sendable {
         public var teach: String?
+        public var recap: String?
         public var gameLine: [String]?
         public var gameNotes: [String]?
         public var show: [String]?

@@ -289,7 +289,7 @@ final class AppModel {
         Task { [engine] in _ = await engine.start() }
     }
 
-    var canPlayerMove: Bool { !isBusy && !isReplaying && !isPreviewing && welcomeStep == nil && !resigned && game.isPlayerTurn }
+    var canPlayerMove: Bool { !watching && !isBusy && !isReplaying && !isPreviewing && welcomeStep == nil && !resigned && game.isPlayerTurn }
 
     @ObservationIgnored private var startingGame = false
 
@@ -303,7 +303,7 @@ final class AppModel {
     var canReplay: Bool { !isBusy && !isReplaying && !isPreviewing && !game.moves.isEmpty }
 
     /// Whether a better move can be shown now; during the player's turn or while the coach explains a move.
-    var canShowMoves: Bool { !isReplaying && !isPreviewing }
+    var canShowMoves: Bool { !watching && !isReplaying && !isPreviewing }
 
     /// The last move in words and in notation, so the player can connect the two.
     var lastMoveDescription: String? {
@@ -441,7 +441,9 @@ final class AppModel {
     }
 
     func boardDidDisappear() {
+        stopWatching()
         boardOpen = false
+        boardReady = false
         coach.conversation.stop()
         coach.stopSpeaking()
     }
@@ -460,7 +462,7 @@ final class AppModel {
     /// Draws what the coach is saying: an arrow for each move it names ("knight to g5"), green for the player's
     /// moves and red for the opponent's, and a ring around each square it names on its own.
     private func highlightSpoken(_ text: String) {
-        guard settings.coachArrows, !isPreviewing, !isSolvingPuzzle else { return }
+        guard !watching, settings.coachArrows, !isPreviewing, !isSolvingPuzzle else { return }
         boardScene.clearGuidance()
         shownGuidance = nil
         guard !text.isEmpty else { return }
@@ -1424,6 +1426,7 @@ final class AppModel {
 
     /// Carries out something the student asked the voice to do. Returns what happened, for the voice to confirm.
     private func appAction(_ action: String) -> [String: Any] {
+        if watching { return ["message": "Stop the demonstration before changing the board."] }
         gameLog.append("Voice asked for \(action)")
         // Each action runs once the voice has had a moment to confirm it.
         func later(_ work: @escaping @MainActor () async -> Void) {
@@ -1721,7 +1724,126 @@ final class AppModel {
         await nextLesson()
     }
 
-    func startLesson(_ lesson: Lesson) async {
+
+    // The game stays on the exercise FEN. Only the scene follows the demonstration.
+    private(set) var watching = false
+    private(set) var watchLabel = ""
+    private(set) var watchCaption = ""
+    var watchPaused = false
+    @ObservationIgnored private var watchID = UUID()
+
+    func stopWatching() {
+        guard watching else { return }
+        watchID = UUID()
+        watching = false
+        watchPaused = false
+        watchLabel = ""
+        watchCaption = ""
+        coach.newContext()
+        boardScene.reset(to: game.placement)
+        refreshBoardDecorations()
+    }
+
+    private func watchReady(_ id: UUID) async -> Bool {
+        while watchID == id && watchPaused && !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(120))
+        }
+        return watchID == id && watching && !Task.isCancelled
+    }
+
+    private func narrate(_ text: String, id: UUID) async -> Bool {
+        guard await watchReady(id) else { return false }
+        watchCaption = text
+        await coach.say(text, source: "Lesson")
+        try? await Task.sleep(for: .milliseconds(650))
+        return await watchReady(id)
+    }
+
+    private func demonstrate(_ moves: [String], notes: [String], from fen: String,
+                             label: String, id: UUID) async -> Bool {
+        let scratch = GameSession()
+        guard scratch.start(from: fen, playerSide: game.playerSide),
+              moves.count <= 32, moves.allSatisfy({ scratch.play(uci: $0) != nil }) else {
+            return await narrate("This line could not be replayed. Let's return to the position.", id: id)
+        }
+        guard await watchReady(id) else { return false }
+        boardScene.reset(to: game.placement)
+        watchLabel = label
+        try? await Task.sleep(for: .milliseconds(600))
+        for (i, move) in scratch.moves.enumerated() {
+            guard await watchReady(id) else { return false }
+            let step = "\(label) · \(i + 1)/\(moves.count)"
+            watchLabel = step
+            watchCaption = SpokenNotation.speak(san: move.san)
+            await boardScene.apply(move, settling: false, placement: GameSession.placement(of: move.fenAfter))
+            guard watchID == id else { return false }
+            boardScene.showLastMove(move)
+            let note = notes.indices.contains(i) ? notes[i] : ""
+            let spoken = note.isEmpty ? SpokenNotation.speak(san: move.san) : note
+            guard await narrate(spoken, id: id) else { return false }
+        }
+        return true
+    }
+
+    func watchLesson(_ lesson: Lesson) async {
+        guard lesson.category == "daily", !lesson.examples.isEmpty, drag == nil,
+              !isPreviewing, !isReplaying, !isBusy else { return }
+        stopWatching()
+        await startLesson(lesson, silent: true)
+        guard activeLesson?.id == lesson.id, activeLesson?.exampleIndex == lesson.exampleIndex else { return }
+        let id = UUID()
+        watchID = id
+        watching = true
+        watchLabel = "Watch"
+        defer { if watchID == id { stopWatching() } }
+        // The window may still be loading its RealityKit assets on first launch.
+        for _ in 0..<200 {
+            if boardOpen && boardReady { break }
+            guard await watchReady(id) else { return }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        guard boardOpen && boardReady else { return }
+        await CoachSession.$context.withValue(coach.epoch) {
+            for i in lesson.exampleIndex..<lesson.examples.count {
+                guard await watchReady(id) else { return }
+                let chapter = lesson.example(i)
+                let example = lesson.examples[i]
+                guard let answer = example.solutionUCIs.first,
+                      game.start(from: example.fen, playerSide: chapter.playerSide) else { return }
+                activeLesson = chapter
+                Self.saveResumePoint(chapter)
+                boardScene.orient(for: chapter.playerSide)
+                boardScene.reset(to: game.placement)
+                refreshBoardDecorations()
+                watchLabel = "Watch"
+                lessonMatesLeft = chapter.mateIn ?? 0
+                if coach.conversationOn {
+                    coach.conversation.addContext("[Game] Narrating a demonstration. Read each supplied line as written. Do not ask for a move.", replacing: "notes")
+                }
+                let track = example.walkthrough
+                let opening = track?.teach ?? example.intro ?? lesson.title
+                guard await narrate(opening, id: id) else { return }
+                let lines = track?.lines(answer: answer)
+                if let actual = lines?.game, !actual.isEmpty {
+                    guard await demonstrate(actual, notes: track?.gameNotes ?? [], from: example.fen,
+                                            label: "Game", id: id) else { return }
+                    if let mistake = track?.mistake { guard await narrate(mistake, id: id) else { return } }
+                    boardScene.reset(to: game.placement)
+                    watchLabel = "Rewind"
+                    guard await narrate("Back to the same position. Here's another way.", id: id) else { return }
+                }
+                guard await demonstrate(lines?.better ?? [answer], notes: track?.showNotes ?? [],
+                                        from: example.fen, label: "Coach", id: id),
+                      await narrate(track?.recap ?? example.explanation, id: id) else { return }
+            }
+            guard watchID == id else { return }
+            finishLesson(lesson)
+            lessonPhase = .revealed
+        }
+    }
+
+    func startLesson(_ lesson: Lesson, silent: Bool = false) async {
+        stopWatching()
         let lesson = await withoutStillWinningMoments(lesson)
         // A resigned game is over once a lesson starts, so its pieces can be moved again.
         resigned = false
@@ -1800,6 +1922,7 @@ final class AppModel {
                 coach.conversation.addContext("[Game] Your notes: this is a lesson puzzle, not a game in progress, and these notes replace any earlier ones. The student is finding the move. When they ask for help, call app_action with hint: the app's hints come from the answer. Talk only about pieces and squares in the board facts above; nothing from earlier positions applies.", replacing: "notes")
             }
             isBusy = false
+            if silent { return }
             if lesson.kind == .drill {
                 await speakShowingPlayedMove(lesson.intro, lesson: lesson)
             } else {
@@ -2338,6 +2461,7 @@ final class AppModel {
 
     /// Shows and says the solution of the current drill.
     func revealLessonAnswer() async {
+        guard !watching else { return }
         lessonHelped = true
         await CoachSession.$context.withValue(coach.epoch) {
             guard let lesson = activeLesson, let answer = currentLessonAnswer else { return }
@@ -2450,6 +2574,7 @@ final class AppModel {
     }
 
     private func endLessonState() {
+        stopWatching()
         Self.clearResumePoint()
         activeLesson = nil
         lessonPhase = .none
@@ -2493,6 +2618,7 @@ final class AppModel {
     /// Starts listening for a question to Claude, or with only a Gemini key, opens a Gemini Live session that hears
     /// the question and answers out loud.
     func startQuestion() async {
+        stopWatching()
         coach.stopSpeaking()
         if ClaudeClient.saved(endpoint: settings.claudeEndpoint, model: settings.claudeModel) == nil,
            let key = KeychainStore.read(KeychainStore.geminiAccount)?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty {
@@ -3514,6 +3640,7 @@ final class AppModel {
     // MARK: Coach requests
 
     func requestHint() async {
+        guard !watching else { return }
         noteHelp()
         await CoachSession.$context.withValue(coach.epoch) {
             guard canPlayerMove else { return }

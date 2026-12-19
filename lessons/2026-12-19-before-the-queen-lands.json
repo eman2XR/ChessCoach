@@ -24,7 +24,27 @@
     "f8f6"
    ],
    "intro": "Same game, three moves later. The bishop on c2 backs up the queen on d3 all the way to h7. Your bishop and rook can both take the pawn on f6. Use the rook so your king can step onto f8.",
-   "explanation": "After rook takes f6, queen to h7 is check and your king can go to f8. In the game you used the bishop, leaving your own rook on the only escape square. You were worse either way, but the rook kept you playing."
+   "explanation": "After rook takes f6, queen to h7 is check and your king can go to f8. In the game you used the bishop, leaving your own rook on the only escape square. You were worse either way, but the rook kept you playing.",
+   "teach": "Three moves later, either your bishop or your rook can take on f6. Keep your eye on the square each piece leaves behind.",
+   "gameLine": [
+    "e7f6",
+    "d3h7"
+   ],
+   "gameNotes": [
+    "Your bishop takes on f6. The rook still occupies f8.",
+    "Queen to h7 is mate. The bishop on c2 protects the queen."
+   ],
+   "show": [
+    "f8f6",
+    "d3h7",
+    "g8f8"
+   ],
+   "showNotes": [
+    "Take with the rook instead. Now f8 is empty.",
+    "Queen to h7 still gives check.",
+    "King to f8. You're still worse, but you've escaped the mate."
+   ],
+   "recap": "When two pieces can capture, compare the squares they leave behind."
   },
   {
    "fen": "6k1/p1p3p1/4p2p/2b5/5P2/2B3PP/PP4QK/3q4 w - - 0 33",
@@ -33,7 +53,27 @@
     "g2h1"
    ],
    "intro": "You're White against guy1301. Follow the bishop from c5 to g1. Your queen on g2 keeps the black queen out of g1 by threatening to take it there. Slide your queen to h1 so it still guards g1.",
-   "explanation": "Queen to d2 attacked the black queen but let it deliver mate on g1. From h1 you can take on g1, and if the black queen takes yours on h1 instead, your king takes back."
+   "explanation": "Queen to d2 attacked the black queen but let it deliver mate on g1. From h1 you can take on g1, and if the black queen takes yours on h1 instead, your king takes back.",
+   "teach": "You're White against guy1301. Trace the black bishop from c5 to g1. Your queen on g2 has a defensive job.",
+   "gameLine": [
+    "g2d2",
+    "d1g1"
+   ],
+   "gameNotes": [
+    "Queen to d2 attacks the black queen, but leaves g1 undefended.",
+    "Queen to g1 is mate. The bishop covers the queen."
+   ],
+   "show": [
+    "g2h1",
+    "d1h1",
+    "h2h1"
+   ],
+   "showNotes": [
+    "Queen to h1 keeps g1 covered.",
+    "Suppose Black takes your queen with check.",
+    "Your king takes back. Both queens are gone."
+   ],
+   "recap": "Before chasing a queen, check whether it can escape with check."
   },
   {
    "fen": "r4rk1/pp1bqppp/3bp3/3pP2Q/8/PP1BP3/1B1N1PPP/R4RK1 b - - 0 14",
@@ -42,7 +82,51 @@
     "g7g6"
    ],
    "intro": "Back to Black against kagan_35. Your bishop on d6 is under attack. Before saving it, trace the other bishop from d3 to h7. Push your pawn to g6 to cut that diagonal and attack the queen on h5.",
-   "explanation": "Moving your bishop to c5 allowed queen takes h7 mate. Pawn to g6 costs you the bishop after the pawn on e5 takes it, but keeps the game going. In your next game, name the mating square before you decide which piece to save."
+   "explanation": "Moving your bishop to c5 allowed queen takes h7 mate. Pawn to g6 costs you the bishop after the pawn on e5 takes it, but keeps the game going. In your next game, name the mating square before you decide which piece to save.",
+   "teach": "Against kagan 35 your bishop is under attack. Look past it to the white bishop on d3 and the white queen on h5.",
+   "gameLine": [
+    "d6c5",
+    "h5h7"
+   ],
+   "gameNotes": [
+    "Bishop to c5 saves the bishop for a moment.",
+    "Queen takes h7. The bishop on d3 guards h7, so that's mate."
+   ],
+   "show": [
+    "g7g6",
+    "e5d6",
+    "e7d6"
+   ],
+   "showNotes": [
+    "Push to g6. That pawn cuts the diagonal and attacks the queen.",
+    "White can take your bishop on d6.",
+    "Your queen takes back on d6. You lost a piece, but stopped the mate."
+   ],
+   "recap": "In your next game, name the mating square first. Can you chase the queen, open an escape square, or block the bishop?"
   }
- ]
+ ],
+ "teach": "Against Halz9000, look at the two white pieces on b3 and d3. A pawn fork can win time to defend your king.",
+ "gameLine": [
+  "h7h6",
+  "c1h6",
+  "g7h6",
+  "b3c2"
+ ],
+ "gameNotes": [
+  "You played h6. Watch what happens to the pawns around your king.",
+  "The bishop takes on h6.",
+  "Your g-pawn takes back, leaving g7 empty.",
+  "Bishop to c2. Now the queen and bishop both point toward h7."
+ ],
+ "show": [
+  "c5c4",
+  "d3e2",
+  "c4b3"
+ ],
+ "showNotes": [
+  "Push to c4. Your pawn attacks both the queen and the bishop.",
+  "Suppose the queen retreats to e2.",
+  "Take the bishop on b3. Even if the a-pawn recaptures, you've won a piece for a pawn."
+ ],
+ "recap": "When a queen approaches your king, look for a move that drives her away with a second threat."
 }

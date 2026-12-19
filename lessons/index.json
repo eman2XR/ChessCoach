@@ -222,6 +222,7 @@
   "title": "One move before mate",
   "summary": "Three of your last twelve blitz games ended with a queen protected by a bishop. Play the defence, starting with a pawn fork you had against Halz9000.",
   "theme": "allowed_mate",
-  "file": "lessons/2026-12-19-before-the-queen-lands.json"
+  "file": "lessons/2026-12-19-before-the-queen-lands.json",
+  "updated": "2026-12-19T05:20:00+00:00"
  }
 ]

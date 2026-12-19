@@ -273,7 +273,13 @@ private struct DailyLessonSection: View {
                     Label("Done", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(.green)
                 }
                 Spacer()
-                Button("Start", systemImage: "play.fill") {
+                Button("Watch", systemImage: "play.rectangle") {
+                    openBoard()
+                    Task { await model.watchLesson(lesson) }
+                }
+                .buttonStyle(.bordered)
+                .disabled(model.isBusy || model.isPreviewing || model.isReplaying)
+                Button("Practice", systemImage: "hand.tap") {
                     openBoard()
                     Task { await model.startLesson(lesson) }
                 }

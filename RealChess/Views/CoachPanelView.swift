@@ -431,6 +431,8 @@ struct CoachPanelView: View {
     private var statusPill: some View {
         let status: (String, String?)? = if hearing {
             ("Hearing you", "ear")
+        } else if model.watching {
+            ("Watching", "play.rectangle")
         } else if model.coach.conversationOn {
             (conversationLabel, conversationSymbol)
         } else if model.coach.isThinking {
@@ -536,7 +538,7 @@ struct CoachPanelView: View {
             }
             // On a phone the caption already carries the coach's words, so the card keeps to its title and buttons.
             if !isCompactPart {
-                Text(lesson.intro)
+                Text(model.watching ? model.watchCaption : lesson.intro)
                     .font(Theme.serif(.callout))
                     .foregroundStyle(Theme.inkSoft)
                     .lineLimit(3)
@@ -554,6 +556,26 @@ struct CoachPanelView: View {
     /// The buttons that move through a lesson. On a phone they are short pills on one line.
     private func lessonButtons(_ lesson: Lesson, compact: Bool) -> some View {
         HStack(spacing: compact ? 6 : 8) {
+            if model.watching {
+                Button(model.watchPaused ? "Resume" : "Pause", systemImage: model.watchPaused ? "play.fill" : "pause.fill") {
+                    model.watchPaused.toggle()
+                }
+                .labelStyle(.iconOnly)
+                Button("Replay position", systemImage: "arrow.counterclockwise") {
+                    Task { await model.watchLesson(lesson) }
+                }
+                .labelStyle(.iconOnly)
+                Button("Practice", systemImage: "hand.tap") {
+                    Task { await model.startLesson(lesson) }
+                }
+            } else {
+            if lesson.category == "daily", !lesson.examples.isEmpty {
+                Button("Watch", systemImage: "play.rectangle") {
+                    Task { await model.watchLesson(lesson) }
+                }
+                .labelStyle(.iconOnly)
+                .disabled(model.isBusy || model.isPreviewing || model.isReplaying)
+            }
             switch model.lessonPhase {
             case .solving:
                 Button(compact ? "Answer" : "Show answer", systemImage: "eye") { Task { await model.revealLessonAnswer() } }
@@ -562,6 +584,7 @@ struct CoachPanelView: View {
                 Button("Play on", systemImage: "play") { Task { await model.playOnFromLesson() } }
             case .following, .none:
                 EmptyView()
+            }
             }
             Button(compact ? "End" : "End lesson", systemImage: "xmark") { Task { await model.endLesson() } }
         }
@@ -604,7 +627,8 @@ struct CoachPanelView: View {
     }
 
     private var lessonPhaseLabel: String {
-        switch model.lessonPhase {
+        if model.watching { return model.watchPaused ? "Paused" : model.watchLabel }
+        return switch model.lessonPhase {
         case .following: "Your game"
         case .solving: "Your turn"
         case .solved: "Solved"
@@ -651,7 +675,7 @@ struct CoachPanelView: View {
                 if let heard = studentWords {
                     studentBubble(heard)
                 } else {
-                    let latest = model.coach.lines.last(where: { $0.source != "You" })?.text ?? "Pick up one of your pieces to begin."
+                    let latest = model.watching ? model.watchCaption : model.coach.lines.last(where: { $0.source != "You" })?.text ?? "Pick up one of your pieces to begin."
                     ViewThatFits(in: .vertical) {
                         Text(latest)
                             .font(Self.compactBubbleFont)
