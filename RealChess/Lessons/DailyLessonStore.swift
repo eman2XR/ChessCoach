@@ -34,6 +34,13 @@ final class DailyLessonStore {
     private(set) var state: State = .idle
     private let logger = Logger(subsystem: "com.emanuelapple.RealChess", category: "DailyLessons")
 
+    @ObservationIgnored var completedIDs: () -> Set<String> = { [] }
+
+    // Publication order also distinguishes multiple lessons on the same day.
+    static func retained(_ published: [Entry], completed: Set<String>) -> [Entry] {
+        published.filter { $0.id == published.last?.id || !completed.contains($0.id) }
+    }
+
     var hasToken: Bool { KeychainStore.read(Self.tokenAccount) != nil }
 
     /// Newest first, with their lessons.
@@ -63,7 +70,8 @@ final class DailyLessonStore {
         guard state != .loading else { return }
         state = .loading
         do {
-            let index = try JSONDecoder().decode([Entry].self, from: try await Self.download("lessons/index.json", token: token))
+            let published = try JSONDecoder().decode([Entry].self, from: try await Self.download("lessons/index.json", token: token))
+            let index = Self.retained(published, completed: completedIDs())
             let previous = entries
             for entry in index where lessons[entry.id] == nil ||
                 previous.first(where: { $0.id == entry.id })?.updated != entry.updated {
@@ -73,12 +81,21 @@ final class DailyLessonStore {
                     try data.write(to: cacheURL(for: entry.id), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
                 }
             }
+            // Commit the new list before discarding any offline copies.
+            guard index.allSatisfy({ lessons[$0.id] != nil }) else { throw URLError(.cannotDecodeContentData) }
+            try JSONEncoder().encode(index).write(to: cacheURL(for: "index"),
+                                                  options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             entries = index
-            if let data = try? JSONEncoder().encode(index) {
-                try? data.write(to: cacheURL(for: "index"), options: .completeFileProtectionUntilFirstUserAuthentication)
+            let keep = Set(index.map(\.id))
+            lessons = lessons.filter { keep.contains($0.key) }
+            let cached = (try? FileManager.default.contentsOfDirectory(at: cacheDirectory, includingPropertiesForKeys: nil)) ?? []
+            for file in cached where file.pathExtension == "json" && file.lastPathComponent != "index.json" {
+                if !keep.contains(file.deletingPathExtension().lastPathComponent) {
+                    try? FileManager.default.removeItem(at: file)
+                }
             }
             state = .idle
-            logger.info("Daily lessons: \(index.count) published, \(self.lessons.count) on the device")
+            logger.info("Daily lessons: \(published.count) published, \(self.lessons.count) on the device")
         } catch {
             state = .failed(error.localizedDescription)
             logger.error("Daily lessons could not be downloaded: \(error.localizedDescription, privacy: .public)")

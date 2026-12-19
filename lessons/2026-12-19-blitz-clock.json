@@ -1,0 +1,83 @@
+{
+ "id": "2026-12-19-blitz-clock",
+ "date": "2026-12-19",
+ "title": "Five-minute blitz · When to spend ten seconds",
+ "theme": "missed_tactic",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "summary": "Four decisions from your games. Compare two captures, punish a rushed rook move and finish under time pressure.",
+ "concept": "You played one of these moves in under a second. In five-minute blitz, give yourself two seconds to scan for checks on both sides. If you see a forcing reply, spend ten seconds working it out.",
+ "goal": "Count from the end of each prompt. Try to predict my reply before you move.",
+ "firstIntro": "Black against afd13. You took the central pawn with your rook in about two seconds.",
+ "fen": "r1br2k1/ppq3pN/2n2p2/4p3/3P3R/3Q4/PP4PP/RN4K1 b - - 3 18",
+ "played": "Rxd4",
+ "gameLine": [
+  "d8d4",
+  "d3b3"
+ ],
+ "mistake": "Taking with the rook let the queen check from the side.",
+ "teach": "Take ten seconds. Two pieces can take that pawn. Which one also guards the square where the queen wants to check?",
+ "solution": [
+  "c6d4"
+ ],
+ "explanation": "The knight takes and guards b3. Now the same queen check would lose the queen. When two captures look equally good, compare what each piece will defend after it lands.",
+ "facts": [
+  "The knight on d4 attacks b3.",
+  "After rook takes d4, queen to b3 checks along the diagonal to g8."
+ ],
+ "examples": [
+  {
+   "fen": "8/2r1b2R/p3k3/4p1p1/P1p1P3/1pP1K1P1/1P2N1PP/8 b - - 7 36",
+   "intro": "You moved your rook to h7 in four seconds against laborde31. Switch sides and play Black.",
+   "teach": "Take five seconds. Find a check that puts a second piece in danger. After the king moves, collect your reward.",
+   "solution": [
+    "e7c5",
+    "e3d2",
+    "c7h7"
+   ],
+   "explanation": "The bishop checks and gets out of your rook’s way. With the king busy, the rook takes its opposite number. Before a quick rook move, look for a check that opens a line.",
+   "facts": [
+    "The bishop starts between the two rooks.",
+    "After bishop to c5 and king to d2, the rook on c7 can take on h7."
+   ]
+  },
+  {
+   "fen": "rn1qkbnr/pp2pppp/2p5/8/2B3b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 6",
+   "played": "h3",
+   "intro": "White against mickealm. You pushed the pawn beside your king in under a second.",
+   "gameLine": [
+    "h2h3"
+   ],
+   "mistake": "That pawn move chased a bishop but missed a chance to pull the king out.",
+   "teach": "Spend ten seconds here. Can you give two checks in a row? Before the first one, work out how you’ll get your piece back.",
+   "solution": [
+    "c4f7",
+    "e8f7",
+    "f3g5",
+    "f7e8",
+    "d1g4"
+   ],
+   "explanation": "The bishop draws the king out. The knight checks and clears the path for your queen to take the bishop. You’re a pawn up and Black can’t castle.",
+   "facts": [
+    "The knight starts between your queen and the bishop on g4.",
+    "The king has moved, so returning home does not restore castling rights."
+   ]
+  },
+  {
+   "fen": "q5k1/P7/6p1/7p/3Q3P/6PK/5P2/8 b - - 12 53",
+   "played": "Kf7",
+   "intro": "Black against leondemchuk. Imagine you have five seconds left. You moved your king in the game.",
+   "teach": "Three seconds. Look at both kings. Play the move that ends the game.",
+   "solution": [
+    "a8h1"
+   ],
+   "mateIn": 1,
+   "explanation": "Your queen crosses the board to h1. The white pawns trap their king. That’s mate. In your next blitz game, save those longer thinks for moments where you spot a forcing reply.",
+   "facts": [
+    "White cannot block the check on h2.",
+    "The white pawns on g3 and h4 take away escape squares."
+   ]
+  }
+ ]
+}

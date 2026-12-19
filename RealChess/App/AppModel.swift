@@ -290,6 +290,7 @@ final class AppModel {
 
     init() {
         coach = CoachSession(settings: settings)
+        dailyLessons.completedIDs = { [weak self] in Set(self?.library.completedLessonIDs ?? []) }
         PieceComponent.registerComponent()
         coach.onGuidanceChange = { [weak self] guidance in
             self?.showGuidance(guidance)
@@ -451,6 +452,7 @@ final class AppModel {
         } else if UserDefaults.standard.string(forKey: "RealChessDemoTrainer") != nil {
             applyDemoSetupIfRequested()
         } else if !Self.isDemoLaunch, let resume = Self.savedResumePoint(),
+                  (resume.lesson.category != "daily" || dailyLessons.lessons[resume.lesson.id] != nil),
                   !library.completedLessonIDs.contains(resume.lesson.id), !hasNewDailyLesson(since: resume) {
             // A lesson left part way through opens again at the position it was on, instead of a new activity.
             notebookStore.update { $0.lastOpened = .now }
@@ -1471,7 +1473,7 @@ final class AppModel {
         let notebook = notebookStore.notebook
         let day = Calendar.current.startOfDay(for: .now).timeIntervalSince1970
         let key = "\(day) \(library.records.count) \(library.records.filter(\.isReviewed).count) \(library.completedLessonIDs.count) "
-            + "\(notebook.attempts.count) \(notebook.reviewedGameIDs.count) \(dailyLessons.available.count)"
+            + "\(notebook.attempts.count) \(notebook.reviewedGameIDs.count) \(dailyLessons.entries.hashValue)"
         if let cached = activityCache, cached.key == key { return cached.list }
         let parser = DateFormatter()
         parser.dateFormat = "yyyy-MM-dd"
