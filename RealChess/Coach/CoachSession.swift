@@ -422,7 +422,7 @@ final class CoachSession {
         speechID &+= 1
         let id = speechID
         onSpeechSquare?(nil)
-        let line = SpokenBoardLine(text, pointAtPieces: settings.coachArrows && onSpeechSquare != nil)
+        let line = SpokenBoardLine(text)
         guard !line.cues.isEmpty, settings.coachArrows else {
             await speakNow(text)
             return
@@ -539,8 +539,7 @@ final class CoachSession {
     }
 }
 
-/// Keep the original transcript for review. Audio can point instead of reading
-/// a piece's address, but must still say destinations and explicit instructions.
+/// Anchor board rings to square names in the unmodified spoken text.
 struct SpokenBoardLine {
     struct Cue: Equatable {
         let name: String
@@ -550,39 +549,25 @@ struct SpokenBoardLine {
     let speech: String
     let cues: [Cue]
 
-    init(_ text: String, pointAtPieces: Bool = false) {
-        var result = ""
+    init(_ text: String) {
         var events: [Cue] = []
-        var cursor = text.startIndex
         let ranks = ["one", "two", "three", "four", "five", "six", "seven", "eight"]
-        let pattern = /(?i)\b(?:(the|your|my|our|his|her|their|white['’]s|black['’]s) (king|queen|rook|bishop|knight|pawn) on )?([a-h])[\u{20}\-]?([1-8]|one|two|three|four|five|six|seven|eight)\b/
+        let pattern = /(?i)\b([a-h])[\u{20}\-]?([1-8]|one|two|three|four|five|six|seven|eight)\b/
         for match in text.matches(of: pattern) {
-            let (_, owner, piece, file, rank) = match.output
+            let (_, file, rank) = match.output
             let number = Int(rank) ?? ranks.firstIndex(of: rank.lowercased()).map { $0 + 1 }
             guard let number else { continue }
             // "a five minute game" and "a 3 second pause" are not coordinates.
-            if file.lowercased() == "a", text[file.endIndex..<rank.startIndex] == " ", owner == nil {
+            if file.lowercased() == "a", text[file.endIndex..<rank.startIndex] == " " {
                 let previous = text[..<file.startIndex].split(whereSeparator: { !$0.isLetter }).last?.lowercased()
                 if !["to", "from", "on", "at", "takes", "square", "play", "covers", "guards"].contains(previous ?? "") {
                     continue
                 }
             }
-            result += text[cursor..<match.range.lowerBound]
             let address = file.lowercased() + String(number)
-            if pointAtPieces, let owner, let piece {
-                result += owner + " "
-                events.append(Cue(name: address, offset: result.utf16.count))
-                result += "highlighted " + piece
-            } else {
-                let addressStart = file.startIndex
-                result += text[match.range.lowerBound..<addressStart]
-                events.append(Cue(name: address, offset: result.utf16.count))
-                result += text[addressStart..<match.range.upperBound]
-            }
-            cursor = match.range.upperBound
+            events.append(Cue(name: address, offset: file.startIndex.utf16Offset(in: text)))
         }
-        result += text[cursor...]
-        speech = result
+        speech = text
         cues = events
     }
 
