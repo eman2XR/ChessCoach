@@ -1,0 +1,93 @@
+{
+ "id": "2026-12-19-finish-the-combination",
+ "date": "2026-12-19",
+ "title": "Road to 1200 · Round 3 · Finish the combination",
+ "summary": "Five mixed positions, thirteen moves for you. Decide when to take, when to trade and when to check first.",
+ "theme": "missed_tactic",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "Five boards, fewer clues. Before moving, pick a target and predict the reply. A check is useful if it changes what you can win.",
+ "goal": "Play the whole sequence. The board will answer for your opponent.",
+ "firstIntro": "White to move. There are two rooks you can take.",
+ "fen": "r5k1/2q2pp1/p3p2p/2p5/2P1Q3/8/PP1r1PPP/3R2K1 w - - 0 24",
+ "solution": [
+  "e4a8",
+  "g8h7",
+  "d1d2"
+ ],
+ "teach": "Compare both capture orders. Which one leaves your opponent no time to save the other rook?",
+ "explanation": "Queen takes a8 comes with check. While the king moves, the rook on d2 has to wait. Now your rook can take it. Reverse the order and Black has time to rescue the rook on a8.",
+ "facts": [
+  "The queen on e4 reaches a8 through d5, c6 and b7.",
+  "If White takes on d2 first, Black can save the other rook by moving it to f8."
+ ],
+ "examples": [
+  {
+   "fen": "r2qk2r/1B2bppp/p3p3/1pn1P3/3N1P2/3P2P1/PP5P/R1BQ1RK1 b kq - 0 15",
+   "solution": [
+    "d8d4",
+    "g1h1",
+    "c5b7"
+   ],
+   "intro": "Black to move. White’s bishop is attacking your rook on a8.",
+   "teach": "Decide whether that threat needs an immediate answer. Find the order that gets you the most material.",
+   "explanation": "Queen takes d4 with check removes the knight. After the king moves, your knight takes the bishop on b7. You saved the rook and collected a knight along the way.",
+   "facts": [
+    "The checking diagonal goes through e3 and f2 to g1.",
+    "The knight on c5 can reach b7 after the check."
+   ]
+  },
+  {
+   "fen": "2rq2k1/5p2/1Qr1p1Np/pR1pP3/P2P3P/6P1/5PK1/8 w - - 1 37",
+   "solution": [
+    "b6d8",
+    "c8d8",
+    "g6e7",
+    "g8h7",
+    "e7c6"
+   ],
+   "intro": "White to move. You’ll play three moves. Look at who guards each black rook.",
+   "teach": "Before you trade, imagine which piece will have to move to take back. What job will it leave behind?",
+   "explanation": "Trading queens pulls the rook from c8 to d8. Now knight to e7 checks the king and attacks the rook on c6. Take that rook. Its former defender is one file too far away.",
+   "facts": [
+    "The rook on c8 originally guards c6 through c7.",
+    "The knight on e7 attacks both g8 and c6."
+   ]
+  },
+  {
+   "fen": "4r2k/ppN3pp/5p2/2P5/4r3/5KP1/PPP1nP1P/R3R3 b - - 0 25",
+   "solution": [
+    "e2d4",
+    "f3g2",
+    "e4e1",
+    "a1e1",
+    "e8e1"
+   ],
+   "intro": "Black to move. Your rook on e8 is attacked.",
+   "teach": "Find a forcing move. Then count how many times each side can take on the same square.",
+   "explanation": "Knight to d4 checks and clears the e-file. Your front rook takes on e1. When White takes back from a1, your second rook comes all the way down from e8. You traded one rook for two.",
+   "facts": [
+    "The knight starts on e2, blocking the rook on e4.",
+    "The rook on e8 guards the front rook once it lands on e1."
+   ]
+  },
+  {
+   "fen": "4r1k1/6p1/1q5p/8/1pb2P2/2p5/P1QrBRPP/2R2K2 w - - 9 34",
+   "solution": [
+    "e2c4",
+    "g8h8",
+    "f2d2",
+    "c3d2",
+    "c2d2"
+   ],
+   "intro": "White to move. Plan all three moves.",
+   "teach": "Which piece should move first, and which piece should you save for the final capture?",
+   "explanation": "Bishop takes c4 with check and clears the second rank for your rook. Use the rook to take on d2 first. After the pawn takes it, your queen takes last. You’ve won a bishop and a pawn.",
+   "facts": [
+    "The bishop on c4 checks along d5, e6 and f7.",
+    "The pawn on c3 guards d2. Taking there with the queen first lets that pawn take your queen."
+   ]
+  }
+ ]
+}

@@ -1,0 +1,74 @@
+{
+ "id": "2026-12-19-see-the-reply",
+ "date": "2026-12-19",
+ "title": "Road to 1200 · Round 2 · See the reply",
+ "summary": "Four positions, nine moves for you. Predict the reply before touching a piece.",
+ "theme": "missed_tactic",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "In the first round we paused before taking back. Now use that pause to picture three things. Your move, their answer, and what you’ll take next. Give yourself one point for each position you finish without a hint.",
+ "goal": "Play the whole sequence. The board will answer for your opponent.",
+ "firstIntro": "White to move. Black hasn’t castled yet.",
+ "fen": "r1bqk2r/ppp2pp1/5n1p/3Pp3/1bB1P3/8/PP3PPP/RNBQ1RK1 w kq - 2 10",
+ "solution": [
+  "d1a4",
+  "c8d7",
+  "a4b4"
+ ],
+ "teach": "Find two targets you can attack in one move. Before you play, name the piece you expect to win.",
+ "explanation": "Queen to a4 checks along the diagonal to e8 and attacks the bishop on b4. Black blocks with one bishop, but the other is still yours. Take it before looking for another check.",
+ "facts": [
+  "The checking diagonal runs through b5, c6 and d7.",
+  "The bishop from c8 blocks on d7. It does not defend b4."
+ ],
+ "examples": [
+  {
+   "fen": "r2q1rk1/pp1bbpp1/3p1n1p/2pN4/2B1P2B/3Q4/PPP2PPP/R4RK1 b - - 3 12",
+   "solution": [
+    "f6d5",
+    "c4d5",
+    "e7h4"
+   ],
+   "intro": "Black to move. White has two bishops pointing into your half of the board.",
+   "teach": "This time look for a capture that changes what another piece can see. After the reply, scan the whole board again.",
+   "explanation": "Your knight takes on d5 and clears f6. When the bishop from c4 takes back, your bishop on e7 can see all the way to h4. The knights cancel out and you win a bishop.",
+   "facts": [
+    "The diagonal from e7 to h4 passes through f6 and g5.",
+    "White’s bishop on d5 is the one that started on c4."
+   ]
+  },
+  {
+   "fen": "2r3k1/5ppp/1n1qp3/pB1pNb2/Pp1P4/1Q2P3/1P3PPP/3R2K1 b - - 3 21",
+   "solution": [
+    "f5c2",
+    "b3c2",
+    "c8c2"
+   ],
+   "intro": "Black to move. White’s queen and rook look safe for now.",
+   "teach": "Try a move that takes nothing. What square could you safely use to threaten both pieces? Check who protects it.",
+   "explanation": "Bishop to c2 hits the queen on b3 and the rook on d1. Your rook on c8 backs up the bishop. When the queen takes it, follow the file down and take the queen.",
+   "facts": [
+    "The bishop travels from f5 through e4 and d3.",
+    "The rook on c8 has a clear path to c2."
+   ]
+  },
+  {
+   "fen": "r3k2r/pp3ppp/2p1bn2/2Qp4/B7/2P1B3/P1P2P1q/2KR1R2 w kq - 0 17",
+   "solution": [
+    "a4c6",
+    "b7c6",
+    "c5c6",
+    "f6d7",
+    "c6a8"
+   ],
+   "intro": "White to move. Black’s queen is deep in your position. You have three moves to play.",
+   "teach": "Picture the board after the first exchange. Which square could your queen use if a pawn were drawn onto it?",
+   "explanation": "Bishop takes c6 with check draws the b7 pawn away. Your queen takes on c6 with another check. When the knight blocks, the path through b7 to the rook on a8 is clear.",
+   "facts": [
+    "The pawn on b7 initially blocks the diagonal from c6 to a8.",
+    "The knight from f6 blocks the check on d7. It leaves the rook on a8 exposed."
+   ]
+  }
+ ]
+}

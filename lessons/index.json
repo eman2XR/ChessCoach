@@ -233,5 +233,23 @@
   "theme": "missed_tactic",
   "file": "lessons/2026-12-19-before-you-take.json",
   "updated": "2026-12-19T11:45:05+00:00"
+ },
+ {
+  "id": "2026-12-19-see-the-reply",
+  "date": "2026-12-19",
+  "title": "Road to 1200 · Round 2 · See the reply",
+  "summary": "Four positions, nine moves for you. Predict the reply before touching a piece.",
+  "theme": "missed_tactic",
+  "file": "lessons/2026-12-19-see-the-reply.json",
+  "updated": "2026-12-19T11:50:02+00:00"
+ },
+ {
+  "id": "2026-12-19-finish-the-combination",
+  "date": "2026-12-19",
+  "title": "Road to 1200 · Round 3 · Finish the combination",
+  "summary": "Five mixed positions, thirteen moves for you. Decide when to take, when to trade and when to check first.",
+  "theme": "missed_tactic",
+  "file": "lessons/2026-12-19-finish-the-combination.json",
+  "updated": "2026-12-19T11:50:03+00:00"
  }
 ]
