@@ -287,6 +287,43 @@ final class BoardScene {
         showLastMove(lastMove)
     }
 
+    /// Plays `moves` from `before` one at a time, each first shown as an arrow in its role's color, then puts
+    /// `current` back. Stops at once, leaving the board alone, when `isCurrent` turns false because the board moved on.
+    func previewLine(_ moves: [AppliedMove], before: [Int: PlacedPiece], restore current: [Int: PlacedPiece], lastMove: AppliedMove?,
+                     roles: [HighlightRole], finalArrow: GuidanceArrow? = nil, isCurrent: @MainActor () -> Bool) async {
+        guard isCurrent() else { return }
+        clearGuidance()
+        reset(to: before)
+        showLastMove(nil)
+        // Slow enough to follow by eye while the coach talks: each arrow is held before its piece moves, and the
+        // board rests after each move.
+        try? await Task.sleep(for: .seconds(1.0))
+        for (index, move) in moves.enumerated() {
+            guard isCurrent() else { return }
+            clearGuidance()
+            let arrow = makeArrow(from: move.from, to: move.to, color: Self.color(for: roles.indices.contains(index) ? roles[index] : .idea), opacity: 0.7)
+            boardRoot.addChild(arrow)
+            guidance.append(arrow)
+            try? await Task.sleep(for: .seconds(1.8))
+            guard isCurrent() else { return }
+            await apply(move, settling: false, placement: GameSession.placement(of: move.fenAfter))
+            try? await Task.sleep(for: .seconds(1.4))
+        }
+        // A threat is pointed at, not played: it only happens if the other side allows it.
+        if let finalArrow, isCurrent() {
+            clearGuidance()
+            let arrow = makeArrow(from: finalArrow.from, to: finalArrow.to, color: Self.color(for: finalArrow.role), opacity: 0.7)
+            boardRoot.addChild(arrow)
+            guidance.append(arrow)
+            try? await Task.sleep(for: .seconds(2.2))
+        }
+        try? await Task.sleep(for: .seconds(1.8))
+        guard isCurrent() else { return }
+        clearGuidance()
+        reset(to: current)
+        showLastMove(lastMove)
+    }
+
     /// Plays a sound from a square on the board surface.
     func playSound(_ effect: BoardSounds.Effect, on square: Int) {
         sounds.play(effect, at: BoardGeometry.position(of: square), in: boardRoot)

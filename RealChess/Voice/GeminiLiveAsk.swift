@@ -53,10 +53,13 @@ final class GeminiLiveAsk {
         throw lastError
     }
 
+    /// The coach's answer as far as it has been spoken, so a stopped answer can still be logged.
+    private(set) var answerSoFar = ""
+
     /// While listening, ends the question now and lets the coach answer what he heard; while he answers, stops him.
     func finish() {
         if isSpeaking || (isWaiting && !isListening) {
-            GeminiSpeech.record("ask stopped by the button")
+            GeminiSpeech.record("ask stopped by the button; heard: \(transcript.trimmingCharacters(in: .whitespaces)); answer so far: \(answerSoFar.trimmingCharacters(in: .whitespaces))")
             stop()
             return
         }
@@ -117,6 +120,7 @@ final class GeminiLiveAsk {
             ],
         ])
         var answer = ""
+        answerSoFar = ""
         var heardAudio = false
         let started = Date.now
         listeningSince = nil
@@ -192,6 +196,7 @@ final class GeminiLiveAsk {
             }
             if let said = (content["outputTranscription"] as? [String: Any])?["text"] as? String {
                 answer += said
+                answerSoFar = answer
             }
             let parts = (content["modelTurn"] as? [String: Any])?["parts"] as? [[String: Any]] ?? []
             for part in parts {

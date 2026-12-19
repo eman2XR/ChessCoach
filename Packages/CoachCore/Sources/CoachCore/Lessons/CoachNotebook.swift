@@ -159,20 +159,20 @@ public struct CoachNotebook: Codable, Sendable {
     public func revisitLesson(at date: Date = .now, limit: Int = 6) -> Lesson? {
         let due = Array(due(at: date).prefix(limit))
         guard let first = due.first, let side = Snapshot(fen: first.example.fen)?.sideToMove else { return nil }
-        let themes = Set(due.compactMap(\.theme)).map(LessonBuilder.themeTitle).sorted()
         var lesson = Lesson(
             id: "revisit-\(Int(date.timeIntervalSince1970 / 86_400))",
             kind: .drill,
             title: "Positions to revisit",
             summary: "\(due.count) position\(due.count == 1 ? "" : "s") you missed before, back to make the idea stick.",
-            intro: "These are positions you missed in earlier lessons\(themes.isEmpty ? "" : ", on " + themes.prefix(2).joined(separator: " and ").lowercased()). Let's see if they've stuck.",
+            // Naming the lesson or theme a position came from would give its answer away.
+            intro: "These are positions you missed in earlier lessons. Let's see if they've stuck.",
             playerSide: side,
             theme: first.theme,
             category: "revisit"
         )
         lesson.examples = due.map { revisit in
             var example = revisit.example
-            if example.intro == nil { example.intro = "From \(revisit.title.lowercased()). Find the best move." }
+            if example.intro == nil { example.intro = "A position you missed before. Find the best move." }
             return example
         }
         return lesson.example(0)

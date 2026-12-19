@@ -129,7 +129,12 @@ enum SimulatorBridge {
             if model.chosenGoals.contains(goal.id) { model.chosenGoals.remove(goal.id) } else { model.chosenGoals.insert(goal.id) }
             return "\(model.chosenGoals.contains(goal.id) ? "chose" : "unchose") \(title)"
         case "Hint": return run(model.canPlayerMove) { await model.requestHint() }
-        case "Undo": return run(model.canTakeBack) { await model.takeBack() }
+        case "Undo":
+            if model.isExploring { return run(model.canUndoExplore) { model.undoExplore() } }
+            return run(model.canTakeBack) { await model.takeBack() }
+        case "Explore": return run(model.canExplore) { await model.startExploring() }
+        case "Reset": return run(model.isExploring) { model.resetExplore() }
+        case "Done": return run(model.isExploring) { model.finishExploring() }
         case "New": return run(!model.isReplaying && model.welcomeStep == nil) { await model.startNewGame() }
         case "Replay the last move": return run(model.canReplay) { await model.replayLastMove() }
         case "Show answer":

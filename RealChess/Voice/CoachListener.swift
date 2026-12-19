@@ -36,8 +36,11 @@ final class CoachListener {
         guard await AVAudioApplication.requestRecordPermission() else { throw ListenerError.microphoneDenied }
         guard await Self.speechAuthorized() else { throw ListenerError.speechDenied }
 
-        let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale.current) ?? Locale(identifier: "en-US")
-        let transcriber = SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
+        // English first: the coach and the chess words are English, and other languages mishear them.
+        var locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "en-US"))
+        if locale == nil { locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale.current) }
+        let transcriberLocale = locale ?? Locale(identifier: "en-US")
+        let transcriber = SpeechTranscriber(locale: transcriberLocale, preset: .progressiveTranscription)
         if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
             try await request.downloadAndInstall()
         }

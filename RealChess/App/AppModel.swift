@@ -152,10 +152,14 @@ final class AppModel {
 
     let library = GameLibrary()
     let dailyLessons = DailyLessonStore()
+    /// The player's spoken questions and the coach's answers, uploaded for the daily lesson run.
+    let questionLog = QuestionLog()
     /// The coach's memory of the student.
     let notebookStore = NotebookStore()
     /// Trophies, the week's tournament, milestones and the season goal.
     let study = StudyStore()
+    /// Positions the player saved to look at again, with their notes.
+    let savedPositions = SavedPositionStore()
     /// The tournament rival the current game is against, if any.
     var currentRival: Rival?
     /// The rival the next game will be against, picked from the tournament.
@@ -171,6 +175,31 @@ final class AppModel {
     private(set) var isRecordingReport = false
     private(set) var activeLesson: Lesson?
     private(set) var lessonPhase: LessonPhase = .none
+    /// A lesson being got ready, shown as a loading card until its position is on the board: its title, and for a
+    /// game review, how many of its moments have been checked.
+    struct LessonLoading: Equatable {
+        var title: String
+        var checked = 0
+        var total = 0
+    }
+    private(set) var lessonLoading: LessonLoading?
+    /// About how long a lesson of several positions should take; it stops after the position that runs past it.
+    static let lessonTimeBudget: TimeInterval = 5 * 60
+    /// The lesson the clock below belongs to, and when its first position was set up.
+    @ObservationIgnored private var lessonTimerID: String?
+    @ObservationIgnored private var lessonStartedAt: Date?
+    /// Time spent exploring or asking questions, which the player chose to spend, so it doesn't count toward the
+    /// lesson's time budget; and when the current pause began.
+    @ObservationIgnored private var lessonPausedTotal: TimeInterval = 0
+    @ObservationIgnored private var lessonPausedSince: Date?
+    /// Where lessons stopped at their time budget carry on next time, by lesson.
+    private static let lessonStopsKey = "lessonsStoppedForTime"
+    /// How long the lesson took, set once it is finished, for the time shown at the end.
+    private(set) var lessonDuration: TimeInterval?
+    /// True when the lesson was stopped at its time budget with positions left.
+    private(set) var lessonWrappedUp = false
+    /// Whether Next goes to another position of this lesson; not once it has been wrapped up for time.
+    var lessonHasNextPosition: Bool { (activeLesson ?? pausedLesson)?.hasNextExample == true && !lessonWrappedUp }
 
     /// The opponent's strength for the current game.
     var currentOpponentRating: Int {
@@ -218,7 +247,9 @@ final class AppModel {
     private func withoutStillWinningMoments(_ lesson: Lesson) async -> Lesson {
         guard lesson.category == "review", lesson.exampleIndex == 0, lesson.examples.count > 1 else { return lesson }
         var keep: [Int] = []
+        lessonLoading?.total = lesson.examples.count
         for (index, example) in lesson.examples.enumerated() {
+            lessonLoading?.checked = index
             guard let san = example.playedSAN, let uci = GameSession.uci(forSAN: san, from: example.fen),
                   let after = GameSession.appliedMove(uci, from: example.fen)?.fenAfter,
                   let reply = await analysis(of: after, multiPV: 1)?.best else {
@@ -383,6 +414,8 @@ final class AppModel {
         } catch {
             statusMessage = "The chess set could not be loaded."
             logger.error("Loading the chess set failed: \(error.localizedDescription, privacy: .public)")
+            // The loading card gives way, so the problem shows instead of a screen that never finishes.
+            boardReady = true
             return
         }
         refreshTournament()
@@ -392,7 +425,16 @@ final class AppModel {
             boardReady = true
             Task { await openTappedLesson() }
         }
-        if settings.onboarded, hasTappedLesson {
+        // Lessons published since the last session are fetched before choosing what to open, so a new one isn't
+        // passed over for an old lesson left part way through. The wait is short; offline, the cached ones are used.
+        if dailyLessons.hasToken {
+            await dailyLessons.refresh()
+            for _ in 0..<25 where dailyLessons.state == .loading { try? await Task.sleep(for: .milliseconds(200)) }
+        }
+        if let requested = requestedLesson() {
+            boardReady = true
+            await startLesson(requested)
+        } else if settings.onboarded, hasTappedLesson {
             notebookStore.update { $0.lastOpened = .now }
             boardReady = true
             await openTappedLesson()
@@ -405,18 +447,32 @@ final class AppModel {
         } else if UserDefaults.standard.string(forKey: "RealChessDemoTrainer") != nil {
             applyDemoSetupIfRequested()
         } else if !Self.isDemoLaunch, let resume = Self.savedResumePoint(),
-                  !library.completedLessonIDs.contains(resume.lesson.id) {
+                  !library.completedLessonIDs.contains(resume.lesson.id), !hasNewDailyLesson(since: resume) {
             // A lesson left part way through opens again at the position it was on, instead of a new activity.
             notebookStore.update { $0.lastOpened = .now }
             // The saved intro is kept as it was, so carrying on again later doesn't repeat the line.
-            var original = resume.lesson
-            while let range = original.intro.range(of: #"^Let's pick up where we left off: [^.?!]*[.?!]\.? "#, options: .regularExpression) {
+            var original = resume.lesson.withoutNamedSources()
+            while let range = original.intro.range(of: #"^Let's pick up where we left off(: [^.?!]*[.?!]\.?|\.) "#, options: .regularExpression) {
+                original.intro.removeSubrange(range)
+            }
+            // A review saved with an older, longer introduction gets the current one, built again from its game.
+            if original.category == "review", original.exampleIndex == 0,
+               let record = library.records.first(where: { "review-\($0.id)" == original.id }),
+               let fresh = GameReview.lesson(for: record), fresh.fen == original.fen {
+                // Moments left out when it first started keep it shorter than a fresh review, so the count is the saved one.
+                let plural = { (count: Int) in "\(count) moment\(count == 1 ? "" : "s")" }
+                original.intro = fresh.intro.replacingOccurrences(of: plural(fresh.examples.count), with: plural(original.examples.count))
+            }
+            // Why it was chosen the first time ("Your last loss is still fresh") doesn't fit a lesson carried on later.
+            if let range = original.intro.range(of: #"(That loss to|Your game against|Your last loss|Your last game)[^.]*is still fresh, so [^.]*\. "#,
+                                                options: .regularExpression) {
                 original.intro.removeSubrange(range)
             }
             resumeLesson = original
             var lesson = original
             let title = lesson.title.last.map { ".?!".contains($0) } == true ? lesson.title : lesson.title + "."
-            lesson.intro = "Let's pick up where we left off: \(title) " + lesson.intro
+            // A review's introduction names the game already, so its title isn't said again.
+            lesson.intro = (lesson.category == "review" ? "Let's pick up where we left off. " : "Let's pick up where we left off: \(title) ") + lesson.intro
             gameLog.append("Resuming \(lesson.id) at position \(lesson.exampleIndex + 1)")
             await startLesson(lesson)
         } else if !Self.isDemoLaunch, settings.openToPlan, let top = activities.first {
@@ -580,6 +636,7 @@ final class AppModel {
     }
 
     private func startGame(side: Side, notes: [String], fen: String? = nil, line: [String] = []) async {
+        boardShown = true
         selectedSquare = nil
         boardScene.showSelection(nil)
         coach.setLevel(rating: playerRating)
@@ -639,6 +696,10 @@ final class AppModel {
     }
 
     func playerMoved(uci: String) async {
+        if isExploring {
+            await exploreMove(uci)
+            return
+        }
         await CoachSession.$context.withValue(coach.epoch) {
             if lessonPhase == .following || lessonPhase == .solving || lessonPhase == .revealed {
                 await lessonMove(uci: uci)
@@ -889,6 +950,9 @@ final class AppModel {
         ), profile: profileStore.profile)
         priorThreatUCI = moment?.threat?.uci.first
         isBusy = false
+        #if DEBUG
+        GeminiSpeech.record("Board handed back to the player at half-move \(game.moves.count)")
+        #endif
         turnStartedAt = .now
         if let opponentMove { rateCoachMove(opponentMove, after: now) }
 
@@ -1339,7 +1403,11 @@ final class AppModel {
         guard !checkedChessComThisLaunch else { return }
         checkedChessComThisLaunch = true
         // Daily lessons come from the developer's own GitHub pipeline, read with the token saved for it.
-        if settings.developerTools || dailyLessons.hasToken { Task { await dailyLessons.refresh() } }
+        if settings.developerTools || dailyLessons.hasToken {
+            Task { await dailyLessons.refresh() }
+            // Questions asked while offline, or before the token could write, go up now.
+            Task { await questionLog.upload() }
+        }
         // Games rated by an older review are downloaded again and reviewed with the current one.
         let stale = library.records.filter { $0.source == .chessCom && $0.reviewVersion != GameReviewer.version }.count
         importChessComGames(count: min(30, max(10, stale)))
@@ -1347,8 +1415,25 @@ final class AppModel {
 
     private var checkedChessComThisLaunch = false
 
+    /// A daily lesson named by the development launch arguments `RealChessStartLesson` (its id) and
+    /// `RealChessStartLessonPosition` (from 1), to open a lesson straight at one position.
+    private func requestedLesson() -> Lesson? {
+        #if DEBUG
+        guard let id = UserDefaults.standard.string(forKey: "RealChessStartLesson"),
+              let lesson = dailyLessons.available.first(where: { $0.entry.id == id || $0.lesson.id == id })?.lesson else { return nil }
+        let position = UserDefaults.standard.integer(forKey: "RealChessStartLessonPosition")
+        return lesson.example(max(0, position - 1))
+        #else
+        return nil
+        #endif
+    }
+
     /// Set once the board has loaded and the launch activity has started, so a tapped lesson notice can open.
-    @ObservationIgnored private var boardReady = false
+    /// True once the start-up activity is on the board; until then the app shows that it is getting ready.
+    private(set) var boardReady = false { didSet { if boardReady { boardShown = true } } }
+    /// True once something is on the board to look at, which can be before the start-up activity has finished
+    /// talking: the start-up loading card gives way then.
+    private(set) var boardShown = false
 
     private var hasTappedLesson: Bool {
         #if os(iOS)
@@ -1493,6 +1578,18 @@ final class AppModel {
     }
 
     private static let resumeKey = "lessonInProgress"
+    /// Whether a daily lesson has been published since the lesson left part way through was saved, and not tried
+    /// yet: then the new lesson comes first, and the old one waits in the list.
+    private func hasNewDailyLesson(since resume: ResumePoint) -> Bool {
+        // Lesson dates are local days, like "2026-11-29".
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: resume.date)
+        let savedDay = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+        let tried = Set(notebookStore.notebook.attempts.map(\.lessonID))
+        return dailyLessons.available.contains { item in
+            item.lesson.id != resume.lesson.id && !tried.contains(item.lesson.id) && item.entry.date >= savedDay
+        }
+    }
+
     /// The lesson as it was before a greeting was added to its introduction, for saving the resume point.
     @ObservationIgnored private var resumeLesson: Lesson?
     /// How long a lesson left part way through is offered again at launch.
@@ -1514,9 +1611,56 @@ final class AppModel {
         return point
     }
 
+    /// After a position is solved or shown: finishes the lesson after its last position, or early once it has run
+    /// past its time budget. Returns the words that close it, or nothing while it goes on.
+    private func lessonPositionDone(_ lesson: Lesson) -> String {
+        let total = lessonStartedAt.map { Date.now.timeIntervalSince($0) } ?? 0
+        let paused = lessonPausedTotal + (lessonPausedSince.map { Date.now.timeIntervalSince($0) } ?? 0)
+        let elapsed = max(0, total - paused)
+        let overBudget = lesson.hasNextExample && elapsed >= Self.lessonTimeBudget
+        guard !lesson.hasNextExample || overBudget else { return "" }
+        lessonWrappedUp = overBudget
+        lessonDuration = elapsed
+        if overBudget {
+            // Not finished: the rest waits for next time instead of being skipped.
+            Self.setStoppedForTime(lesson.id, at: lesson.exampleIndex + 1)
+            Self.clearResumePoint()
+        } else {
+            finishLesson(lesson)
+        }
+        gameLog.append("Lesson finished after \(Int(elapsed)) seconds (\(Int(paused)) more exploring or asking), "
+                       + "\(lesson.exampleIndex + 1) of \(lesson.exampleCount) positions" + (overBudget ? ", stopped at the time budget" : ""))
+        // The time shows on screen at the end; the coach only says why a lesson stops early.
+        guard overBudget, lesson.exampleCount > 1 else { return "" }
+        return "That's a good place to stop. We'll carry on from here next time."
+    }
+
+    /// Starts or ends a pause of the lesson clock.
+    private func pauseLessonClock(_ paused: Bool) {
+        if paused, lessonPausedSince == nil {
+            lessonPausedSince = .now
+        } else if !paused, let since = lessonPausedSince {
+            lessonPausedTotal += Date.now.timeIntervalSince(since)
+            lessonPausedSince = nil
+        }
+    }
+
+    /// The position a lesson stopped for time carries on from, if it did.
+    private static func stoppedForTime(_ id: String) -> Int? {
+        (UserDefaults.standard.dictionary(forKey: lessonStopsKey) as? [String: Int])?[id]
+    }
+
+    private static func setStoppedForTime(_ id: String, at index: Int?) {
+        var stops = (UserDefaults.standard.dictionary(forKey: lessonStopsKey) as? [String: Int]) ?? [:]
+        stops[id] = index
+        UserDefaults.standard.set(stops, forKey: lessonStopsKey)
+    }
+
+
     /// Marks a lesson done after its last position; a finished game review means that game has been reviewed.
     private func finishLesson(_ lesson: Lesson) {
         library.markCompleted(lesson)
+        Self.setStoppedForTime(lesson.id, at: nil)
         Self.clearResumePoint()
         if lesson.category == "review", lesson.id.hasPrefix("review-") {
             let gameID = String(lesson.id.dropFirst("review-".count))
@@ -1855,7 +1999,34 @@ final class AppModel {
 
     func startLesson(_ lesson: Lesson, silent: Bool = false) async {
         stopWatching()
-        let lesson = await withoutStillWinningMoments(lesson)
+        if isExploring {
+            isExploring = false
+            explorePositions = []
+            exploreReturnFEN = nil
+        }
+        // Only a new lesson needs a loading card; the next position of the same lesson is quick.
+        if lesson.exampleIndex == 0, !silent { lessonLoading = LessonLoading(title: lesson.title) }
+        var lesson = await withoutStillWinningMoments(lesson)
+        // A lesson stopped at its time budget last time carries on from the next position.
+        if lesson.exampleIndex == 0, lessonTimerID != lesson.id, let index = Self.stoppedForTime(lesson.id),
+           lesson.examples.indices.contains(index) {
+            gameLog.append("Carrying on \(lesson.id) at position \(index + 1), where it stopped for time")
+            lesson = lesson.example(index)
+            lesson.intro = "Let's carry on where we stopped: \(lesson.title), example \(index + 1) of \(lesson.exampleCount). "
+                + (lesson.examples[index].intro ?? "")
+        }
+        // The clock runs from the lesson's first position, through Play on and back.
+        if lessonTimerID != lesson.id || lesson.exampleIndex == 0 {
+            lessonTimerID = lesson.id
+            lessonStartedAt = .now
+            lessonPausedTotal = 0
+            lessonPausedSince = (isExploring || isAskingCoach) ? .now : nil
+        }
+        lessonDuration = nil
+        lessonWrappedUp = false
+        // A line still being shown from the last position stops here.
+        previewGeneration += 1
+        isPreviewing = false
         // A resigned game is over once a lesson starts, so its pieces can be moved again.
         resigned = false
         selectedSquare = nil
@@ -1877,6 +2048,8 @@ final class AppModel {
                 coach.focus = lesson.focus
                 library.markCompleted(lesson)
                 lastGiftPly = -100
+                lessonLoading = nil
+                boardShown = true
                 await startGame(side: lesson.playerSide, notes: [lesson.intro], fen: lesson.startFEN, line: lesson.lineUCIs)
                 return
             }
@@ -1926,6 +2099,8 @@ final class AppModel {
             boardScene.orient(for: lesson.playerSide)
             boardScene.reset(to: game.placement)
             refreshBoardDecorations()
+            lessonLoading = nil
+            boardShown = true
             gameLog.append("Lesson: \(lesson.title)")
             if coach.conversationOn {
                 coach.conversation.addContext("[Board] The lesson position now on the board: \(lesson.title), position \(lesson.exampleIndex + 1) of \(lesson.exampleCount). Board now: " + boardText(game.fen), replacing: "student-move")
@@ -1936,6 +2111,8 @@ final class AppModel {
             if silent { return }
             if lesson.kind == .drill {
                 await speakShowingPlayedMove(lesson.intro, lesson: lesson)
+                // The tactic is explained before the position is solved, so it's learned, not only found.
+                if let teach = lesson.teach, !teach.isEmpty { await coach.say(teach) }
             } else {
                 await coach.say(lesson.intro)
                 await advanceLessonLine()
@@ -2038,27 +2215,40 @@ final class AppModel {
             // Playing the answer after it was shown still counts as shown, not solved.
             if lessonPhase != .revealed { lessonPhase = .solved }
             celebrateCheckmate()
-            if !lesson.hasNextExample { finishLesson(lesson) }
+            // After the last position, or once the lesson has run past its time, a closing line ends the explanation.
+            let closing = lessonPositionDone(lesson)
+            let closed = { (text: String) in closing.isEmpty ? text : text + " " + closing }
             // With Claude as the coach, Claude explains why the move works, from the lines on the board.
             if settings.claudeChoosesMoves,
                let text = await claudeExplainsSolution(found: uci, from: applied.fenBefore, lesson: lesson, firstTry: firstTry) {
-                Task { await coach.say(text, source: "Claude") }
+                Task { await coach.say(closed(text), source: "Claude") }
                 return
             }
             // The lesson is over: the closing words aren't awaited, so Next lesson and Play on work while the coach talks.
             if ["focus", "review", "revisit"].contains(lesson.category ?? ""), lesson.playedSAN != nil {
-                let text = await ownMistakeExplanation(found: uci, from: applied.fenBefore, lesson: lesson, firstTry: firstTry)
+                var parts = await ownMistakeExplanation(found: uci, from: applied.fenBefore, lesson: lesson, firstTry: firstTry)
+                if !closing.isEmpty, !parts.isEmpty { parts[parts.count - 1].text = closed(parts[parts.count - 1].text) }
                 // The coach plays the other side, so its pieces are "my" pieces.
-                Task { await coach.say(PerspectiveRewriter.firstPerson(text, coach: game.playerSide.opponent)) }
+                Task { await sayShowingLines(parts) }
             } else if lesson.category != nil {
                 let line = (lesson.explanation ?? "That's it.")
                 let text = (firstTry ? solvedOpener(firstTry: true) + " " : "") + line.replacingOccurrences(of: "That's it. ", with: "")
-                Task { await coach.say(PerspectiveRewriter.firstPerson(text, coach: game.playerSide.opponent)) }
+                // The line the lesson names plays on the board while the explanation is read, or else the answer's
+                // continuation.
+                let continuation = await analysis(of: applied.fenAfter, multiPV: 1)?.best?.moves ?? []
+                let shown = lesson.shownUCIs ?? Array(([uci] + continuation).prefix(3))
+                var parts = [ShownLine(text: text, fen: applied.fenBefore, moves: shown)]
+                // Then what went wrong in the game: the board plays the student's move and what followed.
+                if let mistake = lesson.mistake, !mistake.isEmpty {
+                    parts.append(ShownLine(text: mistake, fen: lesson.fen, moves: lesson.gameLineUCIs ?? []))
+                }
+                parts[parts.count - 1].text = closed(parts[parts.count - 1].text)
+                Task { await sayShowingLines(parts) }
             } else {
                 let why = await reason(for: uci, from: applied.fenBefore, lesson: lesson)
                 let habit = why.tactical ? (lesson.explanation?.components(separatedBy: ". ").dropFirst().joined(separator: ". ") ?? "") : ""
                 let text = [solvedOpener(firstTry: firstTry), why.text, habit].filter { !$0.isEmpty }.joined(separator: " ")
-                Task { await coach.say(text) }
+                Task { await coach.say(closed(text)) }
             }
             return
         }
@@ -2087,7 +2277,8 @@ final class AppModel {
            let triedTo = Squares.parse(tried.dropFirst(2).prefix(2)), let answerTo = Squares.parse(answer.dropFirst(2).prefix(2)) {
             // The right piece to the wrong square: say so, rather than naming the piece they already moved.
             if triedFrom == answerFrom {
-                return level >= 3 ? await puzzleHint(level: 3) : "Right piece, but a different square."
+                // Said once; the next try with the same piece hears where it goes.
+                return level >= 2 ? await puzzleHint(level: 3) : "Right piece, but a different square."
             }
             // The same kind of piece, or a capture when the answer is a capture: the first hint would repeat what
             // they just tried, so the next one names the piece.
@@ -2253,77 +2444,199 @@ final class AppModel {
 
     /// For a position from the player's own game: what goes wrong after the move they played, what the move they
     /// found does instead, and the habit that would have caught it.
-    private func ownMistakeExplanation(found uci: String, from fen: String, lesson: Lesson, firstTry: Bool) async -> String {
-        var parts = [solvedOpener(firstTry: firstTry)]
+    /// Something the coach says, with the line of moves the board plays out while it is said.
+    struct ShownLine {
+        var text: String
+        var fen: String?
+        var moves: [String] = []
+        /// A move shown at the end only as an arrow, such as a threat that happens only if it is allowed.
+        var threat: String?
+    }
+
+    private func ownMistakeExplanation(found uci: String, from fen: String, lesson: Lesson, firstTry: Bool) async -> [ShownLine] {
+        var found = ShownLine(text: solvedOpener(firstTry: firstTry))
+        var game = ShownLine(text: "")
+        var habitLine = ShownLine(text: "")
         let describer = BriefBuilder(notation: settings.teachNotation)
-        let player = game.playerSide
+        let player = self.game.playerSide
+        // Long enough to see the point, short enough to follow: the move and two replies.
+        let shownPlies = 3
 
         if let afterFound = fenAfter(uci, from: fen), let line = await analysis(of: afterFound, multiPV: 1)?.best {
             let score = line.score.negated
+            found.fen = fen
+            found.moves = Array(([uci] + line.moves).prefix(shownPlies))
             if let story = LineStoryteller.story(fen: fen, uci: [uci] + line.moves, score: score),
                story.deliversMate || story.materialSwing >= 2,
                let text = describer.explanation(of: story, from: fen, student: player) {
-                parts.append(text)
+                found.text += " " + text
+            } else if let exchange = ExchangeStory.story(fen: fen, line: [uci] + line.moves),
+                      exchange.balance >= 0 || Self.centipawns(score) <= 0,
+                      let san = SANFormatter.san(for: uci, from: fen) {
+                // The right move still gives something up, so say what each side takes and what it adds up to,
+                // and play the whole exchange on the board.
+                let words = SpokenNotation.speak(san: san)
+                let opening = words.prefix(1).uppercased() + words.dropFirst()
+                let verdict = Self.verdict(score)
+                found.text += " \(opening) \(verdict). \(exchange.text)"
+                found.moves = exchange.moves
             } else if let san = SANFormatter.san(for: uci, from: fen) {
                 let words = SpokenNotation.speak(san: san)
-                parts.append(words.prefix(1).uppercased() + words.dropFirst() + " " + Self.verdict(score) + ".")
-                // A quiet move wins nothing at once, so say what it threatens and which natural reply falls for it.
-                parts.append(contentsOf: await quietMoveIdea(after: afterFound, describer: describer))
+                found.text += " " + words.prefix(1).uppercased() + words.dropFirst() + " " + Self.verdict(score) + "."
+                // A quiet move wins nothing at once, so say what it threatens or which natural reply falls for it,
+                // and show exactly that on the board, not the engine's main line.
+                if let idea = await quietMoveIdea(after: afterFound, describer: describer) {
+                    found.text += " " + idea.text
+                    found.moves = [uci] + idea.moves
+                    found.threat = idea.threat
+                } else {
+                    found.moves = [uci]
+                }
             }
         }
 
         var playedWasCapture = false
-        if let san = lesson.playedSAN, let played = GameSession.uci(forSAN: san, from: fen), let playedFEN = fenAfter(played, from: fen) {
+        if let san = lesson.playedSAN, let played = GameSession.uci(forSAN: san, from: fen), let playedFEN = fenAfter(played, from: fen),
+           let reply = await analysis(of: playedFEN, multiPV: 1)?.best {
             playedWasCapture = san.contains("x")
             let words = SpokenNotation.speak(san: san)
-            if let reply = await analysis(of: playedFEN, multiPV: 1)?.best,
-               let story = LineStoryteller.story(fen: playedFEN, uci: reply.moves, score: reply.score),
-               let text = describer.explanation(of: story, from: playedFEN, student: player) {
+            game.fen = fen
+            game.moves = Array(([played] + reply.moves).prefix(shownPlies))
+            if let story = LineStoryteller.story(fen: playedFEN, uci: reply.moves, score: reply.score),
+               let text = describer.explanation(ofReply: story, to: played, before: fen, student: player) {
                 let clause = PlainDescriber.clause(text).replacingOccurrences(of: " can now ", with: " could ")
-                parts.append(playedWasCapture ? "In the game, \(words) looked free, but then \(clause)" : "In the game, after \(words), \(clause)")
-            } else if let reply = await analysis(of: playedFEN, multiPV: 1)?.best {
-                parts.append("\(words.prefix(1).uppercased() + words.dropFirst()) leaves you \(Self.balance(reply.score.negated)).")
+                game.text = playedWasCapture ? "In the game, \(words) looked free, but then \(clause)" : "In the game, after \(words), \(clause)"
+            } else {
+                game.text = "\(words.prefix(1).uppercased() + words.dropFirst()) leaves you \(Self.balance(reply.score.negated))."
             }
         }
 
-        parts.append(playedWasCapture
-            ? "A piece that looks free can cost you more: before you take, check what your opponent can do right after."
-            : lesson.explanation?.components(separatedBy: ". ").dropFirst(2).joined(separator: ". ") ?? "")
-        return parts.filter { !$0.isEmpty }.joined(separator: " ")
+        // The habit behind the mistake comes now and then, at most once per lesson and never after a first-try
+        // find, and in a different wording each time; after every position it would only be noise.
+        let written = lesson.explanation?.components(separatedBy: ". ").dropFirst(2).joined(separator: ". ") ?? ""
+        let theme = LessonBuilder.theme(ofHabit: written)
+        let habit = playedWasCapture
+            ? ["A piece that looks free can cost you more: before you take, check what your opponent can do right after.",
+               "Before grabbing material, ask what your opponent could do in return."].randomElement() ?? ""
+            : theme.map(LessonBuilder.anyHabit(for:)) ?? written
+        let key = lesson.id + "|" + (theme ?? habit)
+        if !habit.isEmpty, !firstTry, !habitsSaid.contains(key), Double.random(in: 0..<1) < 0.6 {
+            habitsSaid.insert(key)
+            habitLine.text = habit
+        }
+        return [found, game, habitLine].filter { !$0.text.isEmpty }
     }
+
+    /// Says each part in turn while the board plays its line, so the moves can be followed by eye, not by ear.
+    private func sayShowingLines(_ parts: [ShownLine]) async {
+        for part in parts {
+            let text = PerspectiveRewriter.firstPerson(part.text, coach: game.playerSide.opponent)
+            if let fen = part.fen, !part.moves.isEmpty, settings.coachArrows {
+                async let shown: Void = showLine(part.moves, from: fen, threat: part.threat)
+                await coach.say(text)
+                await shown
+            } else {
+                await coach.say(text)
+            }
+        }
+    }
+
+    /// Bumped whenever the board moves on, so a line still being shown stops instead of overwriting it.
+    @ObservationIgnored private var previewGeneration = 0
+
+    /// Plays `moves` from `fen` on the board, each first as an arrow, green for the player's and red for the coach's,
+    /// then puts the board back as it was.
+    private func showLine(_ moves: [String], from fen: String, threat: String? = nil) async {
+        var moves = moves
+        var fen = fen
+        // A line that opens with the move just played on the board continues from where that piece stands,
+        // instead of rewinding the board and playing the move again.
+        if let last = game.moves.last, last.fenBefore == fen, moves.first == last.uci {
+            moves.removeFirst()
+            fen = last.fenAfter
+        }
+        var applied: [AppliedMove] = []
+        var position = fen
+        for uci in moves {
+            guard let move = GameSession.appliedMove(uci, from: position) else { break }
+            applied.append(move)
+            position = move.fenAfter
+        }
+        guard !applied.isEmpty, canShowMoves, boardOpen else { return }
+        // The threat is drawn from the position the line ends in; a move that isn't legal there is left out.
+        let threatArrow = threat.flatMap { uci -> GuidanceArrow? in
+            guard let from = Squares.parse(uci.prefix(2)), let to = Squares.parse(uci.dropFirst(2).prefix(2)),
+                  Snapshot(fen: position)?[from]?.side == game.playerSide else { return nil }
+            return GuidanceArrow(from: from, to: to, role: .idea)
+        }
+        previewGeneration += 1
+        let generation = previewGeneration
+        let lessonID = activeLesson?.id
+        let example = activeLesson?.exampleIndex
+        isPreviewing = true
+        await boardScene.previewLine(applied, before: GameSession.placement(of: fen), restore: game.placement,
+                                     lastMove: settings.highlightLastMove ? game.moves.last : nil,
+                                     roles: applied.map { $0.side == game.playerSide ? .idea : .danger }, finalArrow: threatArrow) { [weak self] in
+            guard let self else { return false }
+            return self.previewGeneration == generation && self.activeLesson?.id == lessonID && self.activeLesson?.exampleIndex == example
+        }
+        if previewGeneration == generation {
+            isPreviewing = false
+            refreshCheck()
+        } else if !isPreviewing {
+            // Stopped because the board moved on; a move still finishing its animation mustn't be left behind.
+            boardScene.reset(to: game.placement)
+            boardScene.showLastMove(settings.highlightLastMove ? game.moves.last : nil)
+        }
+    }
+
+    /// Habit tips already given in a lesson, by lesson and tip.
+    @ObservationIgnored private var habitsSaid: Set<String> = []
 
     /// What a quiet move sets up, from the position after it: the threat it makes (what the player could do if the
     /// opponent did nothing) and the most natural capture for the opponent that loses to it. Empty when neither wins
     /// anything clear.
-    private func quietMoveIdea(after fen: String, describer: BriefBuilder) async -> [String] {
+    /// The idea behind a quiet move, with the moves that show it: a threat, shown as an arrow because it only
+    /// happens if the opponent lets it; or a trap, the tempting reply and what punishes it.
+    struct QuietIdea {
+        var text: String
+        /// Moves to play after the quiet move: the trap's capture and its punishment.
+        var moves: [String] = []
+        /// A move to show only as an arrow at the end: the threat.
+        var threat: String?
+    }
+
+    private func quietMoveIdea(after fen: String, describer: BriefBuilder) async -> QuietIdea? {
         let player = game.playerSide
-        var sentences: [String] = []
         if let passed = Snapshot(fen: fen)?.passingTurn()?.fen, let threat = await threatAnalysis(of: fen)?.best,
            let story = LineStoryteller.story(fen: passed, uci: threat.moves, score: threat.score),
            story.deliversMate || story.materialSwing >= 2,
            let text = describer.explanation(of: story, from: passed, student: player) {
-            sentences.append("The threat is that " + PlainDescriber.clause(text))
+            // One idea is enough; a trap on top of the threat is more moves than anyone can follow by ear.
+            return QuietIdea(text: "The threat is that " + PlainDescriber.clause(text), threat: threat.moves.first)
         }
         // Captures are the replies that look tempting; the one that loses most is the trap.
         let scratch = GameSession()
-        guard scratch.start(from: fen, playerSide: player.opponent), let snapshot = Snapshot(fen: fen) else { return sentences }
+        guard scratch.start(from: fen, playerSide: player.opponent), let snapshot = Snapshot(fen: fen) else { return nil }
         let captures = scratch.legalMoveUCIs.filter { move in
             Squares.parse(move.dropFirst(2).prefix(2)).map { snapshot[$0] != nil } ?? false
         }
-        var trap: (swing: Int, text: String)?
+        var trap: (swing: Int, idea: QuietIdea)?
         for capture in captures.prefix(6) {
             guard let after = fenAfter(capture, from: fen), let reply = await analysis(of: after, multiPV: 1)?.best,
+                  // Taking straight back on the same square is no trap, only a piece thrown away.
+                  reply.moves.first.map({ $0.dropFirst(2).prefix(2) != capture.dropFirst(2).prefix(2) }) ?? false,
                   let story = LineStoryteller.story(fen: after, uci: reply.moves, score: reply.score),
                   story.deliversMate || story.materialSwing >= 2,
                   let text = describer.explanation(of: story, from: after, student: player),
                   let san = SANFormatter.san(for: capture, from: fen) else { continue }
             let swing = story.deliversMate ? 100 : story.materialSwing
             if trap == nil || swing > trap!.swing {
-                trap = (swing, "If I play \(SpokenNotation.speak(san: san)), \(PlainDescriber.clause(text))")
+                trap = (swing, QuietIdea(text: "If I play \(SpokenNotation.speak(san: san)), \(PlainDescriber.clause(text))",
+                                         moves: [capture] + Array(reply.moves.prefix(1))))
             }
         }
-        if let trap { sentences.append(trap.text) }
-        return sentences
+        return trap?.idea
     }
 
     /// What a found move achieves, from the player's side: "keeps you better", or "is the best try" when the
@@ -2336,9 +2649,18 @@ final class AppModel {
             case 300...: return "keeps you clearly winning"
             case 100..<300: return "keeps you better"
             case -99..<100: return "keeps the game level"
-            case -299 ..< -99: return "is the best try, though you're still a little worse"
+            case -149 ..< -99: return "is the best try, though you're still a little worse"
+            case -299 ..< -149: return "is the best try, though you're still worse"
             default: return "is the best try in a hard position"
             }
+        }
+    }
+
+    /// A score in centipawns, with mates counted as a large amount.
+    static func centipawns(_ score: EngineScore) -> Int {
+        switch score {
+        case .centipawns(let value): value
+        case .mate(let moves): moves > 0 ? 10_000 : -10_000
         }
     }
 
@@ -2480,10 +2802,10 @@ final class AppModel {
                 notebookStore.update { $0.record(lesson, firstTry: false, revealed: true) }
             }
             lessonPhase = .revealed
-            if !lesson.hasNextExample { finishLesson(lesson) }
+            let closing = lessonPositionDone(lesson)
             pointAt(answer)
             let san = lesson.solutionSAN.map { SpokenNotation.speak(san: $0) } ?? "the move I'm pointing at"
-            await coach.say("The move is \(san). Play it on the board to see it, and we'll come back to this idea.")
+            await coach.say("The move is \(san). Play it on the board to see it, and we'll come back to this idea." + (closing.isEmpty ? "" : " " + closing))
         }
     }
 
@@ -2525,7 +2847,7 @@ final class AppModel {
     }
 
     func nextLesson() async {
-        if let current = activeLesson, current.hasNextExample {
+        if let current = activeLesson, lessonHasNextPosition {
             await startLesson(current.example(current.exampleIndex + 1))
             return
         }
@@ -2624,23 +2946,26 @@ final class AppModel {
     }
 
     /// True while the microphone is taking down a question for Claude.
-    private(set) var isAskingCoach = false
+    private(set) var isAskingCoach = false { didSet { pauseLessonClock(isExploring || isAskingCoach) } }
 
     /// Starts listening for a question to Claude, or with only a Gemini key, opens a Gemini Live session that hears
     /// the question and answers out loud.
     func startQuestion() async {
         stopWatching()
         coach.stopSpeaking()
-        if ClaudeClient.saved(endpoint: settings.claudeEndpoint, model: settings.claudeModel) == nil,
-           let key = KeychainStore.read(KeychainStore.geminiAccount)?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty {
-            await askGeminiLive(key: key)
-            return
-        }
+        // The question is heard on the device first, so the answer can be worked out with the engine from what was
+        // asked: the moves and pieces it names. Gemini Live, which answers as it hears, is only the fallback.
         do {
             try await coach.listener.start()
             isAskingCoach = true
             Task { await sendQuestionWhenQuiet() }
         } catch {
+            gameLog.append("The device couldn't listen (\(error.localizedDescription))")
+            if ClaudeClient.saved(endpoint: settings.claudeEndpoint, model: settings.claudeModel) == nil,
+               let key = KeychainStore.read(KeychainStore.geminiAccount)?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty {
+                await askGeminiLive(key: key)
+                return
+            }
             statusMessage = error.localizedDescription
         }
     }
@@ -2688,6 +3013,34 @@ final class AppModel {
         return parts.joined(separator: " ")
     }
 
+    /// The positions a question could be about: the board now; the position before the student's last move, with
+    /// that move; and the lesson's starting position, with the move from their game.
+    private func questionPositions() -> [QuestionFacts.Position] {
+        var positions = [QuestionFacts.Position(fen: game.fen, label: "the position on the board now")]
+        if let last = game.moves.last, last.side == game.playerSide {
+            positions.append(QuestionFacts.Position(fen: last.fenBefore, label: "the position before it", move: (last.uci, "your last move")))
+        }
+        if let lesson = activeLesson, let fen = lesson.fen {
+            let played = lesson.playedSAN.flatMap { GameSession.uci(forSAN: $0, from: fen) }.map { ($0, "the move you played in the game") }
+            if fen == game.fen {
+                positions[0].move = played
+            } else if !positions.contains(where: { $0.fen == fen }) {
+                positions.append(QuestionFacts.Position(fen: fen, label: "the lesson's starting position", move: played))
+            }
+        }
+        return positions
+    }
+
+    /// What the engine shows about the moves, pieces and squares a question names, and the lesson's own facts for
+    /// the position on the board.
+    private func questionFacts(for question: String) async -> [String] {
+        let engine = self.engine
+        let worked = await QuestionFacts.lines(question: question, positions: questionPositions(), student: game.playerSide) { fen, multiPV, movetime in
+            await engine.analyze(fen: fen, multiPV: multiPV, movetimeMs: movetime)
+        }
+        return (activeLesson?.facts ?? []) + worked
+    }
+
     /// Stockfish's best lines from the board for a question, saying whose move each line starts with, so an answer
     /// never hands the coach's moves to the student as advice.
     private func questionEngineLines() async -> String {
@@ -2701,6 +3054,11 @@ final class AppModel {
         }
         let student = game.playerSide.rawValue
         let coachSide = game.playerSide.opponent.rawValue
+        if isExploring {
+            // Both sides are the student's while exploring; the lines start with whoever is to move.
+            return "The student is exploring the lesson position, moving both sides to see what would happen; \(game.sideToMove.rawValue) is to move. Stockfish's best lines from here, starting with \(game.sideToMove.rawValue)'s move: "
+                + (engine.isEmpty ? "none" : engine.map { $0.replacingOccurrences(of: "for the student)", with: "for \(game.sideToMove.rawValue))") }.joined(separator: "; "))
+        }
         let turn = studentToMove
             ? "The student plays \(student) and it is the student's turn. Stockfish's best lines from here, each starting with a move for the student: "
             : "The student plays \(student), but it is your turn as the coach (\(coachSide) to move). Stockfish's best lines from here, each starting with one of your own moves, not the student's. The student has just moved, so never offer these as moves for them: "
@@ -2749,14 +3107,41 @@ final class AppModel {
             let answer = try await coach.liveAsk.ask(context: context, voice: settings.geminiVoiceName, key: key, models: models)
             let heard = coach.liveAsk.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
             if !heard.isEmpty { gameLog.append("Coach (You): \(heard)") }
-            guard coach.epoch == epoch, let answer else { return }
+            guard coach.epoch == epoch, let answer else {
+                // A stopped answer is kept too: stopping is itself a sign the answer wasn't what was wanted.
+                let partial = coach.liveAsk.answerSoFar.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !heard.isEmpty { logQuestion(heard, answer: "(stopped by the player) " + partial, answeredBy: "Gemini Live") }
+                return
+            }
             gameLog.append("Gemini Live answered")
+            if !heard.isEmpty { logQuestion(heard, answer: answer, answeredBy: "Gemini Live") }
             coach.showSpokenLine(answer, source: "Gemini")
         } catch {
             gameLog.append("Gemini Live couldn't answer (\(error.localizedDescription))")
             guard coach.epoch == epoch else { return }
             await coach.say("Sorry, I couldn't work that out just now. Ask me again in a moment.")
         }
+    }
+
+    /// Keeps a spoken question with its answer and where on the board it was asked.
+    private func logQuestion(_ question: String, answer: String, answeredBy: String, facts: [String]? = nil) {
+        let lesson = activeLesson
+        questionLog.record(QuestionLog.Entry(
+            id: UUID().uuidString,
+            date: Date.now.ISO8601Format(),
+            device: QuestionLog.device,
+            question: question,
+            answer: answer,
+            answeredBy: answeredBy,
+            fen: game.fen,
+            playerSide: game.playerSide.rawValue,
+            moveNumber: game.moves.count / 2 + 1,
+            lastMove: game.moves.last?.san,
+            lesson: lesson?.title,
+            lessonID: lesson?.id,
+            lessonPosition: lesson.map { $0.exampleIndex + 1 },
+            facts: facts
+        ))
     }
 
     /// Stops listening and has Claude answer what was asked, from the game notes, the board and the engine.
@@ -2778,15 +3163,26 @@ final class AppModel {
             let gemini = claude == nil ? GeminiClient.saved() : nil
             guard claude != nil || gemini != nil else { return }
             let answerer = claude != nil ? "Claude" : "Gemini"
+            coach.isThinking = true
             let engine = await questionEngineLines()
+            let factsStarted = Date.now
+            let facts = await questionFacts(for: question)
+            gameLog.append("Question facts: \(facts.count) in \(String(format: "%.1f", Date.now.timeIntervalSince(factsStarted))) s")
+            let coachSide = game.playerSide.opponent
+            let factsText = facts.isEmpty ? "" : "Facts worked out for this question, each checked with Stockfish:\n"
+                + facts.map { "- " + PerspectiveRewriter.labeled($0, coach: coachSide) }.joined(separator: "\n")
             let message = [
-                PerspectiveRewriter.labeled(gameNotesText(), coach: game.playerSide.opponent),
-                "Board now: " + PerspectiveRewriter.labeled(boardText(game.fen), coach: game.playerSide.opponent),
+                PerspectiveRewriter.labeled(gameNotesText(), coach: coachSide),
+                "Board now: " + PerspectiveRewriter.labeled(boardText(game.fen), coach: coachSide),
                 engine,
                 questionLessonContext(),
+                factsText,
                 "The student asks: \"\(question)\"",
                 coach.claudeCues(),
-            ].joined(separator: "\n")
+            ].filter { !$0.isEmpty }.joined(separator: "\n")
+            #if DEBUG
+            GeminiSpeech.record("ASK message:\n\(message)")
+            #endif
             let schema: [String: Any] = [
                 "type": "object", "properties": ["say": ["type": "string"]], "required": ["say"], "additionalProperties": false,
             ]
@@ -2811,6 +3207,7 @@ final class AppModel {
                     throw error
                 }
                 gameLog.append("\(answerer) answered in \(String(format: "%.1f", Date.now.timeIntervalSince(started))) s")
+                logQuestion(question, answer: answer.say, answeredBy: answerer, facts: facts)
                 await coach.say(answer.say, source: answerer)
             } catch {
                 gameLog.append("\(answerer) couldn't answer (\(error.localizedDescription))")
@@ -2823,7 +3220,11 @@ final class AppModel {
     You are a chess coach and also the student's opponent, sitting across the board. Answer the student's question \
     in one to three short spoken sentences, from your notes on the game, the board facts and Stockfish's lines you \
     are given. Work out on the board what a line shows before you describe it, and never claim anything the board \
-    and lines don't support. The notes name owners as "the coach" and "the student" only so you know whose piece is \
+    and lines don't support. When facts were worked out for the question, answer from them: say what happens in the \
+    line, naming the pieces and squares, and how it compares with the best move when that helps. Questions are \
+    often about the student's last move or the move from their game, and those facts say so. Never call a piece \
+    defended or undefended, or a move good or bad, against what the facts say. If the facts and lines don't settle \
+    the question, say what they do show and that you aren't sure of the rest. The notes name owners as "the coach" and "the student" only so you know whose piece is \
     whose: speak to the student as "you" and of your own pieces as "my". \(CoachMoveChoice.personality) \(CoachMoveChoice.squareRule) Don't \
     mention Stockfish or the engine unless they ask what the computer thinks, and don't reveal your own next move \
     unless they ask for a hint.
@@ -2910,8 +3311,12 @@ final class AppModel {
         if let focus = focusAreas.first, record.playerMoves.count >= 15 {
             let times = record.playerMoves.filter { $0.themes.contains(focus.theme) && ($0.quality?.severity ?? 0) >= 3 }.count
             let topic = LessonBuilder.themeTitle(focus.theme).lowercased()
-            if times == 0 {
+            // Only a clean game shows a habit taking hold; a loss full of other mistakes is no moment for praise.
+            let serious = record.playerMoves.filter { ($0.quality?.severity ?? 0) >= 3 }.count
+            if times == 0, serious <= 1, result != .loss {
                 notes.append("And on \(topic), the thing we're working on: not one slip this game. That's the habit taking hold.")
+            } else if times == 0, serious >= 2 {
+                notes.append("You made \(serious) big mistakes this game, of a different kind from \(topic), the thing we're working on.")
             } else if times >= 2 {
                 notes.append("\(topic.prefix(1).uppercased() + topic.dropFirst()) came up \(times) times again, so we'll keep working on it.")
             }
@@ -2922,7 +3327,12 @@ final class AppModel {
             let old = settings.adaptiveRating
             settings.adaptiveRating = OpponentPicker.adjustedRating(old, after: result, accuracy: record.accuracy)
             if settings.adaptiveRating > old { notes.append("Next game your opponent will be a little stronger.") }
-            if settings.adaptiveRating < old { notes.append("Next game your opponent will be a little gentler.") }
+        }
+        // A tip from this game's most common kind of mistake, in place of any word about an easier opponent.
+        let mistakeThemes = record.playerMoves.filter { ($0.quality?.severity ?? 0) >= 3 }.compactMap(\.themes.first)
+        if let theme = Dictionary(grouping: mistakeThemes, by: { $0 }).max(by: { $0.value.count < $1.value.count })?.key {
+            let lead = ["One tip for next game:", "Something to try next game:", "For next time:"].randomElement() ?? "For next time:"
+            notes.append(lead + " " + LessonBuilder.anyHabit(for: theme))
         }
         rebuildLessons()
         if let lesson = activeLesson, lesson.kind == .themedGame {
@@ -3750,6 +4160,122 @@ final class AppModel {
         }
     }
 
+    // MARK: Explore
+
+    /// True while the player moves both sides freely from a lesson position, to see what would happen.
+    private(set) var isExploring = false { didSet { pauseLessonClock(isExploring || isAskingCoach) } }
+    /// The positions played while exploring, the lesson position first, for Undo and Reset.
+    @ObservationIgnored private var explorePositions: [String] = []
+    /// Where the lesson was when exploring began, to go back to with Done.
+    @ObservationIgnored private var exploreReturnFEN: String?
+
+    /// Exploring opens once a lesson position has been solved or its answer shown, so it can't give the answer away.
+    var canExplore: Bool {
+        activeLesson != nil && !isExploring && !isBusy && (lessonPhase == .solved || lessonPhase == .revealed)
+    }
+
+    var canUndoExplore: Bool { isExploring && explorePositions.count > 1 }
+
+    /// Sets the lesson position back up and hands the player both sides.
+    func startExploring() async {
+        guard canExplore, let lesson = activeLesson, let fen = lesson.fen else { return }
+        // A line still playing from the explanation stops, so it doesn't redraw the board under the player.
+        previewGeneration += 1
+        isPreviewing = false
+        exploreReturnFEN = game.fen
+        explorePositions = [fen]
+        isExploring = true
+        coach.stopSpeaking()
+        coach.clearGuidance()
+        setExplorePosition(fen, lastMove: nil)
+        gameLog.append("Exploring from \(fen)")
+        await coach.say("Move the pieces for both sides to see what happens. Undo takes a move back, and Done returns to the lesson.")
+    }
+
+    /// A move for whichever side is to move.
+    private func exploreMove(_ uci: String) async {
+        guard let applied = GameSession.appliedMove(uci, from: game.fen) else {
+            boardScene.reconcile(with: game.placement)
+            return
+        }
+        isBusy = true
+        defer { isBusy = false }
+        await boardScene.apply(applied, settling: true, placement: GameSession.placement(of: applied.fenAfter))
+        explorePositions.append(applied.fenAfter)
+        setExplorePosition(applied.fenAfter, lastMove: applied)
+        playCheckSound(after: applied)
+        // The side to move is now in hand, so having no legal move while in check is mate.
+        if let snapshot = Snapshot(fen: applied.fenAfter), snapshot.isInCheck(snapshot.sideToMove), game.legalMoveUCIs.isEmpty {
+            await coach.say("Checkmate.")
+        }
+    }
+
+    func undoExplore() {
+        guard canUndoExplore else { return }
+        explorePositions.removeLast()
+        setExplorePosition(explorePositions.last ?? game.fen, lastMove: nil)
+    }
+
+    func resetExplore() {
+        guard isExploring, let first = explorePositions.first else { return }
+        explorePositions = [first]
+        setExplorePosition(first, lastMove: nil)
+    }
+
+    /// Back to the lesson as it was before exploring.
+    func finishExploring() {
+        guard isExploring, let lesson = activeLesson else { return }
+        isExploring = false
+        explorePositions = []
+        let fen = exploreReturnFEN ?? lesson.fen ?? game.fen
+        exploreReturnFEN = nil
+        _ = game.start(from: fen, playerSide: lesson.playerSide)
+        boardScene.reset(to: game.placement)
+        boardScene.showLastMove(nil)
+        refreshCheck()
+        refreshEvaluation()
+    }
+
+    /// Puts `fen` on the board with the side to move in hand, and updates the evaluation from Stockfish.
+    private func setExplorePosition(_ fen: String, lastMove: AppliedMove?) {
+        let side = Snapshot(fen: fen)?.sideToMove ?? game.playerSide
+        _ = game.start(from: fen, playerSide: side)
+        boardScene.clearGuidance()
+        boardScene.reset(to: game.placement)
+        boardScene.showLastMove(lastMove)
+        refreshCheck()
+        refreshEvaluation()
+        Task {
+            let lines = await analysis(of: fen, multiPV: 2)?.lines ?? []
+            guard isExploring, game.fen == fen else { return }
+            refreshEvaluation()
+            showBestMoves(lines, from: fen)
+        }
+    }
+
+    /// Stockfish's two best moves for the side to move, as arrows on the board and in words on the panel.
+    private func showBestMoves(_ lines: [EngineLine], from fen: String) {
+        guard let snapshot = Snapshot(fen: fen) else { return }
+        let side = snapshot.sideToMove == .white ? "White" : "Black"
+        var arrows: [GuidanceArrow] = []
+        var words: [String] = []
+        for (index, line) in lines.prefix(2).enumerated() {
+            guard let uci = line.moves.first, let san = SANFormatter.san(for: uci, from: fen),
+                  let from = Squares.parse(uci.prefix(2)), let to = Squares.parse(uci.dropFirst(2).prefix(2)) else { continue }
+            arrows.append(GuidanceArrow(from: from, to: to, role: index == 0 ? .idea : .yours))
+            let spoken = SpokenNotation.speak(san: san)
+            words.append((index == 0 ? "Best for \(side): " : "Next best: ") + spoken + " (\(line.score.shortDescription))")
+        }
+        if words.isEmpty {
+            coach.showSpokenLine(game.outcome.map { $0.summary(for: snapshot.sideToMove) } ?? "No moves left.", source: "Stockfish")
+            return
+        }
+        coach.showSpokenLine(words.joined(separator: ". ") + ".", source: "Stockfish")
+        // Drawn after the line is shown, so these arrows replace any the panel line would draw.
+        boardScene.clearGuidance()
+        boardScene.showGuidance(CoachGuidance(marks: [], arrow: arrows.first, moreArrows: Array(arrows.dropFirst())))
+    }
+
     // MARK: Tap to move
 
     /// The square of a piece chosen by a tap, waiting for a second tap on the square it should go to.
@@ -3808,6 +4334,57 @@ final class AppModel {
 
     private var opponentThinkTime: Int {
         settings.opponentFullStrength ? 1500 : 700
+    }
+
+    // MARK: Saved positions
+
+    /// The position a save would keep: the lesson's position while a lesson is on, otherwise the board.
+    private var positionToSave: SavedPosition? {
+        if let lesson = activeLesson, !isExploring, let fen = lesson.fen {
+            let example = lesson.examples.indices.contains(lesson.exampleIndex) ? lesson.examples[lesson.exampleIndex] : nil
+            let source = lesson.examples.count > 1 ? "Example \(lesson.exampleIndex + 1) of \(lesson.examples.count)" : "Lesson position"
+            let explanation = example?.explanation ?? lesson.explanation?.replacingOccurrences(of: "That's it. ", with: "")
+            return SavedPosition(fen: fen, title: lesson.title, source: source, intro: example?.intro,
+                                 solutionUCIs: lesson.solutionUCIs, solutionSAN: lesson.solutionSAN,
+                                 explanation: explanation, mateIn: lesson.mateIn)
+        }
+        let fen = game.fen
+        guard let snapshot = Snapshot(fen: fen) else { return nil }
+        let side = snapshot.sideToMove == .white ? "White" : "Black"
+        let opponent = coach.opponentName.map { "your game against \($0)" } ?? "your game"
+        return SavedPosition(fen: fen, title: "From \(opponent)", source: "Move \(snapshot.fullmoveNumber), \(side) to move")
+    }
+
+    /// Whether the position a save would keep is already saved.
+    var currentPositionSaved: Bool {
+        positionToSave.map { savedPositions.contains(fen: $0.fen) } ?? false
+    }
+
+    /// Keeps the current position under My positions in Learn.
+    func saveCurrentPosition() {
+        guard let position = positionToSave else { return }
+        savedPositions.add(position)
+        gameLog.append("Saved position: \(position.title), \(position.source). \(position.fen)")
+    }
+
+    /// Sets a saved position up as a one-position lesson. Without a known answer, any move Stockfish rates as
+    /// good counts.
+    func practice(_ saved: SavedPosition) async {
+        var solution = saved.solutionUCIs
+        if solution.isEmpty, let lines = await analysis(of: saved.fen, multiPV: 3) {
+            solution = GameReviewer.goodMoves(in: lines)
+        }
+        guard let first = solution.first,
+              let san = saved.solutionSAN ?? SANFormatter.san(for: first, from: saved.fen),
+              var lesson = Lesson.findAgain(
+                  id: "saved-\(saved.id.uuidString)", title: saved.title,
+                  intro: saved.intro ?? "A position you saved. Find the best move.",
+                  fen: saved.fen, uci: first, san: san,
+                  explanation: saved.explanation ?? "That's the move: \(SpokenNotation.speak(san: san)).",
+                  mateIn: saved.mateIn)
+        else { return }
+        lesson.solutionUCIs = solution
+        await startLesson(lesson)
     }
 
     private func analysis(of fen: String, multiPV: Int) async -> EngineAnalysis? {

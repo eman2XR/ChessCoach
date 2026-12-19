@@ -13,8 +13,11 @@ and publish one lesson that targets the thing most worth fixing right now. The V
    over 60 games takes about half an hour.
 3. Read the summary it prints and `build/daily/report.json`, and the coach's notebook in `build/daily/notebook.json`
    (copied from the headset by `fetch`): what the player told the coach (goals, what they find hard, how they like
-   to be coached), their lesson attempts by theme, and the positions scheduled to come back. Let the notes shape the
-   lesson: a stated goal or struggle beats a small statistical edge. The headset already builds a review of every
+   to be coached), their lesson attempts by theme, and the positions scheduled to come back. Also read the questions
+   the player asked the coach out loud (`daily.py questions`, downloaded by `fetch` from `questions/` in the repo):
+   each has the position, the lesson or game it came from and the answer they got. A question shows what they don't
+   yet see, and a wrong or vague answer is worth a lesson that explains it properly. Let the notes and questions
+   shape the lesson: a stated goal, struggle or repeated question beats a small statistical edge. The headset already builds a review of every
    new game and a training plan by itself, so the daily lesson should go deeper than those: a pattern across games,
    a plan or a technique, explained like a coach who knows them. Look at the newest games first (the last 7 days count
    most) and at what was already published (`daily.py history`). Don't repeat the previous two lessons' theme
@@ -22,9 +25,11 @@ and publish one lesson that targets the thing most worth fixing right now. The V
 4. Think it through like a coach. Pick one idea that would have saved the most points recently. Group mistakes by
    what actually went wrong, not just the tag: read `refutation`, `refutationInWords`, `topLines` and `bestInWords`
    for each candidate position. Tags can be wrong; trust the lines.
-5. Choose 3 to 5 positions from the player's own games that show that idea, newest first, plus 1 to 3 puzzles on
-   the same idea from `daily.py puzzles THEME RATING` (themes: hanging_piece, missed_tactic, allowed_tactic,
-   missed_threat, missed_mate, allowed_mate, back_rank, endgame_technique, undeveloped_pieces, early_queen).
+5. Choose 3 or 4 positions in all: 2 or 3 from the player's own games that show that idea, newest first, plus one
+   puzzle on the same idea from `daily.py puzzles THEME RATING` (themes: hanging_piece, missed_tactic,
+   allowed_tactic, missed_threat, missed_mate, allowed_mate, back_rank, endgame_technique, undeveloped_pieces,
+   early_queen). A lesson should take about five minutes (three to seven): the player asked for that on 2026-12-04,
+   and the app stops a lesson after the position that runs past five minutes, so positions past that are never seen.
 6. For every position, check the explanation against the engine before writing it:
    `Packages/CoachCore/.build/debug/CoachLab --explain-refutation "FEN" UCI` shows what follows a move. Never claim
    something the lines don't show.
@@ -59,9 +64,26 @@ and publish one lesson that targets the thing most worth fixing right now. The V
 ```
 
 - Use `mateIn` only for forced mates; the app then requires mate and plays the defence.
+- An answer of three or more moves (the player's move, the reply, the player's next move) is a line: only the listed
+  moves count, and the app plays the replies. Use it for plans and openings, where Stockfish rates many moves as
+  good; a single-move answer accepts any move Stockfish rates as good. `show` is a line the board plays while the
+  explanation is read; it starts with the answer's last move.
+- Teach, don't only test (the player asked for this on 2026-12-13). Give each position `teach`: the tactic named and
+  explained in two or three plain sentences (what it is, how to spot it), ending with the prompt ("Find the mate in
+  one."); the intro then only says where the position came from and what they played. Give `mistake` and `gameLine`:
+  what went wrong in their game, said while the board plays their move and what followed (`gameLine` is UCI from the
+  position, starting with their move). The `explanation`, said after the move is found, says why it works. With this
+  much talk, three positions make a five-minute lesson.
+- Give each position `facts`: two to four short sentences the voice can use when the player asks about it, such as
+  what the move from their game runs into, the tempting wrong moves and their scores, and lines the explanation
+  names. Check every one with the engine; the voice repeats them as true. The app also works out facts for the moves
+  a question names, and `daily.py questions` prints the facts each answer was given.
 - The coach in the app plays the other side, so in explanations write about the opponent's pieces as "your
   opponent's"; the app turns that into first person.
 - Plain spoken English: say moves in words ("knight to f3"), one or two short sentences per explanation, no symbols.
+- Keep it short enough for five minutes: the concept in two sentences (about 45 words), each intro under 30 words
+  and each explanation under 45. `daily.py check` estimates the length from the spoken words (2.3 words a second,
+  measured on the phone) and 35 seconds per position, and fails a lesson estimated over 5.5 minutes.
 - Habit tips should fit the game length: in blitz, a two-second check of what the opponent's last move attacks.
 
 ## When nothing is new

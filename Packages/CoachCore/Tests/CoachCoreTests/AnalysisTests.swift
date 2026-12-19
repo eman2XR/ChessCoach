@@ -183,3 +183,27 @@ struct MoveReviewTests {
         #expect(MoveReviewer.accuracy(loss: 40) < 20)
     }
 }
+
+@Suite("Lost positions and invented tactics")
+struct LostPositionTests {
+    @Test func allowingMateInOneIsABlunderEvenWhenLost() {
+        // From the student's game: White is lost either way, but rook to f1 allows mate at once.
+        let fen = "8/1p2k1p1/p7/3Bp3/4PP2/3PBqPb/PPP4P/R5K1 w - - 1 26"
+        let before = EngineAnalysis(fen: fen, lines: [
+            EngineLine(rank: 1, depth: 18, score: .mate(-3), moves: ["e3c5", "e7d7"]),
+        ])
+        let after = EngineAnalysis(fen: "8/1p2k1p1/p7/3Bp3/4PP2/3PBqPb/PPP4P/5RK1 b - - 2 26", lines: [
+            EngineLine(rank: 1, depth: 18, score: .mate(1), moves: ["f3f1"]),
+        ])
+        #expect(MoveClassifier.assess(before: before, after: after, playedUCI: "a1f1").quality == .blunder)
+    }
+
+    @Test func aReplyNamingAPinTheFactsDontGiveIsRejected() {
+        var brief = CoachBrief(kind: .opponentMove, situation: "The coach moved.")
+        brief.facts = ["My queen moves to h6."]
+        let invented = CoachReply(say: "My queen is eyeing your bishop, and your pawn gets pinned to your king.")
+        #expect(ReplyVerifier.problems(with: invented, for: brief).contains { $0.contains("pin") })
+        brief.facts.append("It pins your pawn to your king.")
+        #expect(!ReplyVerifier.problems(with: invented, for: brief).contains { $0.contains("pin") })
+    }
+}

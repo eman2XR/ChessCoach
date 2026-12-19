@@ -88,8 +88,11 @@ struct CoachMemoryTests {
         #expect(review.id == "review-g1")
         #expect(review.category == "review")
         #expect(review.exampleCount == 1)
-        #expect(review.intro.contains("opposite sides"))
-        #expect(review.intro.contains("move 6"))
+        #expect(review.intro.contains("move 6"), "\(review.intro)")
+        // Short and spoken: three sentences at most before the first moment, the opponent named once.
+        let overview = review.intro.components(separatedBy: " Move 6.").first ?? review.intro
+        #expect(overview.split(separator: ".").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.count <= 3, "\(overview)")
+        #expect(review.intro.components(separatedBy: Self.game().opponentName).count == 2)
         #expect(review.playedSAN == "Qd2")
     }
 
@@ -103,8 +106,8 @@ struct CoachMemoryTests {
         record.moves[10].themes = ["missed_tactic"]
         record.moves[10].loss = 60
         let review = try #require(GameReview.lesson(for: record))
-        #expect(review.intro.contains("turned on move 3"))
-        #expect(review.intro.contains("chance on move 6"))
+        #expect(review.intro.contains("move 3,"))
+        #expect(!review.intro.contains("move 6,"))
     }
 
     @Test func aFreshLossIsReviewedFirst() {

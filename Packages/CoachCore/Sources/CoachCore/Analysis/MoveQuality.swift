@@ -92,8 +92,16 @@ public enum MoveClassifier {
         }
 
         let loss = max(0, winBefore - winAfter)
+        // Winning chances are zero in every lost line, so a move that allows mate at once can look as good as the
+        // best defence. Allowing mate in one when the best move didn't is a blunder all the same.
+        var allowsMateInOne = false
+        if terminal == nil, case .mate(1)? = after?.best?.score {
+            if case .mate(-1)? = before.best?.score {} else { allowsMateInOne = true }
+        }
         let quality: MoveQuality
-        if isBookMove && loss < goodLimit {
+        if allowsMateInOne {
+            quality = .blunder
+        } else if isBookMove && loss < goodLimit {
             quality = .book
         } else if playedUCI == bestUCI || terminal == .checkmate {
             quality = wasOnlyMove ? .great : .best

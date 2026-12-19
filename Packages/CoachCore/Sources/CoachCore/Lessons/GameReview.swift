@@ -66,41 +66,43 @@ public enum GameReview {
         return losing.first { ($0.loss ?? 0) >= 15 } ?? losing.max { ($0.loss ?? 0) < ($1.loss ?? 0) }
     }
 
-    /// The story of the game in a few spoken sentences.
+    /// The game in three short spoken sentences: which game, the moment it turned on, and how many moments
+    /// follow. The wording varies from game to game but stays the same for one game, so carrying on later
+    /// sounds the same.
     static func overview(of record: GameRecord, moments: [MoveRecord], timeClass: TimeClass, opening: String?, result: String) -> String {
-        var parts = ["Let's go through your \(timeClass == .untimed ? "" : timeClass.title + " ")game against \(record.opponentName)\(opening.map { ", a \($0)" } ?? "")."]
-
-        let castles = record.moves.filter { $0.san.hasPrefix("O-O") }
-        let mine = castles.first { $0.side == record.playerSide }?.san
-        let theirs = castles.first { $0.side != record.playerSide }?.san
-        if let mine, let theirs, (mine == "O-O-O") != (theirs == "O-O-O") {
-            parts.append("The kings castled on opposite sides, which turns a game into a race: whoever opens lines against the other king first usually wins.")
-        } else if mine == nil, record.moves.count > 40 {
-            parts.append("Your king never castled, so it stayed in the middle while the position opened.")
-        }
+        let pick = record.id.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
+        func choose(_ options: [String], _ salt: Int) -> String { options[(pick + salt) % options.count] }
+        let kind = timeClass == .untimed ? "" : timeClass.title + " "
+        let name = record.opponentName
+        let openingPart = opening.map { ", a \($0)" } ?? ""
+        var parts = [choose([
+            "Your \(kind)game against \(name)\(openingPart).",
+            "Let's look at your game against \(name)\(openingPart).",
+            "Back to your \(kind)game against \(name)\(openingPart).",
+            "Here's your game against \(name)\(openingPart).",
+        ], 0)]
 
         if let turning = turningPoint(record) {
-            var sentence = "The game turned on move \((turning.ply + 1) / 2), \(SpokenNotation.speak(san: turning.san))"
-            if let seconds = turning.thinkSeconds, seconds >= 15 { sentence += ", which you thought about for \(Int(seconds.rounded())) seconds" }
-            parts.append(sentence + ".")
-        }
-
-        let serious = record.playerMoves.filter { ($0.quality?.severity ?? 0) >= 3 }
-        if let limit = timeClass.fastMoveSeconds {
+            let move = "move \((turning.ply + 1) / 2), \(SpokenNotation.speak(san: turning.san))"
+            parts.append(choose([
+                "It turned on \(move).",
+                "The key moment was \(move).",
+                "Most of it comes down to \(move).",
+            ], 1))
+        } else if let limit = timeClass.fastMoveSeconds {
+            let serious = record.playerMoves.filter { ($0.quality?.severity ?? 0) >= 3 }
             let fast = serious.filter { ($0.thinkSeconds ?? 99) < limit }.count
             if serious.count >= 3, fast * 2 >= serious.count {
-                parts.append("\(fast) of your \(serious.count) big mistakes came on moves played in under \(Int(limit)) seconds.")
+                parts.append("\(fast) of your \(serious.count) big mistakes came in under \(Int(limit)) seconds.")
             }
         }
-        let phases = Dictionary(grouping: serious.compactMap(\.phase), by: { $0 }).mapValues(\.count)
-        if let worst = phases.max(by: { $0.value < $1.value }), worst.value >= 2, phases.count > 1 || serious.count >= 3 {
-            parts.append("Most of the trouble came in the \(worst.key.rawValue).")
-        }
-        let missed = record.playerMoves.filter { $0.themes.contains("missed_tactic") || $0.themes.contains("missed_mate") }
-        if let chance = missed.max(by: { ($0.loss ?? 0) < ($1.loss ?? 0) }), let best = chance.bestSAN {
-            parts.append("You also had a chance on move \((chance.ply + 1) / 2): \(SpokenNotation.speak(san: best)).")
-        }
-        parts.append("\(moments.count) moment\(moments.count == 1 ? "" : "s"), in the order they happened.")
+
+        let count = "\(moments.count) moment\(moments.count == 1 ? "" : "s")"
+        parts.append(choose([
+            "\(count) to look at, in order.",
+            "We'll go through \(count).",
+            "\(count), one at a time.",
+        ], 2))
         return parts.joined(separator: " ")
     }
 }

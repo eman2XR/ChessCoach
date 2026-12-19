@@ -43,6 +43,15 @@ public enum Curriculum {
         /// For the first position, when it comes from the student's games.
         var firstIntro: String?
         var played: String?
+        /// The line the board plays while the first position's explanation is read.
+        var show: [String]?
+        /// Facts about the first position for answering the student's questions, each checked with the engine.
+        var facts: [String]?
+        /// For the first position: the tactic explained before it is solved, what went wrong in the student's game,
+        /// and the game's moves from the position that show it.
+        var teach: String?
+        var mistake: String?
+        var gameLine: [String]?
     }
 
     struct ExampleEntry: Codable {
@@ -54,6 +63,15 @@ public enum Curriculum {
         var intro: String?
         /// For positions from the student's games: the move they played.
         var played: String?
+        /// The line the board plays while the explanation is read, when it isn't the engine's own continuation.
+        var show: [String]?
+        /// Facts about this position for answering the student's questions, each checked with the engine.
+        var facts: [String]?
+        /// The tactic explained before the position is solved.
+        var teach: String?
+        /// What went wrong in the student's game, said while the board plays `gameLine`: their move and what followed.
+        var mistake: String?
+        var gameLine: [String]?
     }
 
     /// A lesson written for the student from their recent games and published to GitHub, in the curriculum's format
@@ -104,7 +122,8 @@ public enum Curriculum {
     static func lesson(from entry: Entry, idPrefix: String) -> Lesson? {
             guard let snapshot = Snapshot(fen: entry.fen) else { return nil }
             let all = [ExampleEntry(fen: entry.fen, solution: entry.solution, mateIn: entry.mateIn, explanation: entry.explanation,
-                                    intro: entry.firstIntro, played: entry.played)]
+                                    intro: entry.firstIntro, played: entry.played, show: entry.show, facts: entry.facts,
+                                    teach: entry.teach, mistake: entry.mistake, gameLine: entry.gameLine)]
                 + (entry.examples ?? [])
             var lesson = Lesson(
                 id: "\(idPrefix)\(entry.id)",
@@ -126,7 +145,9 @@ public enum Curriculum {
             lesson.examples = all.filter { Snapshot(fen: $0.fen) != nil }.map {
                 Lesson.Example(fen: $0.fen, solutionUCIs: $0.solution,
                                solutionSAN: $0.solution.first.flatMap { [fen = $0.fen] in SANFormatter.san(for: $0, from: fen) },
-                               explanation: $0.explanation, mateIn: $0.mateIn, intro: $0.intro, playedSAN: $0.played)
+                               explanation: $0.explanation, mateIn: $0.mateIn, intro: $0.intro, playedSAN: $0.played,
+                               shownUCIs: $0.show, facts: $0.facts, teach: $0.teach, mistake: $0.mistake,
+                               gameLineUCIs: $0.gameLine)
             }
             return lesson.example(0)
     }
@@ -190,5 +211,49 @@ public enum Curriculum {
                 intro: "Now one from a real game, harder than the last, rated about \((puzzle.rating + 25) / 50 * 50). You play \(side). \(goal)"))
         }
         return result
+    }
+}
+
+// Optional annotations decode forgivingly: one with the wrong type is left out instead of breaking the whole lesson,
+// so a malformed walkthrough or fact list never stops a lesson from being practiced.
+extension Curriculum.Entry {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        category = try c.decode(String.self, forKey: .category)
+        minRating = try c.decode(Int.self, forKey: .minRating)
+        maxRating = try c.decode(Int.self, forKey: .maxRating)
+        concept = try c.decode(String.self, forKey: .concept)
+        goal = try c.decode(String.self, forKey: .goal)
+        fen = try c.decode(String.self, forKey: .fen)
+        solution = try c.decode([String].self, forKey: .solution)
+        mateIn = try c.decodeIfPresent(Int.self, forKey: .mateIn)
+        explanation = try c.decode(String.self, forKey: .explanation)
+        examples = try c.decodeIfPresent([Curriculum.ExampleEntry].self, forKey: .examples)
+        firstIntro = try? c.decodeIfPresent(String.self, forKey: .firstIntro)
+        played = try? c.decodeIfPresent(String.self, forKey: .played)
+        show = try? c.decodeIfPresent([String].self, forKey: .show)
+        facts = try? c.decodeIfPresent([String].self, forKey: .facts)
+        teach = try? c.decodeIfPresent(String.self, forKey: .teach)
+        mistake = try? c.decodeIfPresent(String.self, forKey: .mistake)
+        gameLine = try? c.decodeIfPresent([String].self, forKey: .gameLine)
+    }
+}
+
+extension Curriculum.ExampleEntry {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        fen = try c.decode(String.self, forKey: .fen)
+        solution = try c.decode([String].self, forKey: .solution)
+        mateIn = try c.decodeIfPresent(Int.self, forKey: .mateIn)
+        explanation = try c.decode(String.self, forKey: .explanation)
+        intro = try? c.decodeIfPresent(String.self, forKey: .intro)
+        played = try? c.decodeIfPresent(String.self, forKey: .played)
+        show = try? c.decodeIfPresent([String].self, forKey: .show)
+        facts = try? c.decodeIfPresent([String].self, forKey: .facts)
+        teach = try? c.decodeIfPresent(String.self, forKey: .teach)
+        mistake = try? c.decodeIfPresent(String.self, forKey: .mistake)
+        gameLine = try? c.decodeIfPresent([String].self, forKey: .gameLine)
     }
 }

@@ -34,6 +34,8 @@ struct MiniBoardView: View {
     let fen: String
     var move: String?
     var size: CGFloat = 150
+    /// Files and ranks drawn in the edge squares, for a board that has to be read on its own, such as an export.
+    var coordinates = false
 
     private static let glyphs: [Character: String] = [
         "K": "\u{2654}", "Q": "\u{2655}", "R": "\u{2656}", "B": "\u{2657}", "N": "\u{2658}", "P": "\u{2659}",
@@ -67,6 +69,23 @@ struct MiniBoardView: View {
                         ZStack {
                             Rectangle().fill(light ? Color(red: 0.93, green: 0.86, blue: 0.72) : Color(red: 0.62, green: 0.45, blue: 0.30))
                             if marked.contains(name) { Rectangle().fill(Color.yellow.opacity(0.45)) }
+                            if coordinates {
+                                let ink = light ? Color(red: 0.62, green: 0.45, blue: 0.30) : Color(red: 0.93, green: 0.86, blue: 0.72)
+                                if visualRow == 7 {
+                                    Text(String(name.prefix(1)))
+                                        .font(.system(size: cell * 0.2, weight: .semibold))
+                                        .foregroundStyle(ink)
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                                        .padding(cell * 0.05)
+                                }
+                                if visualColumn == 0 {
+                                    Text(String(name.dropFirst()))
+                                        .font(.system(size: cell * 0.2, weight: .semibold))
+                                        .foregroundStyle(ink)
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                                        .padding(cell * 0.05)
+                                }
+                            }
                             if let piece, let glyph = Self.glyphs[piece] {
                                 Text(glyph)
                                     .font(.system(size: cell * 0.82))

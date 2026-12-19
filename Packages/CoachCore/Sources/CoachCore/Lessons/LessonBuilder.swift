@@ -31,6 +31,15 @@ public struct Lesson: Codable, Sendable, Hashable, Identifiable {
     public var solutionSAN: String?
     /// What the coach says once the student finds the move.
     public var explanation: String?
+    /// The line the board plays while the explanation is read, when the lesson names one.
+    public var shownUCIs: [String]?
+    /// Facts about the position on the board, for answering the student's questions about it.
+    public var facts: [String]?
+    /// The tactic explained before the position is solved, what went wrong in the student's game, and the game's
+    /// moves that show it.
+    public var teach: String?
+    public var mistake: String?
+    public var gameLineUCIs: [String]?
 
     /// For opening repair: the moves from the start position, played before the student has to find the move.
     public var lineUCIs: [String] = []
@@ -64,8 +73,24 @@ public struct Lesson: Codable, Sendable, Hashable, Identifiable {
         /// For positions from the student's games: the move they played.
         public var playedSAN: String?
 
+        /// The line the board plays while the explanation is read, when the lesson names one.
+        public var shownUCIs: [String]?
+        /// Facts about the position for answering the student's questions, each checked with the engine.
+        public var facts: [String]?
+        /// The tactic explained before the position is solved.
+        public var teach: String?
+        /// What went wrong in the student's game, said while the board plays `gameLineUCIs` from the position.
+        public var mistake: String?
+        public var gameLineUCIs: [String]?
+
         public init(fen: String, solutionUCIs: [String], solutionSAN: String?, explanation: String, mateIn: Int?,
-                    intro: String? = nil, playedSAN: String? = nil) {
+                    intro: String? = nil, playedSAN: String? = nil, shownUCIs: [String]? = nil, facts: [String]? = nil,
+                    teach: String? = nil, mistake: String? = nil, gameLineUCIs: [String]? = nil) {
+            self.shownUCIs = shownUCIs
+            self.facts = facts
+            self.teach = teach
+            self.mistake = mistake
+            self.gameLineUCIs = gameLineUCIs
             self.fen = fen
             self.solutionUCIs = solutionUCIs
             self.solutionSAN = solutionSAN
@@ -111,6 +136,24 @@ public struct Lesson: Codable, Sendable, Hashable, Identifiable {
         return lesson.example(0)
     }
 
+    /// A revisit lesson saved before its intros stopped naming where each position came from ("From the knight
+    /// fork."), which gave the answer away, with those intros replaced. Other lessons are returned as they are.
+    public func withoutNamedSources() -> Lesson {
+        guard category == "revisit" else { return self }
+        var lesson = self
+        lesson.examples = examples.map { example in
+            var example = example
+            if let intro = example.intro, intro.hasPrefix("From "), intro.hasSuffix(" Find the best move.") {
+                example.intro = "A position you missed before. Find the best move."
+            }
+            return example
+        }
+        if let base = storedLessonIntro, let range = base.range(of: #"These are positions you missed in earlier lessons, on [^.]*\."#, options: .regularExpression) {
+            lesson.storedLessonIntro = base.replacingCharacters(in: range, with: "These are positions you missed in earlier lessons.")
+        }
+        return lesson.example(exampleIndex)
+    }
+
     /// The same lesson set up on example `index`, introduced briefly since the idea has already been explained.
     public func example(_ index: Int) -> Lesson {
         guard examples.indices.contains(index) else { return self }
@@ -125,6 +168,11 @@ public struct Lesson: Codable, Sendable, Hashable, Identifiable {
         lesson.solutionUCIs = example.solutionUCIs
         lesson.solutionSAN = example.solutionSAN
         lesson.explanation = "That's it. \(example.explanation)"
+        lesson.shownUCIs = example.shownUCIs
+        lesson.facts = example.facts
+        lesson.teach = example.teach
+        lesson.mistake = example.mistake
+        lesson.gameLineUCIs = example.gameLineUCIs
         lesson.mateIn = example.mateIn
         if let side = Snapshot(fen: example.fen)?.sideToMove { lesson.playerSide = side }
         if let own = example.intro {
@@ -255,7 +303,7 @@ public enum LessonBuilder {
         if errors.count >= 3, quickErrors.count * 2 >= errors.count {
             intro += " Most of your big mistakes came on moves you played in a few seconds, so slow down whenever pieces can be taken."
         }
-        intro += " I'll set your opponent a bit gentler and point out every time this comes up."
+        intro += " I'll point it out every time it comes up."
         return Lesson(
             id: "themed-\(theme ?? "general")",
             kind: .themedGame,
@@ -315,14 +363,65 @@ public enum LessonBuilder {
         }
     }
 
-    static func habit(for theme: String?) -> String {
+    /// The habit that prevents a kind of mistake, in its plain form, used where the wording must stay the same.
+    public static func habit(for theme: String?) -> String {
+        habitVariants(for: theme)[0]
+    }
+
+    /// The same habit in a different wording each time, so it doesn't sound like a recording.
+    public static func anyHabit(for theme: String?) -> String {
+        habitVariants(for: theme).randomElement() ?? habit(for: theme)
+    }
+
+    /// The kind of mistake a habit tip was written for, found from any of its wordings.
+    public static func theme(ofHabit text: String) -> String? {
+        let themes = ["hanging_piece", "allowed_tactic", "allowed_mate", "missed_threat", "missed_tactic",
+                      "undeveloped_pieces", "endgame_technique"]
+        return themes.first { habitVariants(for: $0).contains { text.contains($0) } }
+    }
+
+    /// Ways of putting each habit. Written with "your opponent", which the coach turns into "I" when it speaks.
+    static func habitVariants(for theme: String?) -> [String] {
         switch theme {
-        case "hanging_piece": "Before you let go of a piece, check that it, and everything it was guarding, is protected."
-        case "allowed_tactic", "allowed_mate", "back_rank", "missed_threat": "After every move your opponent makes, ask what it attacks before you choose your own."
-        case "missed_tactic", "missed_mate": "On every move, look at checks, captures and attacks first."
-        case "undeveloped_pieces", "early_queen": "In the opening, bring out knights and bishops and castle before going after anything."
-        case "endgame_technique": "In the endgame, bring your king into play and push passed pawns."
-        default: "Before each move, find your least active piece and ask how to improve it."
+        case "hanging_piece": [
+            "Before you let go of a piece, check that it, and everything it was guarding, is protected.",
+            "Count defenders before you move: a piece attacked more often than it's guarded will be lost.",
+            "Every move, glance over your pieces: is anything left with nothing guarding it?",
+        ]
+        // A move that let a tactic in is about checking your own move; a threat missed is about reading theirs.
+        case "allowed_tactic": [
+            "Before you let go of a piece, ask what your opponent can do next: every check, capture and double attack.",
+            "A quick blunder check saves games: before you move, picture the strongest reply your opponent has.",
+            "When a piece lands on a new square, ask what your opponent can attack there, and what it stopped guarding.",
+        ]
+        case "allowed_mate", "back_rank": [
+            "Before each move, ask whether your opponent can give check, and whether your king has a square to escape to.",
+            "Give your king some air: one pawn move that opens an escape square can save the game.",
+            "Before each move, look at every check your opponent can give.",
+        ]
+        case "missed_threat": [
+            "After every move your opponent makes, ask what it attacks before you choose your own.",
+            "After each of your opponent's moves, ask what it attacks now that it didn't before.",
+            "There's a point to every move your opponent makes: find it before you choose yours.",
+        ]
+        case "missed_tactic", "missed_mate": [
+            "On every move, look at checks, captures and attacks first.",
+            "Before settling on a quiet move, list every check and capture you have.",
+            "Look for forcing moves first: checks, then captures, then attacks.",
+        ]
+        case "undeveloped_pieces", "early_queen": [
+            "In the opening, bring out knights and bishops and castle before going after anything.",
+            "Get your knights and bishops out and your king castled before you start an attack.",
+        ]
+        case "endgame_technique": [
+            "In the endgame, bring your king into play and push passed pawns.",
+            "In the endgame your king is a fighting piece: walk it toward the middle.",
+            "Passed pawns want pushing, and your king should go with them.",
+        ]
+        default: [
+            "Before each move, find your least active piece and ask how to improve it.",
+            "When nothing is happening, improve your worst piece.",
+        ]
         }
     }
 
@@ -339,9 +438,20 @@ public enum LessonBuilder {
 
 /// A gentler opponent below the engine's lowest rating: it picks among the engine's top lines, more loosely and
 /// with more slips the lower the rating.
+///
+/// Moves are weighed by the material they give up rather than by winning chances: once a side is losing, every
+/// line has nearly zero winning chances, and weighing by those would let it drop its pieces one after another.
 public enum OpponentPicker {
     /// The engine's own strength limit starts here; below it the picker takes over.
     public static let engineMinimumRating = 1320
+
+    /// A score in centipawns for the side to move, with mates counted as a large but bounded amount.
+    static func centipawns(_ score: EngineScore) -> Double {
+        switch score {
+        case .centipawns(let value): Double(max(-1500, min(1500, value)))
+        case .mate(let moves): moves > 0 ? 1500 : -1500
+        }
+    }
 
     /// A move from `analysis`, which should hold several lines.
     public static func choose(from analysis: EngineAnalysis, rating: Int, using random: inout some RandomNumberGenerator) -> String? {
@@ -349,13 +459,19 @@ public enum OpponentPicker {
         guard let best = lines.first?.moves.first else { return nil }
         guard rating < engineMinimumRating, lines.count > 1 else { return best }
         let skill = min(1, max(0, Double(rating - 400) / Double(engineMinimumRating - 400)))
+        let scores = lines.map { centipawns($0.score) }
+        let top = scores.max() ?? 0
+        // An occasional slip: any weaker line that gives up no more than a bounded amount, about three pawns near
+        // 1000 and more than a minor piece near 400.
         if Double.random(in: 0..<1, using: &random) < (1 - skill) * 0.12 {
-            return lines.last?.moves.first
+            let slipLimit = 150 + (1 - skill) * 400
+            let slips = zip(lines, scores).dropFirst().filter { top - $0.1 <= slipLimit }
+            if let slip = slips.randomElement(using: &random) {
+                return slip.0.moves.first
+            }
         }
-        let temperature = 2 + (1 - skill) * 25
-        let chances = lines.map { WinProbability.forSideToMove($0.score) }
-        let top = chances.max() ?? 50
-        let weights = chances.map { exp(($0 - top) / temperature) }
+        let temperature = 80 + (1 - skill) * 320
+        let weights = scores.map { exp(($0 - top) / temperature) }
         var pick = Double.random(in: 0..<weights.reduce(0, +), using: &random)
         for (line, weight) in zip(lines, weights) {
             pick -= weight

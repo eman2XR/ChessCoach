@@ -17,6 +17,8 @@ struct LabOptions {
     var limit = 15
     var verifyCurriculum = false
     var refutation: (fen: String, uci: String)?
+    /// The student's side, the position, the question, and the position before the student's last move (or empty).
+    var questionFacts: [String]?
     var mistakesReport: (pgn: String, cache: String, out: String)?
     var verifyLesson: String?
     var perspectiveAudit: Int?
@@ -384,6 +386,7 @@ while !arguments.isEmpty {
         exit(0)
     case "--verify-curriculum": options.verifyCurriculum = true
     case "--explain-refutation": options.refutation = (value(), value())
+    case "--question-facts": options.questionFacts = [value(), value(), value(), value()]
     case "--mistakes-report": options.mistakesReport = (value(), value(), value())
     case "--verify-lesson": options.verifyLesson = value()
     case "--perspective-audit": options.perspectiveAudit = Int(value()) ?? 5
@@ -442,6 +445,23 @@ do {
     }
     if let path = options.verifyLesson {
         exit(verifyLessonFile(path, engine: engine) == 0 ? 0 : 1)
+    }
+    if let question = options.questionFacts, question.count == 4 {
+        // The facts the coach is given to answer a spoken question, worked out with the engine.
+        let student: Side = question[0] == "black" ? .black : .white
+        var positions = [QuestionFacts.Position(fen: question[1], label: "the position on the board now")]
+        // The position before the student's last move, as "FEN|uci".
+        let before = question[3].split(separator: "|").map(String.init)
+        if before.count == 2 {
+            positions.append(QuestionFacts.Position(fen: before[0], label: "the position before it", move: (before[1], "your last move")))
+        }
+        nonisolated(unsafe) let lab = engine
+        let facts = await QuestionFacts.lines(question: question[2], positions: positions, student: student, searchScale: 1.5) { fen, multiPV, movetime in
+            let search = lab.search(fen: fen, multiPV: multiPV, movetime: movetime)
+            return search.lines.isEmpty ? nil : EngineAnalysis(fen: fen, lines: search.lines)
+        }
+        for fact in facts { print("- " + PerspectiveRewriter.labeled(fact, coach: student.opponent)) }
+        exit(0)
     }
     if let (fen, uci) = options.refutation {
         // What the engine answers to a move, in the words the coach would use.

@@ -143,6 +143,20 @@ public struct BriefBuilder: Sendable {
         return explain(line, startFEN: fen, student: student, tense: .can, refs: &refs)?.text
     }
 
+    /// The opponent's answer to the student's move `played` from `fenBefore`, in words. A capture that is only
+    /// taken back on the same square is a trade, not a lost piece, so it gets no explanation unless the whole
+    /// exchange still loses material.
+    public func explanation(ofReply line: LineStory, to played: String, before fenBefore: String, student: Side) -> String? {
+        guard let snapshot = Snapshot(fen: fenBefore), let after = snapshot.applying(uci: played) else { return nil }
+        let playedTo = played.dropFirst(2).prefix(2)
+        let playedCaptures = Squares.parse(playedTo).flatMap { snapshot[$0] } != nil
+        if playedCaptures, !line.deliversMate, !Self.isMate(line.score), line.uci.first?.dropFirst(2).prefix(2) == playedTo,
+           let exchange = LineStoryteller.story(fen: fenBefore, uci: [played] + line.uci), exchange.materialSwing > -2 {
+            return nil
+        }
+        return explanation(of: line, from: after.fen, student: student)
+    }
+
     /// Whether the student's best move now wins material or starts a tactic, in which case a quiet plan would be
     /// the wrong advice.
     static func hasTacticalChance(_ moment: CoachMoment) -> Bool {
@@ -387,6 +401,13 @@ public struct BriefBuilder: Sendable {
             brief.facts.append("Good capture. Taking \(beforeDescriber.piece(at: to)) wins material.")
             brief.highlights = [refs.add(to, phrase: afterDescriber.piece(at: to), role: .idea)]
             brief.topic = "praise:capture"
+        } else if let taker = after.attackers(of: to, by: student.opponent).first {
+            // A piece that can be taken where it landed isn't praised for its square: a capture there is a trade,
+            // and anything else would only invite trouble.
+            guard before[to] != nil else { return }
+            brief.facts.append("Good. That's a fair trade: \(afterDescriber.piece(at: taker)) can take back, and the trade suits you.")
+            brief.highlights = [refs.add(to, phrase: afterDescriber.piece(at: to), role: .idea)]
+            brief.topic = "praise:trade"
         } else if moment.phase == .opening, mover.kind.isMinor, beforeDescriber.ownDepth(from, for: mover.side) == 0 {
             brief.facts.append("Good development. \(PlainDescriber.sentence(afterDescriber.piece(at: to))) is out and working toward the center.")
             brief.highlights = [refs.add(to, phrase: afterDescriber.piece(at: to), role: .idea)]
@@ -493,7 +514,13 @@ public struct BriefBuilder: Sendable {
                   let mover = before[from], mover.kind != .pawn || before[to] != nil,
                   !(mover.kind == .king && abs(Squares.file(to) - Squares.file(from)) == 2) {
             let statement = describer(before, student).move(uci)
-            brief.facts.append(PlainDescriber.sentence(statement) + ".")
+            let forcing = before[to] != nil || snapshot.isInCheck(student)
+            // A quiet move is worth a word only for what it does: a piece of the student's it now attacks, or a
+            // piece of the coach's under attack that it now guards. Otherwise there is nothing to read in it.
+            guard let purpose = Self.purpose(of: to, from: from, before: before, after: snapshot, student: student, describer: current) ?? (forcing ? "" : nil) else {
+                return
+            }
+            brief.facts.append(PlainDescriber.sentence(statement) + "." + (purpose.isEmpty ? "" : " " + purpose))
             brief.highlights = [refs.add(to, phrase: current.piece(at: to), role: .danger)]
             let canRecapture = before[to] != nil && !snapshot.attackers(of: to, by: student).isEmpty
             brief.topic = canRecapture ? "opponent_idea:recapture" : (mover.kind == .king ? "opponent_idea:king" : "opponent_idea")
@@ -502,6 +529,33 @@ public struct BriefBuilder: Sendable {
         }
         brief.severity = 1
         brief.isConcrete = true
+    }
+
+    /// What a move to `to` newly does, in one sentence: the student's most valuable piece it now attacks, or else a
+    /// piece of the mover's under attack that it now guards. Nil when it does neither.
+    static func purpose(of to: Int, from: Int, before: Snapshot, after: Snapshot, student: Side, describer: PlainDescriber) -> String? {
+        let coach = student.opponent
+        func newlyCovers(_ square: Int) -> Bool {
+            after.attackers(of: square, by: coach).contains(to) && !before.attackers(of: square, by: coach).contains(from)
+        }
+        let rank: [PieceKind: Int] = [.queen: 5, .rook: 4, .bishop: 3, .knight: 3, .pawn: 1]
+        let targets = (0..<64).filter { square in
+            guard let piece = after[square], piece.side == student, piece.kind != .king else { return false }
+            return newlyCovers(square)
+        }
+        if let target = targets.max(by: { (rank[after[$0]!.kind] ?? 0) < (rank[after[$1]!.kind] ?? 0) }) {
+            return "It now attacks \(describer.piece(at: target))."
+        }
+        let guarded = (0..<64).filter { square in
+            guard square != to, let piece = after[square], piece.side == coach, piece.kind != .king else { return false }
+            return !after.attackers(of: square, by: student).isEmpty && newlyCovers(square)
+        }
+        if let square = guarded.first {
+            let attackers = after.attackers(of: square, by: student).map { describer.piece(at: $0) }
+            let who = attackers.count == 1 ? attackers[0] + " attacks" : attackers.joined(separator: " and ") + " attack"
+            return "It guards \(describer.piece(at: square)), which \(who)."
+        }
+        return nil
     }
 
     // MARK: Requests

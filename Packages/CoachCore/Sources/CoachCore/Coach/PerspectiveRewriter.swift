@@ -68,7 +68,11 @@ public enum PerspectiveRewriter {
             (#"\byour opponent wants\b"#, "I want"),
             (#"\byour opponent has\b"#, "I have"),
             (#"\byour opponent is\b"#, "I am"),
-            (#"\byour opponent (won|wins|played|plays|will|took|takes)\b"#, "I $1"),
+            (#"\byour opponent (won|played|will|would|took|had|got|gave|lost)\b"#, "I $1"),
+            // A verb after "your opponent" changes with it: "your opponent takes" becomes "I take".
+            (#"\byour opponent (go|push|miss|reach|watch|catch|fix)es\b"#, "I $1"),
+            (#"\byour opponent tries\b"#, "I try"),
+            (#"\byour opponent (take|win|play|get|give|lose|need|keep|attack|capture|answer|reply|castle|see|find|use|put|bring|start|leave|trade|move|defend|guard|grab|land|pin|fork|check|mate|hit|chase|trap|offer|sacrifice|threaten)s\b"#, "I $1"),
             (#"\b[Yy]our opponent's\b"#, "my"),
             (#"\b[Tt]he opponent's\b"#, "my"),
             (#"\byour opponent\b"#, "me"),

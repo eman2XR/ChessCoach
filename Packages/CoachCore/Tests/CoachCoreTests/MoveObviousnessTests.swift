@@ -85,3 +85,50 @@ struct PromotionObviousnessTests {
         #expect(MoveObviousness.isObvious(fenBefore: "8/4P1k1/8/8/8/8/6K1/8 w - - 0 1", uci: "e7e8q", positionBeforeOpponent: nil))
     }
 }
+
+@Suite("What the coach's own move does")
+struct CoachMovePurposeTests {
+    @Test func aRookThatGuardsAnAttackedPawnSaysSo() throws {
+        // Black's rook goes from h8 to f8 to guard f7, which White's knight on g5 and bishop on c4 attack.
+        let before = try #require(Snapshot(fen: "r1bqk2r/pppp1ppp/2n2n2/4p1N1/1bB1P3/2N5/PPPP1PPP/R1BQK2R b KQkq - 7 5"))
+        let after = try #require(Snapshot(fen: "r1bqkr2/pppp1ppp/2n2n2/4p1N1/1bB1P3/2N5/PPPP1PPP/R1BQK2R w KQq - 8 6"))
+        let describer = PlainDescriber(snapshot: after, student: .white)
+        let purpose = try #require(BriefBuilder.purpose(of: Squares.parse("f8")!, from: Squares.parse("h8")!,
+                                                        before: before, after: after, student: .white, describer: describer))
+        #expect(purpose.hasPrefix("It guards"))
+        #expect(purpose.contains("pawn"))
+    }
+
+    @Test func aMoveThatDoesNothingNewHasNoPurpose() throws {
+        // Black's knight goes back from f6 to g8: it attacks nothing new and guards nothing under attack.
+        let before = try #require(Snapshot(fen: "rnbqkb1r/pppp1ppp/5n2/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 2 2"))
+        let after = try #require(Snapshot(fen: "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 3 3"))
+        let describer = PlainDescriber(snapshot: after, student: .white)
+        #expect(BriefBuilder.purpose(of: Squares.parse("g8")!, from: Squares.parse("f6")!,
+                                     before: before, after: after, student: .white, describer: describer) == nil)
+    }
+}
+
+@Suite("Praise for a piece that can be taken")
+struct TradePraiseTests {
+    @Test func aCaptureThatCanBeTakenBackIsATradeNotACentrePiece() throws {
+        // From the student's game: knight takes d5, and Black's pawn on c6 takes back.
+        let before = "r1b1kb1r/1pqn1pp1/p1ppp2p/3nP3/3P4/2NBBN2/PPPQ1PPP/R4RK1 w kq - 1 10"
+        let after = "r1b1kb1r/1pqn1pp1/p1ppp2p/3NP3/3P4/3BBN2/PPPQ1PPP/R4RK1 b kq - 0 10"
+        let inputs = MomentInputs(
+            kind: .playerMove, playerSide: .white, fen: after, fenBefore: before, lastMoveUCI: "c3d5",
+            analysisBefore: EngineAnalysis(fen: before, lines: [
+                EngineLine(rank: 1, depth: 18, score: .centipawns(120), moves: ["c3d5", "c6d5"]),
+                EngineLine(rank: 2, depth: 18, score: .centipawns(90), moves: ["f1e1", "d5c3"]),
+            ]),
+            analysisNow: EngineAnalysis(fen: after, lines: [
+                EngineLine(rank: 1, depth: 18, score: .centipawns(-120), moves: ["c6d5"]),
+            ]),
+            gameFENs: [before, after]
+        )
+        let moment = try #require(MomentBuilder(book: nil, knowledge: .empty).build(inputs, profile: StudentProfile()))
+        let brief = BriefBuilder.build(from: moment, recentLines: [])
+        #expect(brief.topic == "praise:trade")
+        #expect(brief.facts.contains { $0.contains("trade") })
+    }
+}

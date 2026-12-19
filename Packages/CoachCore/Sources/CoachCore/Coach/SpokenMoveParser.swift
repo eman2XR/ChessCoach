@@ -96,6 +96,36 @@ public enum SpokenMoveParser {
         return found
     }
 
+    /// Captures a question asks about without naming a square, such as "why not trade bishops?" or "can I take
+    /// the knight?": legal captures by the side to move whose taking or taken piece is a kind the text names.
+    /// "Trade" with one kind named means that kind takes that kind.
+    public static func namedCaptures(in text: String, fen: String) -> [SpokenMoveCandidate] {
+        let lowered = text.lowercased()
+        let words = Set(lowered.split { !$0.isLetter }.map(String.init))
+        let captureWords: Set<String> = ["take", "takes", "taking", "capture", "captures", "capturing", "trade", "trading",
+                                         "trades", "exchange", "exchanging", "swap", "grab", "grabbing", "win"]
+        guard !words.isDisjoint(with: captureWords), let position = Position(fen: fen) else { return [] }
+        let kinds = Set(words.compactMap { pieceWords[$0.hasSuffix("s") ? String($0.dropLast()) : $0] }).subtracting([.king])
+        guard !kinds.isEmpty else { return [] }
+        let trade = !words.isDisjoint(with: ["trade", "trading", "trades", "exchange", "exchanging", "swap"])
+        let board = Board(position: position)
+        let side = position.sideToMove
+        var found: [SpokenMoveCandidate] = []
+        for piece in position.pieces where piece.color == side {
+            for target in board.legalMoves(forPieceAt: piece.square) {
+                guard let victim = position.piece(at: target), victim.color != side else { continue }
+                let moverKind = coachKind(piece.kind), victimKind = coachKind(victim.kind)
+                let matches = trade && kinds.count == 1 ? moverKind == victimKind && kinds.contains(victimKind)
+                    : kinds.contains(victimKind) || (kinds.contains(moverKind) && kinds.count > 1)
+                guard matches else { continue }
+                var uci = piece.square.notation + target.notation
+                if piece.kind == .pawn, target.rank.value == 8 || target.rank.value == 1 { uci += "q" }
+                if let san = SANFormatter.san(for: uci, from: fen) { found.append(SpokenMoveCandidate(san: san, uci: uci)) }
+            }
+        }
+        return found
+    }
+
     static func castling(long: Bool, board: Board, fen: String) -> SpokenMoveCandidate? {
         let side = board.position.sideToMove
         let rank = side == .white ? "1" : "8"

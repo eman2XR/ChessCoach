@@ -115,6 +115,7 @@ struct LearnTab: View {
                         Label("This game: your moves, the coach's and what was said", systemImage: "list.number")
                     }
                 }
+                SavedPositionsSection(openBoard: openBoard)
                 trainingPlan
                 LessonsSection(openBoard: openBoard)
                 if !model.settings.chessComUsername.isEmpty || !model.recentChessComGames.isEmpty {

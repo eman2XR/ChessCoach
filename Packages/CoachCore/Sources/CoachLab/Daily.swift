@@ -64,7 +64,7 @@ func writeMistakesReport(pgnPath: String, user: String, limit: Int, cachePath: S
                 if let line = reply.lines.first {
                     entry["refutation"] = "\(SANFormatter.san(for: Array(line.moves.prefix(6)), from: after).joined(separator: " ")) (\(line.score.negated.shortDescription) for the student)"
                     if let story = LineStoryteller.story(fen: after, uci: line.moves, score: line.score),
-                       let words = describer.explanation(of: story, from: after, student: record.playerSide) {
+                       let words = describer.explanation(ofReply: story, to: move.uci, before: move.fenBefore, student: record.playerSide) {
                         entry["refutationInWords"] = words
                     }
                 }

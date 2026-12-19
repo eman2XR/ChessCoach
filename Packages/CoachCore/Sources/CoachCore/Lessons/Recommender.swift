@@ -66,9 +66,10 @@ public enum Recommender {
         if let latest = reviewed.last(where: { $0.source == .chessCom }), now.timeIntervalSince(latest.date) < 4 * 86_400,
            !alreadyReviewed(latest), let review = GameReview.lesson(for: latest) {
             let blunders = latest.playerMoves.filter { $0.quality == .blunder }.count
-            let outcome = latest.result == .loss ? "That loss to \(latest.opponentName)" : "Your game against \(latest.opponentName)"
+            // The review's own introduction names the opponent, so the reason doesn't.
+            let outcome = latest.result == .loss ? "Your last loss" : "Your last game"
             list.append(Activity(kind: .lesson, title: review.title,
-                                 reason: "\(outcome) is still fresh, so let's look at it first.",
+                                 reason: "\(outcome) is still fresh, so we'll start there.",
                                  lesson: review, priority: latest.result == .loss || blunders > 0 ? 100 : 75))
         }
 
@@ -108,7 +109,7 @@ public enum Recommender {
            let replay = PracticeGame.replay(loss, rating: inputs.rating), !everDone.contains(replay.id) {
             // Straight after its review, playing the turning point again is the natural next step.
             let justReviewed = doneToday.contains("review-\(loss.id)")
-            list.append(Activity(kind: .game, title: replay.title, reason: "You've seen what went wrong against \(loss.opponentName); now play it better from the turning point.",
+            list.append(Activity(kind: .game, title: replay.title, reason: "You've seen what went wrong; now play it better from the turning point.",
                                  lesson: replay, priority: justReviewed ? 92 : 72))
         }
 

@@ -76,6 +76,19 @@ struct LessonTests {
         #expect(OpponentPicker.adjustedRating(420, after: .loss, accuracy: 40) == 400)
     }
 
+    @Test func gentlerOpponentKeepsItsPiecesWhenAlreadyLosing() {
+        // Already lost, so winning chances are near zero in every line, but the third line also hangs the queen.
+        let analysis = EngineAnalysis(fen: Snapshot.startingFEN, lines: [
+            EngineLine(rank: 1, depth: 10, score: .centipawns(-880), moves: ["a"]),
+            EngineLine(rank: 2, depth: 10, score: .centipawns(-940), moves: ["b"]),
+            EngineLine(rank: 3, depth: 10, score: .centipawns(-1340), moves: ["queen"]),
+        ])
+        var random = SplitMix(state: 7)
+        let picks = (0..<1000).map { _ in OpponentPicker.choose(from: analysis, rating: 1015, using: &random) }
+        // Weighed by winning chances, as before, the queen went about 290 times in 1000.
+        #expect(picks.filter { $0 == "queen" }.count < 80)
+    }
+
     @Test func lessonsComeFromTheStudentsMistakes() throws {
         var record = try #require(GameRecord.fromPGN(PGNParser.parse(Self.pgn)[0], username: "eman2xr"))
         for index in record.moves.indices where record.moves[index].side == .white {
@@ -140,5 +153,37 @@ struct SplitMix: RandomNumberGenerator {
         value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
         value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
         return value ^ (value >> 31)
+    }
+}
+
+@Suite("Revisit intros")
+struct RevisitIntroTests {
+    @Test func aSavedRevisitLessonNoLongerNamesTheTactic() {
+        var lesson = Lesson(id: "revisit-1", kind: .drill, title: "Positions to revisit", summary: "",
+                            intro: "These are positions you missed in earlier lessons, on forks. Let's see if they've stuck.",
+                            playerSide: .white, theme: nil, category: "revisit")
+        lesson.examples = [
+            Lesson.Example(fen: "4k3/8/8/8/8/8/8/4K2R w K - 0 1", solutionUCIs: ["h1h8"], solutionSAN: "Rh8+",
+                           explanation: "", mateIn: nil, intro: "From the knight fork. Find the best move."),
+            Lesson.Example(fen: "4k3/8/8/8/8/8/8/4K2R w K - 0 1", solutionUCIs: ["h1h8"], solutionSAN: "Rh8+",
+                           explanation: "", mateIn: nil, intro: "From the knight fork. Find the best move."),
+        ]
+        let resumed = lesson.example(1).withoutNamedSources()
+        #expect(resumed.exampleIndex == 1)
+        #expect(!resumed.intro.contains("fork"))
+        #expect(!resumed.example(0).intro.contains("fork"))
+    }
+}
+
+@Suite("Habit tips")
+struct HabitTipTests {
+    @Test func everyWordingReadsWellInTheCoachsVoice() {
+        for theme in ["hanging_piece", "allowed_tactic", "allowed_mate", "missed_threat", "missed_tactic", "undeveloped_pieces", "endgame_technique", nil] {
+            for tip in LessonBuilder.habitVariants(for: theme) {
+                let spoken = PerspectiveRewriter.firstPerson(tip, coach: .black)
+                #expect(!spoken.contains(" me can") && !spoken.contains(" me gets") && !spoken.contains("I plays"), "\(spoken)")
+                if let theme { #expect(LessonBuilder.theme(ofHabit: tip) != nil, "\(theme): \(tip)") }
+            }
+        }
     }
 }

@@ -60,6 +60,11 @@ struct KnowledgeTests {
         let opening = try #require(book.opening(forFEN: try fen(after: ["e4", "e6", "d4", "d5"])))
         #expect(knowledge.ideas(forOpeningNamed: opening.name)?.family == "French Defense")
     }
+
+    @Test func capturingARookOnItsCornerRemovesThatCastlingRight() throws {
+        let position = try fen(after: ["g3", "b6", "Bg2", "Nf6", "Bxa8"])
+        #expect(position.split(separator: " ")[2] == "KQk")
+    }
 }
 
 @Suite("Speech")
@@ -227,6 +232,21 @@ struct CoachTests {
         profile.record(themes: ["hanging_piece", "missed_tactic"], phase: .middlegame)
         #expect(profile.recurringThemes() == ["hanging_piece"])
     }
+
+    @Test func aTradeIsNotExplainedAsALostPiece() throws {
+        let describer = BriefBuilder()
+        // Bishop takes bishop on d4 and the pawn takes back: an even trade.
+        let before = "r4rk1/ppp3p1/4pn1p/3qp3/1P1bN3/P2P3P/1BP1QPP1/1R3RK1 w - - 0 16"
+        let after = try #require(Snapshot(fen: before)?.applying(uci: "b2d4")?.fen)
+        let recapture = try #require(LineStoryteller.story(fen: after, uci: ["e5d4", "f1e1"]))
+        #expect(describer.explanation(ofReply: recapture, to: "b2d4", before: before, student: .white) == nil)
+
+        // Queen takes a guarded pawn: the recapture wins the queen, so it is still explained.
+        let greedy = "4k3/2p5/3p4/8/8/8/3Q4/4K3 w - - 0 1"
+        let afterGreedy = try #require(Snapshot(fen: greedy)?.applying(uci: "d2d6")?.fen)
+        let punished = try #require(LineStoryteller.story(fen: afterGreedy, uci: ["c7d6"]))
+        #expect(describer.explanation(ofReply: punished, to: "d2d6", before: greedy, student: .white) != nil)
+    }
 }
 
 @Suite("Strategy")
@@ -364,5 +384,91 @@ struct ReportedAdviceTests {
         #expect(BriefBuilder.hasTacticalChance(moment))
         let brief = BriefBuilder.build(from: moment, recentLines: [], notation: true)
         #expect(brief.topic?.hasPrefix("strategy") != true)
+    }
+}
+
+@Suite("Exchanges")
+struct ExchangeTests {
+    @Test func theBestDealWhenTheQueenIsLostAnyway() throws {
+        // A knight on c6 attacks the queen and the bishop; bishop takes h4 gets two pieces for the queen.
+        let fen = "r1bq1rk1/p2nbpp1/2N1p2p/3p4/7B/2N5/PPP2PPP/R2QR1K1 b - - 3 14"
+        let story = try #require(ExchangeStory.story(fen: fen, line: ["e7h4", "c6d8", "h4d8", "a1c1"]))
+        #expect(story.moves == ["e7h4", "c6d8", "h4d8"])
+        #expect(story.balance == -3)
+        #expect(story.text.hasPrefix("Your opponent's knight takes your queen, then your bishop takes it back."))
+        #expect(story.text.contains("a bishop and a knight for your queen"))
+    }
+
+    @Test func noStoryWhenNothingIsTakenBack() {
+        #expect(ExchangeStory.story(fen: Snapshot.startingFEN, line: ["e2e4", "e7e5"]) == nil)
+    }
+}
+
+@Suite("Position export")
+struct PositionExportTests {
+    @Test func aSavedPositionBecomesAPGNWithItsAnswer() {
+        let fen = "rn1qkbnr/pp2pppp/2p5/8/2B3b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 6"
+        let pgn = PositionExport.pgn(fen: fen, title: "The \"move\" after", date: Date(timeIntervalSince1970: 0),
+                                     solutionUCI: "c4f7", note: "Remember {this}", explanation: "Then knight to g5.")
+        #expect(pgn.contains("[FEN \"\(fen)\"]"))
+        #expect(pgn.contains("[SetUp \"1\"]"))
+        #expect(pgn.contains("[Event \"The 'move' after\"]"))
+        #expect(pgn.contains("{ Remember (this) } 6. Bxf7+ { Then knight to g5. } *"))
+    }
+
+    @Test func blackToMoveUsesThreeDots() {
+        let pgn = PositionExport.pgn(fen: "5rk1/p5p1/2n3rp/1p1p4/2pPqBP1/P1P1P3/1P2Q3/2KR2R1 b - - 1 25",
+                                     title: "x", date: Date(), solutionUCI: "f8f4")
+        #expect(pgn.contains("25... Rxf4 *"))
+    }
+}
+
+@Suite("Questions")
+struct QuestionTests {
+    @Test func theOpponentsVerbsChangeWithThePerson() {
+        #expect(PerspectiveRewriter.firstPerson("castle before it and your opponent takes on e4.", coach: .black)
+                == "castle before it and I take on e4.")
+        #expect(PerspectiveRewriter.firstPerson("Then your opponent goes after your king.", coach: .black) == "Then I go after your king.")
+        #expect(PerspectiveRewriter.firstPerson("If not, your opponent tries a check.", coach: .black) == "If not, I try a check.")
+        #expect(PerspectiveRewriter.firstPerson("In the game your opponent took it.", coach: .white) == "In the game I took it.")
+    }
+
+    @Test func boardFactsSeeLooseAndPinnedPieces() throws {
+        // After 7.Qf3 Ne5: the bishop on c4 is attacked by the knight and nothing guards it.
+        let snapshot = try #require(Snapshot(fen: "r1bqk1nr/1p1p1pbp/p3p1p1/2p1n1N1/2B1P3/2N2Q2/PPPP1PPP/R1B2RK1 w kq - 2 8"))
+        let facts = BoardFacts(snapshot: snapshot, student: .white)
+        #expect(facts.threatenedPieces.contains { $0.hasPrefix("Your bishop on c4 is attacked by Black's knight on e5") })
+        #expect(facts.threatenedPieces.contains { $0.hasPrefix("Your queen on f3 is attacked by Black's knight on e5") })
+        // A bishop on g4 pins the knight on f3 to the queen on d1.
+        let pinned = try #require(Snapshot(fen: "r2qk2r/ppp2ppp/2np1n2/2b1p3/2B1P1b1/2PP1N2/PP3PPP/RNBQ1RK1 w kq - 2 7"))
+        let pins = BoardFacts(snapshot: pinned, student: .white).pins
+        #expect(pins.contains("Your knight on f3 is pinned to your queen on d1 by Black's bishop on g4: if it moves, your queen on d1 can be taken."))
+        #expect(pins.contains("Your pawn on f2 is pinned to your king by Black's bishop on c5: it can't move at all."))
+        #expect(BoardFacts.squares(in: "Is the pawn on e four safe, or d3?") == [Squares.parse("e4")!, Squares.parse("d3")!])
+    }
+
+    @Test func aTradeQuestionFindsTheCaptureWithoutASquare() {
+        let fen = "r4rk1/ppp3p1/4pn1p/3qp3/1P1bN3/P2P3P/1BP1QPP1/1R3RK1 w - - 1 16"
+        #expect(SpokenMoveParser.namedCaptures(in: "why not trade bishops here?", fen: fen).map(\.san) == ["Bxd4"])
+        #expect(SpokenMoveParser.namedCaptures(in: "what about the bishop on d4?", fen: fen).isEmpty)
+    }
+
+    @Test func factsPlayOutTheMovesAQuestionNames() async throws {
+        // A stand-in engine: after queen to e2 the knight takes the bishop on c4; elsewhere a quiet best move.
+        let before = "r1bqk1nr/1p1p1pbp/p3p1p1/2p1n1N1/2B1P3/2N2Q2/PPPP1PPP/R1B2RK1 w kq - 2 8"
+        let afterQe2 = try #require(Snapshot(fen: before)?.applying(uci: "f3e2")?.fen)
+        let facts = await QuestionFacts.lines(
+            question: "Wouldn't queen to e2 protect my bishop?",
+            positions: [QuestionFacts.Position(fen: before, label: "the position on the board now")],
+            student: .white
+        ) { fen, _, _ in
+            if fen == afterQe2 {
+                return EngineAnalysis(fen: fen, lines: [EngineLine(rank: 1, depth: 12, score: .centipawns(350), moves: ["e5c4", "d2d3"])])
+            }
+            return EngineAnalysis(fen: fen, lines: [EngineLine(rank: 1, depth: 12, score: .centipawns(-300), moves: ["f3g3"])])
+        }
+        let qe2 = try #require(facts.first { $0.contains("queen to e2 (Qe2") })
+        #expect(qe2.contains("Black's knight takes your bishop on c4"))
+        #expect(qe2.contains("Stockfish's best move there is queen to g3"))
     }
 }

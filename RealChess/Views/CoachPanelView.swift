@@ -53,6 +53,10 @@ struct CoachPanelView: View {
 
     private var fullPanel: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let loading = model.lessonLoading {
+                LessonLoadingCard(loading: loading)
+                    .frame(maxWidth: .infinity)
+            }
             coachRow
                 .frame(height: 190, alignment: .top)
             if let step = model.welcomeStep {
@@ -129,7 +133,7 @@ struct CoachPanelView: View {
                 if recent.count == 2 {
                     speechBubble(recent[0].text, latest: false)
                 }
-                speechBubble(recent.last?.text ?? "Pick up one of your pieces to begin.", latest: true)
+                speechBubble(recent.last?.text ?? (model.boardShown ? "Pick up one of your pieces to begin." : "One moment, I'm getting the board ready."), latest: true)
             }
         }
     }
@@ -524,7 +528,9 @@ struct CoachPanelView: View {
                     .font(Theme.serif(.headline, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                 Spacer()
-                if lesson.exampleCount > 1 {
+                if let duration = model.lessonDuration {
+                    lessonTime(duration, color: Theme.inkSoft)
+                } else if lesson.exampleCount > 1 {
                     Text("\(lesson.exampleIndex + 1) of \(lesson.exampleCount)")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(Theme.inkSoft)
@@ -568,6 +574,13 @@ struct CoachPanelView: View {
                 Button("Practice", systemImage: "hand.tap") {
                     Task { await model.startLesson(lesson) }
                 }
+            } else if model.isExploring {
+                // Exploring: both sides move freely; these take moves back or return to the lesson.
+                Button("Undo", systemImage: "arrow.uturn.backward") { model.undoExplore() }
+                    .disabled(!model.canUndoExplore)
+                Button("Reset", systemImage: "arrow.counterclockwise") { model.resetExplore() }
+                    .labelStyle(.iconOnly)
+                Button("Done", systemImage: "checkmark") { model.finishExploring() }
             } else {
                 if lesson.category == "daily", !lesson.examples.isEmpty {
                     Button("Watch", systemImage: "play.rectangle") {
@@ -580,13 +593,17 @@ struct CoachPanelView: View {
                 case .solving:
                     Button(compact ? "Answer" : "Show answer", systemImage: "eye") { Task { await model.revealLessonAnswer() } }
                 case .solved, .revealed:
-                    Button(compact ? "Next" : lesson.hasNextExample ? "Next example" : "Next lesson", systemImage: "forward") { Task { await model.nextLesson() } }
+                    Button(compact ? "Next" : model.lessonHasNextPosition ? "Next example" : "Next lesson", systemImage: "forward") { Task { await model.nextLesson() } }
+                    Button("Explore", systemImage: "magnifyingglass") { Task { await model.startExploring() } }
+                        .disabled(!model.canExplore)
+                        .accessibilityHint("Move both sides from this position to see what would happen")
                     Button("Play on", systemImage: "play") { Task { await model.playOnFromLesson() } }
+                        .iconOnly(compact)
                 case .following, .none:
                     EmptyView()
-                }
             }
             Button(compact ? "End" : "End lesson", systemImage: "xmark") { Task { await model.endLesson() } }
+            }
         }
         .font(compact ? .subheadline.weight(.semibold) : nil)
         .lineLimit(compact ? 1 : nil)
@@ -608,7 +625,9 @@ struct CoachPanelView: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .layoutPriority(-1)
-            if lesson.exampleCount > 1 {
+            if let duration = model.lessonDuration {
+                lessonTime(duration, color: Theme.cream.opacity(0.85))
+            } else if lesson.exampleCount > 1 {
                 Text("\(lesson.exampleIndex + 1) of \(lesson.exampleCount)")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(Theme.cream.opacity(0.7))
@@ -626,13 +645,23 @@ struct CoachPanelView: View {
         }
     }
 
+    /// How long the finished lesson took, as minutes and seconds.
+    private func lessonTime(_ duration: TimeInterval, color: Color) -> some View {
+        let seconds = Int(duration.rounded())
+        return Label("Done in \(seconds / 60):\(String(format: "%02d", seconds % 60))", systemImage: "stopwatch")
+            .font(.caption.monospacedDigit().weight(.semibold))
+            .foregroundStyle(color)
+            .fixedSize()
+            .accessibilityLabel("Lesson done in \(seconds / 60) minutes and \(seconds % 60) seconds")
+    }
+
     private var lessonPhaseLabel: String {
         if model.watching { return model.watchPaused ? "Paused" : model.watchLabel }
         return switch model.lessonPhase {
         case .following: "Your game"
         case .solving: "Your turn"
-        case .solved: "Solved"
-        case .revealed: "Answer shown"
+        case .solved: model.isExploring ? "Exploring" : "Solved"
+        case .revealed: model.isExploring ? "Exploring" : "Answer shown"
         case .none: "Practice game"
         }
     }
@@ -675,7 +704,7 @@ struct CoachPanelView: View {
                 if let heard = studentWords {
                     studentBubble(heard)
                 } else {
-                    let latest = model.watching ? model.watchCaption : model.coach.lines.last(where: { $0.source != "You" })?.text ?? "Pick up one of your pieces to begin."
+                    let latest = model.watching ? model.watchCaption : model.coach.lines.last(where: { $0.source != "You" })?.text ?? (model.boardShown ? "Pick up one of your pieces to begin." : "One moment, I'm getting the board ready.")
                     ViewThatFits(in: .vertical) {
                         Text(latest)
                             .font(Self.compactBubbleFont)
@@ -748,10 +777,13 @@ struct CoachPanelView: View {
             }
         }
         // After Play on, a way back into the lesson.
-        if let paused = model.pausedLesson, model.activeLesson == nil {
-            controlButton(paused.hasNextExample ? "Next" : "Next lesson", "forward") { await model.resumeLesson() }
+        if model.pausedLesson != nil, model.activeLesson == nil {
+            controlButton(model.lessonHasNextPosition ? "Next" : "Next lesson", "forward") { await model.resumeLesson() }
         }
-        controlButton("Undo", "arrow.uturn.backward", disabled: !model.canTakeBack) { await model.takeBack() }
+        // While exploring, Undo takes back an explored move; otherwise it takes back the last move of the game.
+        controlButton("Undo", "arrow.uturn.backward", disabled: model.isExploring ? !model.canUndoExplore : !model.canTakeBack) {
+            if model.isExploring { model.undoExplore() } else { await model.takeBack() }
+        }
         // A game under way asks once more before it is abandoned.
         controlButton(confirmingNew ? "Sure?" : "New", "arrow.counterclockwise", tint: confirmingNew ? .orange : nil,
                       disabled: model.isReplaying || model.welcomeStep != nil) {
@@ -775,6 +807,9 @@ struct CoachPanelView: View {
         return Menu {
             Button("Replay the last move", systemImage: "gobackward") { Task { await model.replayLastMove() } }
                 .disabled(!model.canReplay)
+            Button(model.currentPositionSaved ? "Position saved" : "Save this position",
+                   systemImage: model.currentPositionSaved ? "bookmark.fill" : "bookmark") { model.saveCurrentPosition() }
+                .disabled(model.currentPositionSaved)
             if model.canResign {
                 Button("Resign this game", systemImage: "flag.fill", role: .destructive) { Task { await model.resign() } }
             }
@@ -933,5 +968,12 @@ private struct SpokenText: View {
             }
             .onChange(of: text) { position.scrollTo(edge: .top) }
         }
+    }
+}
+
+private extension View {
+    /// Shows only the button's icon when `on`, where a row has no room for its title.
+    @ViewBuilder func iconOnly(_ on: Bool) -> some View {
+        if on { labelStyle(.iconOnly) } else { self }
     }
 }

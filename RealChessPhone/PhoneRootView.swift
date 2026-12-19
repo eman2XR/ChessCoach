@@ -12,6 +12,12 @@ struct PhoneRootView: View {
     @State private var ratingOpen = false
     @State private var cameraMoved = false
     @State private var cameraReset = 0
+    /// The view button's two keys, Save and Recenter, are showing.
+    @State private var viewMenuOpen = false
+    /// Briefly true after a save, so the button confirms it.
+    @State private var savedFlash = false
+    /// The saved positions are open over the board.
+    @State private var showsSavedPositions = false
 
     /// Room kept clear of the board for the caption across the top.
     private static let captionRoom: CGFloat = 132
@@ -37,12 +43,45 @@ struct PhoneRootView: View {
                 } else {
                     tallOverlay
                 }
+                // While a lesson is got ready, the board dims behind a loading card.
+                // At launch, until the start-up activity is chosen, and while a lesson is got ready, the board dims
+                // behind a loading card.
+                if let loading = model.lessonLoading {
+                    Color.black.opacity(0.35)
+                        .ignoresSafeArea()
+                    LessonLoadingCard(loading: loading)
+                        .padding(24)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                } else if !model.boardShown {
+                    Color.black.opacity(0.35)
+                        .ignoresSafeArea()
+                    LessonLoadingCard(loading: AppModel.LessonLoading(title: "Setting up the board and your next activity"),
+                                      heading: "Getting things ready")
+                        .padding(24)
+                        .transition(.opacity)
+                }
             }
         }
         .background { StudyWood().ignoresSafeArea() }
+        .animation(.easeInOut(duration: 0.25), value: model.lessonLoading == nil)
+        .animation(.easeInOut(duration: 0.25), value: model.boardShown)
         .onChange(of: model.menuRequested) { showsMenu = true }
         // Each new move starts with its rating folded.
         .onChange(of: model.reviews.last?.ply) { ratingOpen = false }
+        .sheet(isPresented: $showsSavedPositions) {
+            // Practicing a position closes the list and goes straight to the board behind it.
+            NavigationStack {
+                SavedPositionsPage(openBoard: { showsSavedPositions = false })
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showsSavedPositions = false }
+                        }
+                    }
+            }
+            .background { StudyWood().ignoresSafeArea() }
+            .environment(model)
+            .presentationDragIndicator(.visible)
+        }
         .sheet(isPresented: $showsMenu) {
             MainWindowView()
                 .environment(model)
@@ -72,7 +111,7 @@ struct PhoneRootView: View {
             }
             VStack(spacing: 10) {
                 CoachPanelView(part: .controls(vertical: true))
-                resetButton
+                viewButton
             }
             .frame(width: Self.railWidth - 8)
             .padding(.trailing, 8)
@@ -86,7 +125,7 @@ struct PhoneRootView: View {
             HStack(alignment: .bottom) {
                 contextCard
                 Spacer(minLength: 0)
-                resetButton
+                viewButton
             }
             CoachPanelView(part: .controls(vertical: false))
         }
@@ -94,17 +133,75 @@ struct PhoneRootView: View {
         .padding(.vertical, 8)
     }
 
-    /// Puts the camera back at its starting view; shown only once it has moved.
-    @ViewBuilder
-    private var resetButton: some View {
-        if cameraMoved {
-            Button("Reset view", systemImage: "camera.metering.center.weighted") { cameraReset += 1 }
-                .labelStyle(.iconOnly)
-                .font(.title3)
-                .foregroundStyle(Theme.cream)
-                .frame(width: 52, height: 52)
-                .woodPanel(cornerRadius: 26)
-                .transition(.opacity)
+    /// The view button: it opens into two keys, one that puts the camera back at its starting view and one that
+    /// saves the position to My positions in Learn.
+    private var viewButton: some View {
+        VStack(spacing: 8) {
+            if viewMenuOpen {
+                Button {
+                    close(flashSaved: false)
+                    showsSavedPositions = true
+                } label: {
+                    optionLabel(savedCount == 0 ? "Positions" : "Positions \(savedCount)", symbol: "books.vertical")
+                }
+                .buttonStyle(WoodKeyStyle())
+                .fixedSize()
+                .accessibilityLabel("My positions, \(savedCount) saved")
+                Button {
+                    model.saveCurrentPosition()
+                    close(flashSaved: true)
+                } label: {
+                    optionLabel(model.currentPositionSaved ? "Saved" : "Save",
+                                symbol: model.currentPositionSaved ? "bookmark.fill" : "bookmark")
+                }
+                .buttonStyle(WoodKeyStyle())
+                .fixedSize()
+                .disabled(model.currentPositionSaved)
+                .accessibilityLabel(model.currentPositionSaved ? "Position saved" : "Save position")
+                Button {
+                    cameraReset += 1
+                    close(flashSaved: false)
+                } label: {
+                    optionLabel("Recenter", symbol: "camera.metering.center.weighted")
+                }
+                .buttonStyle(WoodKeyStyle())
+                .fixedSize()
+                .disabled(!cameraMoved)
+            }
+            Button {
+                withAnimation(.snappy) { viewMenuOpen.toggle() }
+            } label: {
+                Image(systemName: viewMenuOpen ? "xmark" : (savedFlash ? "bookmark.fill" : "camera.viewfinder"))
+                    .font(.title3)
+                    .contentTransition(.symbolEffect(.replace))
+                    .foregroundStyle(Theme.cream)
+                    .frame(width: 52, height: 52)
+                    .woodPanel(cornerRadius: 26)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(viewMenuOpen ? "Close" : "View and save")
+        }
+        .transition(.opacity)
+    }
+
+    private var savedCount: Int { model.savedPositions.positions.count }
+
+    private func optionLabel(_ title: String, symbol: String) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: symbol).font(.title3)
+            Text(title).font(Theme.serif(.caption)).lineLimit(1)
+        }
+        .frame(width: 68)
+    }
+
+    /// Folds the keys away; after a save the button shows a filled bookmark for a moment.
+    private func close(flashSaved: Bool) {
+        withAnimation(.snappy) { viewMenuOpen = false }
+        guard flashSaved else { return }
+        savedFlash = true
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            savedFlash = false
         }
     }
 

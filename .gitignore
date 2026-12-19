@@ -11,3 +11,7 @@ RealChess.xcodeproj/
 
 # Local Claude Code state, including scheduled tasks
 .claude/
+
+# Coverage data and Python caches
+*.profraw
+__pycache__/

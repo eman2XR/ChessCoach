@@ -154,6 +154,8 @@ public struct Position: Codable, Sendable {
   /// If the piece is not currently located in the position, this method has no effect.
   mutating func remove(_ piece: Piece) {
     pieceSet.remove(piece)
+    // A rook captured on its starting square takes its side's castling right with it.
+    legalCastlings.invalidateCastling(for: piece)
   }
 
   /// Promotes a pawn at the given square to the given piece type.

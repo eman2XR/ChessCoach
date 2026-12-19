@@ -17,6 +17,10 @@ actor EngineService {
     private var searching = false
     private var pending: CheckedContinuation<SearchOutcome, Never>?
     private var lines: [Int: EngineLine] = [:]
+    /// Counts searches, so a watchdog only acts on the one it was started for.
+    private var searchID = 0
+    /// Answers still owed by searches the watchdog gave up on, which must not finish a later search.
+    private var ignoredBestMoves = 0
 
     /// Starts the engine if needed. Returns false if it does not become ready.
     func start() async -> Bool {
@@ -85,10 +89,32 @@ actor EngineService {
         await engine.send(command: .setoption(id: "MultiPV", value: "\(multiPV)"))
         await engine.send(command: .position(.fen(fen)))
 
+        searchID += 1
+        let id = searchID
         return await withCheckedContinuation { continuation in
             pending = continuation
             Task { await self.sendGo(movetimeMs: movetimeMs, searchMoves: searchMoves) }
+            Task { await self.watch(search: id, movetimeMs: movetimeMs) }
         }
+    }
+
+    /// Stockfish sometimes never sends its answer, and every later search waits behind the missing one, which
+    /// leaves the board locked. Some time after the search should have ended, the watchdog stops it and finishes
+    /// it with the lines found so far.
+    private func watch(search id: Int, movetimeMs: Int) async {
+        try? await Task.sleep(for: .milliseconds(movetimeMs + 4000))
+        guard id == searchID, pending != nil else { return }
+        logger.error("Stockfish didn't answer a search in time; stopping it")
+        #if DEBUG
+        GeminiSpeech.record("Engine watchdog: Stockfish didn't answer a search in time; stopping it")
+        #endif
+        await engine.send(command: .stop)
+        try? await Task.sleep(for: .milliseconds(1500))
+        guard id == searchID, let continuation = pending else { return }
+        pending = nil
+        ignoredBestMoves += 1
+        let found = lines.values.sorted { $0.rank < $1.rank }
+        continuation.resume(returning: SearchOutcome(bestMove: found.first?.moves.first, lines: found))
     }
 
     private func sendGo(movetimeMs: Int, searchMoves: [String]?) async {
@@ -98,6 +124,9 @@ actor EngineService {
     private func handle(_ response: EngineResponse) {
         switch response {
         case .info(let info):
+            // Lines from a search the watchdog gave up on still arrive until its answer does; they belong to
+            // another position and must not end up in this search's lines.
+            guard ignoredBestMoves == 0 else { return }
             guard pending != nil, let moves = info.pv, !moves.isEmpty, let score = info.score else { return }
             guard score.lowerbound != true, score.upperbound != true else { return }
             let value: EngineScore
@@ -111,6 +140,10 @@ actor EngineService {
             let rank = info.multipv ?? 1
             lines[rank] = EngineLine(rank: rank, depth: info.depth ?? 0, score: value, moves: moves)
         case .bestmove(let move, _):
+            if ignoredBestMoves > 0 {
+                ignoredBestMoves -= 1
+                return
+            }
             guard let continuation = pending else { return }
             pending = nil
             let best = move == "(none)" ? nil : move

@@ -99,7 +99,25 @@ public enum ReplyVerifier {
             problems.append("unknown arrow")
         }
         if brief.recentLines.contains(where: { similarity($0, text) >= 0.6 }) { problems.append("repeats a recent line") }
+        if let tactic = inventedTactic(in: text, brief: brief) { problems.append("names a \(tactic) the facts don't give") }
         return problems
+    }
+
+    /// A tactic the reply names that none of the brief's facts mention, such as a pin that isn't on the board.
+    static func inventedTactic(in text: String, brief: CoachBrief) -> String? {
+        let given = ([brief.situation] + brief.facts + [brief.suggestion, brief.habit].compactMap { $0 }).joined(separator: " ").lowercased()
+        let said = text.lowercased()
+        let tactics: [(name: String, words: [String])] = [
+            ("pin", ["pin", "pins", "pinned", "pinning"]),
+            ("fork", ["fork", "forks", "forked", "double attack"]),
+            ("skewer", ["skewer", "skewers", "skewered"]),
+            ("checkmate", ["checkmate", "mate"]),
+            ("trap", ["trap", "trapped", "traps"]),
+        ]
+        func mentions(_ text: String, _ words: [String]) -> Bool {
+            words.contains { word in text.range(of: "\\b\(word)\\b", options: .regularExpression) != nil }
+        }
+        return tactics.first { mentions(said, $0.words) && !mentions(given, $0.words) }?.name
     }
 
     public static func isAcceptable(_ reply: CoachReply, for brief: CoachBrief) -> Bool {

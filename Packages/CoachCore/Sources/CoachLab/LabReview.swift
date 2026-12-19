@@ -57,6 +57,43 @@ func verifyCurriculum(engine: UCIEngine) async {
     _ = verifyLessons(lessons, engine: engine)
 }
 
+/// Whether `line` is a line of play rather than a list of answers: its second move is made by the other side's
+/// piece once the first is played. The app tells the two apart the same way.
+func isReplyLine(_ line: [String], from fen: String) -> Bool {
+    guard line.count >= 3, let snapshot = Snapshot(fen: fen), let after = snapshot.applying(uci: line[0]),
+          let from = Squares.parse(line[1].prefix(2)), let mover = after[from] else { return false }
+    return mover.side != snapshot.sideToMove
+}
+
+/// Checks a line move by move: each of the player's moves must be legal and good where it is played, and each
+/// reply legal.
+func verifyLine(_ line: [String], from fen: String, engine: UCIEngine) -> (Bool, String) {
+    var position = fen
+    var notes: [String] = []
+    for (index, uci) in line.enumerated() {
+        guard let snapshot = Snapshot(fen: position), let san = SANFormatter.san(for: uci, from: position),
+              let next = snapshot.applying(uci: uci) else {
+            return (false, "move \(index + 1), \(uci), is not legal")
+        }
+        if index % 2 == 0 {
+            engine.send("ucinewgame")
+            engine.send("isready")
+            _ = engine.read(until: "readyok")
+            let search = engine.search(fen: position, multiPV: 6, movetime: 2000)
+            let good = Set(GameReviewer.goodMoves(in: EngineAnalysis(fen: position, lines: search.lines)))
+            let top = search.lines.prefix(3).map { "\(SANFormatter.san(for: $0.moves.first ?? "", from: position) ?? "?") \($0.score.shortDescription)" }
+            guard good.contains(uci) || search.lines.first?.moves.first == uci else {
+                return (false, "\(san) is not among the good moves (engine: \(top.joined(separator: ", ")))")
+            }
+            notes.append("\(san) ok (\(top.joined(separator: ", ")))")
+        } else {
+            notes.append("reply \(san)")
+        }
+        position = next.fen
+    }
+    return (true, notes.joined(separator: "; "))
+}
+
 /// Checks every example of `lessons` and returns how many failed.
 func verifyLessons(_ lessons: [Lesson], engine: UCIEngine) -> Int {
     var failures = 0
@@ -64,9 +101,29 @@ func verifyLessons(_ lessons: [Lesson], engine: UCIEngine) -> Int {
     for lesson in examples {
         let label = "\(lesson.id)#\(lesson.exampleIndex + 1)"
         guard let fen = lesson.fen, let snapshot = Snapshot(fen: fen) else { continue }
+        // The game's moves the board plays while the mistake is explained must be legal from the position.
+        if let line = lesson.gameLineUCIs {
+            var position = snapshot
+            for uci in line {
+                guard let next = position.applying(uci: uci) else {
+                    failures += 1
+                    print("FAIL \(label): the game line move \(uci) is not legal")
+                    break
+                }
+                position = next
+            }
+        }
         if snapshot.isInCheck(snapshot.sideToMove.opponent) {
             failures += 1
             print("FAIL \(label): illegal position, the side not to move is in check")
+            continue
+        }
+        // A line (the player's move, the reply, the player's next move) is checked move by move from where each
+        // move is played: the player's moves must be good there, the replies only legal.
+        if isReplyLine(lesson.solutionUCIs, from: fen) {
+            let (ok, report) = verifyLine(lesson.solutionUCIs, from: fen, engine: engine)
+            if !ok { failures += 1 }
+            print("\(ok ? "ok  " : "FAIL") \(label): line \(lesson.solutionUCIs.joined(separator: " ")); \(report)")
             continue
         }
         if let illegal = lesson.solutionUCIs.first(where: { snapshot.applying(uci: $0) == nil || SANFormatter.san(for: $0, from: fen) == nil }) {
