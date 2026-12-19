@@ -1,0 +1,58 @@
+name: Real Chess
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feature/guided-lessons]
+    paths:
+      - '.github/workflows/real-chess.yml'
+      - 'tools/ci/**'
+      - 'RealChess*/**'
+      - 'Packages/**'
+      - 'Vendor/**'
+      - 'Config/**'
+      - 'project.yml'
+permissions:
+  contents: read
+concurrency:
+  group: real-chess-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          lfs: true
+      - name: Select Xcode with both device SDKs
+        run: |
+          for dev in /Applications/Xcode.app/Contents/Developer /Applications/Xcode_26*.app/Contents/Developer; do
+            export DEVELOPER_DIR="$dev"
+            if xcrun --sdk xros --show-sdk-version | grep -Eq '^(26|27)\.' && xcrun --sdk iphoneos --show-sdk-path; then
+              echo "DEVELOPER_DIR=$dev" >> "$GITHUB_ENV"
+              xcodebuild -version
+              exit 0
+            fi
+          done
+          echo "::error::Missing visionOS or iOS SDK"
+          exit 1
+      - name: Generate public project
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate --spec project.yml
+      - name: Test CoachCore
+        run: swift test --package-path Packages/CoachCore
+      - name: Build visionOS
+        if: success() || failure()
+        run: bash tools/ci/build-apple.sh RealChess visionOS
+      - name: Build iPhone
+        if: success() || failure()
+        run: bash tools/ci/build-apple.sh RealChessPhone iOS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RealChess-unsigned-${{ github.sha }}
+          path: build/unsigned/*.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
