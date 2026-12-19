@@ -215,5 +215,13 @@
   "summary": "A guided lesson on forks, pins, discovered attacks and moving defenders, using four of your own games. Learn the idea first, then play the moves.",
   "theme": "allowed_tactic",
   "file": "lessons/2026-12-18-how-tactics-really-work.json"
+ },
+ {
+  "id": "2026-12-19-before-the-queen-lands",
+  "date": "2026-12-19",
+  "title": "One move before mate",
+  "summary": "Three of your last twelve blitz games ended with a queen protected by a bishop. Play the defence, starting with a pawn fork you had against Halz9000.",
+  "theme": "allowed_mate",
+  "file": "lessons/2026-12-19-before-the-queen-lands.json"
  }
 ]
