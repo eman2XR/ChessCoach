@@ -1,0 +1,48 @@
+{
+ "id": "2026-12-19-before-the-queen-lands",
+ "date": "2026-12-19",
+ "title": "One move before mate",
+ "summary": "Three of your last twelve blitz games ended with a queen protected by a bishop. Play the defence, starting with a pawn fork you had against Halz9000.",
+ "theme": "allowed_mate",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "Three times in twelve games a bishop guarded the square where a queen mated you. This time we'll go back a move. Trace the bishop's diagonal, then look for a way to chase the queen, give your king an exit or cut the diagonal.",
+ "goal": "I'll talk you through the moves. Play each one on the board.",
+ "firstIntro": "Against Halz9000 you played h6 in under three seconds. Look at the white bishop on b3 and queen on d3. Both sit one diagonal step from c4. Push your c-pawn to c4 to attack both at once.",
+ "fen": "rnbq1rk1/3nbppp/4p3/ppppP3/3P4/1BPQ1N2/PP3PPP/RNB2RK1 b - - 3 11",
+ "played": "h6",
+ "solution": [
+  "c5c4"
+ ],
+ "explanation": "The queen is worth more, so White has a reason to move it first. If the queen retreats to e2, take the bishop on b3. When a queen heads toward your king, check whether you can chase it away and win something at the same time.",
+ "examples": [
+  {
+   "fen": "rnbq1rk1/3nb3/4pP1p/pppp4/3P4/2PQ1N2/PPB2PPP/RN3RK1 b - - 0 14",
+   "played": "Bxf6",
+   "solution": [
+    "f8f6"
+   ],
+   "intro": "Same game, three moves later. The bishop on c2 backs up the queen on d3 all the way to h7. Your bishop and rook can both take the pawn on f6. Use the rook so your king can step onto f8.",
+   "explanation": "After rook takes f6, queen to h7 is check and your king can go to f8. In the game you used the bishop, leaving your own rook on the only escape square. You were worse either way, but the rook kept you playing."
+  },
+  {
+   "fen": "6k1/p1p3p1/4p2p/2b5/5P2/2B3PP/PP4QK/3q4 w - - 0 33",
+   "played": "Qd2",
+   "solution": [
+    "g2h1"
+   ],
+   "intro": "You're White against guy1301. Follow the bishop from c5 to g1. Your queen on g2 keeps the black queen out of g1 by threatening to take it there. Slide your queen to h1 so it still guards g1.",
+   "explanation": "Queen to d2 attacked the black queen but let it deliver mate on g1. From h1 you can take on g1, and if the black queen takes yours on h1 instead, your king takes back."
+  },
+  {
+   "fen": "r4rk1/pp1bqppp/3bp3/3pP2Q/8/PP1BP3/1B1N1PPP/R4RK1 b - - 0 14",
+   "played": "Bc5",
+   "solution": [
+    "g7g6"
+   ],
+   "intro": "Back to Black against kagan_35. Your bishop on d6 is under attack. Before saving it, trace the other bishop from d3 to h7. Push your pawn to g6 to cut that diagonal and attack the queen on h5.",
+   "explanation": "Moving your bishop to c5 allowed queen takes h7 mate. Pawn to g6 costs you the bishop after the pawn on e5 takes it, but keeps the game going. In your next game, name the mating square before you decide which piece to save."
+  }
+ ]
+}
