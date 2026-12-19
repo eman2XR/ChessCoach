@@ -1,0 +1,75 @@
+{
+ "id": "2026-12-19-before-you-take",
+ "date": "2026-12-19",
+ "title": "Road to 1200 · Before you take back",
+ "summary": "Two recaptures from your blitz games and one fresh puzzle. Can you spot a stronger move before you grab the piece?",
+ "theme": "missed_tactic",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "Today’s review starts one move later than our earlier lessons. In two games you took back a piece and missed a stronger move. For your climb back to twelve hundred, try a two-second pause before taking back. Do I have a check or an attack on the queen?",
+ "goal": "Find a stronger move than the tempting capture.",
+ "firstIntro": "You’re Black against Halz9000 on move twelve. White just took your pawn on h6. You took the bishop with your g-pawn.",
+ "fen": "rnbq1rk1/3nbpp1/4p2B/ppppP3/3P4/1BPQ1N2/PP3PPP/RN3RK1 b - - 0 12",
+ "played": "gxh6",
+ "gameLine": [
+  "g7h6",
+  "b3c2"
+ ],
+ "mistake": "Taking on h6 strips the cover from your king. Now the bishop drops to c2, backing up the queen along the diagonal to h7.",
+ "teach": "A pawn fork attacks two pieces at once. Look away from your king and find the white queen on d3 and bishop on b3. Which pawn can attack both while your g-pawn stays home?",
+ "solution": [
+  "c5c4"
+ ],
+ "show": [
+  "c5c4",
+  "d3e3",
+  "c4b3"
+ ],
+ "explanation": "Push to c4. If the queen retreats to e3, take the bishop on b3. You still win a bishop, and this time you keep the pawn shelter around your king.",
+ "facts": [
+  "The c5 pawn attacks b3 and d3 after it advances.",
+  "After taking on h6 and bishop to c2, the white queen threatens mate on h7.",
+  "The pawn on g7 blocks the h6 bishop’s path to f8."
+ ],
+ "examples": [
+  {
+   "intro": "You’re Black against Rusia7 on move seventeen. White’s rook just took your bishop on g5. You took the rook with your queen.",
+   "fen": "r2q1rk1/p2n2p1/bp2p2p/3pp1RQ/3P4/P1N1P3/1PB3PP/R1B3K1 b - - 0 17",
+   "played": "Qxg5",
+   "gameLine": [
+    "d8g5",
+    "h5h3",
+    "f8f1"
+   ],
+   "mistake": "You did deliver mate after White moved the queen to h3. Rewind two moves. Could you have finished before White got another turn?",
+   "teach": "For a back rank mate, look for a king boxed in by its own pawns. Trace your bishop’s diagonal from a6 all the way to the first rank. Which check lands on a protected square?",
+   "solution": [
+    "f8f1"
+   ],
+   "mateIn": 1,
+   "explanation": "Rook to f1 is mate. The bishop on a6 protects the rook, the rook covers h1, and the white pawns block g2 and h2. The rook on g5 can wait.",
+   "facts": [
+    "The f-file is clear from f8 to f1.",
+    "White cannot block a check from the adjacent square.",
+    "After queen takes g5, White could play queen to d1 to cover f1."
+   ]
+  },
+  {
+   "intro": "Fresh board. You’re White. Your bishop on g7 can take a rook on f8. Decide what you want before you touch the bishop.",
+   "fen": "r2q1rk1/1b1nbpBp/2p2n2/p7/1ppP4/1B3P1P/PPP1NP2/2KR2R1 w - - 0 18",
+   "solution": [
+    "g7f6"
+   ],
+   "mateIn": 1,
+   "teach": "A discovered check happens when one piece moves out of another piece’s way. Look up the g-file from your rook. Where can the bishop go to uncover the check and cover the king’s escape square on h8?",
+   "explanation": "Bishop takes f6 is mate. The rook checks, the bishop covers h8, and the black rook blocks f8. Taking that rook would have given the king somewhere to go.",
+   "facts": [
+    "The knight on f6 could block on g4 if the bishop moved to h6.",
+    "After bishop takes f8, the king can take the bishop.",
+    "The bishop on f6 covers h8 through g7."
+   ],
+   "recap": "For your next three blitz games, pause before taking back and ask, do I have a check or a queen attack?"
+  }
+ ]
+}

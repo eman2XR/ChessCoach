@@ -224,5 +224,14 @@
   "theme": "allowed_mate",
   "file": "lessons/2026-12-19-before-the-queen-lands.json",
   "updated": "2026-12-19T05:20:00+00:00"
+ },
+ {
+  "id": "2026-12-19-before-you-take",
+  "date": "2026-12-19",
+  "title": "Road to 1200 · Before you take back",
+  "summary": "Two recaptures from your blitz games and one fresh puzzle. Can you spot a stronger move before you grab the piece?",
+  "theme": "missed_tactic",
+  "file": "lessons/2026-12-19-before-you-take.json",
+  "updated": "2026-12-19T11:45:05+00:00"
  }
 ]
