@@ -192,7 +192,8 @@ enum InAppBridge {
     /// Runs `work`, or throws once `seconds` pass first.
     private static func withTimeout<T: Sendable>(_ seconds: Double, step: String, _ work: @escaping @MainActor () async throws -> T) async throws -> T {
         try await withThrowingTaskGroup(of: T.self) { group in
-            group.addTask { @MainActor in try await work() }
+            // The work closure itself hops to MainActor. Keep the task group child nonisolated.
+            group.addTask { try await work() }
             group.addTask {
                 try await Task.sleep(for: .seconds(seconds))
                 throw Failure.timedOut(step)

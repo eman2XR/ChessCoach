@@ -569,22 +569,22 @@ struct CoachPanelView: View {
                     Task { await model.startLesson(lesson) }
                 }
             } else {
-            if lesson.category == "daily", !lesson.examples.isEmpty {
-                Button("Watch", systemImage: "play.rectangle") {
-                    Task { await model.watchLesson(lesson) }
+                if lesson.category == "daily", !lesson.examples.isEmpty {
+                    Button("Watch", systemImage: "play.rectangle") {
+                        Task { await model.watchLesson(lesson) }
+                    }
+                    .labelStyle(.iconOnly)
+                    .disabled(model.isBusy || model.isPreviewing || model.isReplaying)
                 }
-                .labelStyle(.iconOnly)
-                .disabled(model.isBusy || model.isPreviewing || model.isReplaying)
-            }
-            switch model.lessonPhase {
-            case .solving:
-                Button(compact ? "Answer" : "Show answer", systemImage: "eye") { Task { await model.revealLessonAnswer() } }
-            case .solved, .revealed:
-                Button(compact ? "Next" : lesson.hasNextExample ? "Next example" : "Next lesson", systemImage: "forward") { Task { await model.nextLesson() } }
-                Button("Play on", systemImage: "play") { Task { await model.playOnFromLesson() } }
-            case .following, .none:
-                EmptyView()
-            }
+                switch model.lessonPhase {
+                case .solving:
+                    Button(compact ? "Answer" : "Show answer", systemImage: "eye") { Task { await model.revealLessonAnswer() } }
+                case .solved, .revealed:
+                    Button(compact ? "Next" : lesson.hasNextExample ? "Next example" : "Next lesson", systemImage: "forward") { Task { await model.nextLesson() } }
+                    Button("Play on", systemImage: "play") { Task { await model.playOnFromLesson() } }
+                case .following, .none:
+                    EmptyView()
+                }
             }
             Button(compact ? "End" : "End lesson", systemImage: "xmark") { Task { await model.endLesson() } }
         }

@@ -11,7 +11,8 @@ struct WalkthroughTests {
          "examples":[{"fen":"6k1/p1p3p1/4p2p/2b5/5P2/2B3PP/PP4QK/3q4 w - - 0 33",
          "solution":["g2h1"],"explanation":"Guard","gameLine":["g2d2","d1g1"],"gameNotes":["Move","Mate"]}]}
         """
-        return try #require(Curriculum.dailyLesson(from: Data(json.utf8)))
+        let lesson = try Curriculum.dailyLesson(from: Data(json.utf8))
+        return try #require(lesson)
     }
 
     @Test func preservesTracksAndResume() throws {

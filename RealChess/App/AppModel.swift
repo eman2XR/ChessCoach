@@ -1740,6 +1740,10 @@ final class AppModel {
         watchLabel = ""
         watchCaption = ""
         coach.newContext()
+        if coach.conversationOn {
+            coach.conversation.addContext("[Board] " + boardText(game.fen), replacing: "student-move")
+            coach.conversation.addContext("[Game] The demonstration has ended. Return to lesson questions.", replacing: "notes")
+        }
         boardScene.reset(to: game.placement)
         refreshBoardDecorations()
     }
@@ -1778,6 +1782,13 @@ final class AppModel {
             await boardScene.apply(move, settling: false, placement: GameSession.placement(of: move.fenAfter))
             guard watchID == id else { return false }
             boardScene.showLastMove(move)
+            if let position = Snapshot(fen: move.fenAfter) {
+                let side = position.sideToMove
+                boardScene.showCheck(on: position.isInCheck(side) ? position.kingSquare(of: side) : nil)
+            }
+            if coach.conversationOn {
+                coach.conversation.addContext("[Board] " + boardText(move.fenAfter), replacing: "student-move")
+            }
             let note = notes.indices.contains(i) ? notes[i] : ""
             let spoken = note.isEmpty ? SpokenNotation.speak(san: move.san) : note
             guard await narrate(spoken, id: id) else { return false }
@@ -1786,7 +1797,7 @@ final class AppModel {
     }
 
     func watchLesson(_ lesson: Lesson) async {
-        guard lesson.category == "daily", !lesson.examples.isEmpty, drag == nil,
+        guard lesson.category == "daily", !lesson.examples.isEmpty, drag == nil, !isAskingCoach,
               !isPreviewing, !isReplaying, !isBusy else { return }
         stopWatching()
         await startLesson(lesson, silent: true)

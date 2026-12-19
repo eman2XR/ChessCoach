@@ -119,8 +119,12 @@ final class BoardScene {
 
     // MARK: Pieces
 
+    // A reset during an animation supersedes the pending promotion, castle and reconciliation.
+    private var placementGeneration: UInt = 0
+
     /// Rebuilds every piece without animation, including the captured pieces beside the board.
     func reset(to placement: [Int: PlacedPiece]) {
+        placementGeneration &+= 1
         showCheck(on: nil)
         clearGuidance()
         clearMarkers()
@@ -151,6 +155,7 @@ final class BoardScene {
     /// Returns the number of corrections needed afterwards to make the board match the game.
     @discardableResult
     func apply(_ move: AppliedMove, settling: Bool, placement: [Int: PlacedPiece]) async -> Int {
+        let generation = placementGeneration
         clearMarkers()
         if let capturedSquare = move.capturedSquare, let victim = pieces.removeValue(forKey: capturedSquare) {
             let slot = capturedSlot(for: move.side, index: captured[move.side, default: []].count)
@@ -163,6 +168,7 @@ final class BoardScene {
         if let mover = pieces.removeValue(forKey: move.from) {
             pieces[move.to] = mover
             await animate(mover, to: move.to, carry: !settling)
+            guard generation == placementGeneration else { return 0 }
             playSound(move.capturedSquare == nil ? .move : .capture, on: move.to)
             if let promotion = move.promotion, let assets {
                 mover.removeFromParent()
@@ -175,6 +181,7 @@ final class BoardScene {
         if let rook = move.rookMove, let rookEntity = pieces.removeValue(forKey: rook.from) {
             pieces[rook.to] = rookEntity
             await animate(rookEntity, to: rook.to, carry: true)
+            guard generation == placementGeneration else { return 0 }
             playSound(.move, on: rook.to)
         }
         return reconcile(with: placement)

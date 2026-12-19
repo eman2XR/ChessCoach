@@ -390,7 +390,7 @@ final class CoachSession {
         try? await Task.sleep(for: .milliseconds(300))
         // Done means quiet for a moment: between a tool call and the answer the coach is briefly idle.
         var quietSince: ContinuousClock.Instant?
-        while ContinuousClock.now < deadline {
+        while ContinuousClock.now < deadline && !isStale && !Task.isCancelled {
             if conversation.isBusy {
                 quietSince = nil
             } else if let since = quietSince, ContinuousClock.now - since >= .milliseconds(700) {
@@ -424,6 +424,7 @@ final class CoachSession {
         if settings.claudeChoosesMoves, settings.claudeReadsWithOpenAIVoice,
            let key = KeychainStore.read(KeychainStore.openAIAccount), !key.isEmpty {
             for voiceName in [settings.realtimeVoiceName, "ash"] {
+                guard !isStale else { return }
                 do {
                     let style = settings.coachVoiceStyle.trimmingCharacters(in: .whitespacesAndNewlines)
                     try await openAISpeech.speak(text, voice: voiceName, key: key, style: style.isEmpty ? OpenAISpeech.defaultStyle : style)
@@ -433,6 +434,7 @@ final class CoachSession {
                 }
             }
         }
+        guard !isStale else { return }
         // A saved Gemini key reads every line with a Gemini voice: a Live session first, then the speech model,
         // whose free daily quota is small.
         if let key = KeychainStore.read(KeychainStore.geminiAccount)?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty {
@@ -452,6 +454,7 @@ final class CoachSession {
                 onLog?("Gemini speech with the \(settings.geminiVoiceName) voice failed: \(error.localizedDescription)")
             }
         }
+        guard !isStale else { return }
         voice.voiceIdentifier = settings.voiceIdentifier
         voice.rate = settings.speechRate
         await voice.speak(text)
