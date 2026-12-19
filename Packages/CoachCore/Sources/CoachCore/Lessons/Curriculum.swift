@@ -3,6 +3,27 @@ import Foundation
 /// The built-in lessons every player at a level should know: checkmate patterns, tactics, endgames and strategy,
 /// each a position to solve. Stored in Knowledge/curriculum.json and checked with the engine by CoachLab.
 public enum Curriculum {
+
+    /// A separate tutorial track. Practice answers are alternatives, never an implicit replay.
+    public struct Walkthrough: Codable, Hashable, Sendable {
+        public var teach: String?
+        public var gameLine: [String]?
+        public var gameNotes: [String]?
+        public var show: [String]?
+        public var showNotes: [String]?
+        public var mistake: String?
+
+        public func lines(answer: String) -> (game: [String], better: [String]) {
+            let authored = show ?? []
+            // Older multi-move drills sometimes store only the tail of their solution.
+            return (gameLine ?? [], authored.first == answer ? authored : [answer])
+        }
+    }
+
+    private struct Track: Decodable {
+        var examples: [Walkthrough]?
+    }
+
     struct Entry: Codable {
         var id: String
         var title: String
@@ -38,7 +59,19 @@ public enum Curriculum {
     /// with one entry per file.
     public static func dailyLesson(from data: Data) throws -> Lesson? {
         let entry = try JSONDecoder().decode(Entry.self, from: data)
-        return lesson(from: entry, idPrefix: "daily-")
+        guard var result = lesson(from: entry, idPrefix: "daily-") else { return nil }
+        // Decode optional annotations independently so a malformed track cannot break practice.
+        let decoder = JSONDecoder()
+        if let first = try? decoder.decode(Walkthrough.self, from: data),
+           let track = try? decoder.decode(Track.self, from: data) {
+            let chapters = [first] + (track.examples ?? [])
+            var examples = result.examples
+            if chapters.count == examples.count {
+                for i in examples.indices { examples[i].walkthrough = chapters[i] }
+                result.examples = examples
+            }
+        }
+        return result
     }
 
     public static let categories = ["checkmate", "tactics", "endgame", "strategy"]

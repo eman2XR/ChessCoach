@@ -16,6 +16,7 @@ final class DailyLessonStore {
         var summary: String
         var theme: String?
         var file: String
+        var updated: String?
     }
 
     enum State: Equatable {
@@ -53,7 +54,7 @@ final class DailyLessonStore {
         state = .needsToken
     }
 
-    /// Downloads the index and any lessons not yet on the device.
+    /// Download new lessons and revisions even when the original is already cached.
     func refresh() async {
         guard let token = KeychainStore.read(Self.tokenAccount) else {
             state = .needsToken
@@ -63,11 +64,13 @@ final class DailyLessonStore {
         state = .loading
         do {
             let index = try JSONDecoder().decode([Entry].self, from: try await Self.download("lessons/index.json", token: token))
-            for entry in index where lessons[entry.id] == nil {
+            let previous = entries
+            for entry in index where lessons[entry.id] == nil ||
+                previous.first(where: { $0.id == entry.id })?.updated != entry.updated {
                 let data = try await Self.download(entry.file, token: token)
                 if let lesson = try Curriculum.dailyLesson(from: data) {
                     lessons[entry.id] = lesson
-                    try? data.write(to: cacheURL(for: entry.id), options: .completeFileProtectionUntilFirstUserAuthentication)
+                    try data.write(to: cacheURL(for: entry.id), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
                 }
             }
             entries = index

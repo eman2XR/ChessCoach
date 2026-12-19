@@ -53,6 +53,7 @@ public struct Lesson: Codable, Sendable, Hashable, Identifiable {
     /// For curriculum lessons: several positions that teach the same idea, solved one after another. The lesson's
     /// own position fields hold the example being solved.
     public struct Example: Codable, Sendable, Hashable {
+        public var walkthrough: Curriculum.Walkthrough?
         public var fen: String
         public var solutionUCIs: [String]
         public var solutionSAN: String?
@@ -76,10 +77,10 @@ public struct Lesson: Codable, Sendable, Hashable, Identifiable {
     }
 
     // Optional in storage so lessons saved before examples existed still decode.
-    private var storedExamples: [Example]?
-    private var storedExampleIndex: Int?
+    var storedExamples: [Example]?
+    var storedExampleIndex: Int?
     /// The lesson's own introduction, kept so each example can build on it.
-    private var storedLessonIntro: String?
+    var storedLessonIntro: String?
     public var examples: [Example] {
         get { storedExamples ?? [] }
         set { storedExamples = newValue }
