@@ -424,7 +424,6 @@ final class AppModel {
             return
         }
         refreshTournament()
-        boardScene.showTrophies(study.state.trophies)
         defer {
             // A lesson notice tapped while the app was starting opens once the start-up activity is in place.
             boardReady = true
@@ -1355,7 +1354,6 @@ final class AppModel {
         settings.onboarded = false
         settings.focusCategory = ""
         study.clear()
-        boardScene.showTrophies([])
         if !isUnlocked(settings.chessSet) {
             settings.chessSet = .marble
             await applyChessSet()

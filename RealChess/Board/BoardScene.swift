@@ -120,7 +120,6 @@ final class BoardScene {
         let size = Transform(scale: [scale, scale, scale]).matrix
         stand.transform = Transform(matrix: pivot * turn * back * size)
         placePanel()
-        placeTrophyShelf()
     }
 
     /// Stands the panel behind the board's far edge, raised as far as the tilt lifts that edge.
