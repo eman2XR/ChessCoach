@@ -1,0 +1,128 @@
+{
+ "id": "2026-12-23-the-same-knight-fork",
+ "date": "2026-12-23",
+ "title": "One knight check, three games",
+ "summary": "You faced a knight fork and missed the same fork in your very next blitz game. See it from both sides, then learn how to turn it against the attacker.",
+ "theme": "missed_tactic",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "In two games in a row, the black king and queen stood on exactly the same squares. First you lost your queen. Then you had a chance to take theirs. Here’s a way to see it from either side. Picture the knight giving check, freeze it there, and ask what else it attacks.",
+ "goal": "Watch the three replays, or try the first move of each position in Practice.",
+ "firstIntro": "You’re White against HanaaHaj. Your knight is under attack. Find a way to move it with check and attack the black queen at the same time.",
+ "fen": "r2r2kb/1b3p2/p1q3p1/1ppNPp1p/5B2/6P1/PPP2P1P/3RRQK1 w - - 6 24",
+ "played": "Qg2",
+ "solution": [
+  "d5e7"
+ ],
+ "teach": "You’re White. Black’s rook is looking straight down at your knight. Before you defend it, look at the black king on g8. Where could that knight land with check?",
+ "gameLine": [
+  "f1g2",
+  "g8g7",
+  "f2f3",
+  "d8d7",
+  "d1d2",
+  "d7d5",
+  "d2d5",
+  "c6d5"
+ ],
+ "gameNotes": [
+  "You spent a minute and nine seconds on queen to g2. It lines up with the knight.",
+  "Black’s king steps to g7. Now the knight jump to e7 would no longer give check.",
+  "You play f3. Your own pawn now blocks the queen’s diagonal to the knight.",
+  "Black brings the rook to d7, still aiming at the knight.",
+  "You slide your rook to d2 to back it up.",
+  "Black’s rook takes the knight on d5.",
+  "Your rook takes back on d5.",
+  "Black’s queen takes your rook on d5. The rooks have traded, and your knight is gone."
+ ],
+ "mistake": "Go back to the moment before the king moved. You could have made Black answer a check while your knight attacked the queen.",
+ "show": [
+  "d5e7",
+  "g8h7",
+  "e7c6",
+  "b7c6"
+ ],
+ "showNotes": [
+  "Knight to e7, check. Hold that picture. The same knight also attacks c6.",
+  "Suppose the king steps to h7. The queen is still there.",
+  "Your knight takes the queen on c6.",
+  "The bishop takes back on c6. You’ve traded a knight for a queen."
+ ],
+ "explanation": "The knight checks on e7 and attacks the queen on c6. Black has three legal king moves. After any of them, you can take the queen, even though the bishop can take your knight back.",
+ "recap": "Picture the knight on its checking square. From there, take a second look for the queen.",
+ "examples": [
+  {
+   "intro": "You’re Black against mohamedalaa201. The knight attacks your queen. Find a retreat on the seventh rank that keeps your queen out of the fork.",
+   "fen": "r4rk1/p1qb1p2/5Ppp/2pNP3/8/3Q4/PPP2P1P/1R2R1K1 b - - 0 21",
+   "played": "Qc8",
+   "solution": [
+    "c7b7"
+   ],
+   "teach": "Now you’re Black. The white knight on d5 attacks your queen. Before you move her, imagine that knight jumping to e7 again. Which retreat would put your queen right back in danger?",
+   "gameLine": [
+    "c7c8",
+    "d5e7"
+   ],
+   "gameNotes": [
+    "You moved your queen to c8. She’s out of reach for the moment.",
+    "Knight to e7, check. Now the knight attacks your queen on c8 as well. You resigned here."
+   ],
+   "mistake": "You escaped the first attack, but the check would force your king to move and leave your queen behind.",
+   "show": [
+    "c7b7",
+    "d5e7",
+    "g8h7"
+   ],
+   "showNotes": [
+    "Try queen to b7. Look at that square from the knight’s next stop.",
+    "If the knight jumps to e7, it still gives check.",
+    "King to h7. This time the knight can’t take your queen on b7."
+   ],
+   "explanation": "The knight on e7 attacks c8 but misses b7. White’s advanced pawns still give White a large advantage. This retreat avoids losing your queen to the fork.",
+   "recap": "Before moving your queen, test her destination against the knight’s next check."
+  },
+  {
+   "intro": "You’re Black against Mohsen-azimi0123. White threatens a fork. Find a pawn move that attacks White’s queen so you can trade queens if the knight jumps.",
+   "fen": "5rk1/6pp/2qr4/2p1RN2/2Pp4/6P1/P3QPP1/6K1 b - - 2 38",
+   "played": "Rdf6",
+   "solution": [
+    "d4d3"
+   ],
+   "teach": "This is the game just before our first example. Your king is on g8 and your queen is on c6. The white knight is coming from the other side this time. Can you see where it wants to land?",
+   "gameLine": [
+    "d6f6",
+    "f5e7",
+    "g8h8",
+    "e7c6"
+   ],
+   "gameNotes": [
+    "You slid the rook from d6 to f6, attacking the knight.",
+    "The knight jumps to e7 with check. There’s the fork again.",
+    "Your king goes to h8.",
+    "The knight takes your queen on c6."
+   ],
+   "mistake": "Attacking the knight gave it a reason to go exactly where it wanted. Look at your advanced pawn instead. It’s one step away from attacking White’s queen.",
+   "show": [
+    "d4d3",
+    "f5e7",
+    "g8h8",
+    "e7c6",
+    "d3e2",
+    "e5e2",
+    "d6c6"
+   ],
+   "showNotes": [
+    "Push the pawn to d3. Now it attacks the white queen on e2.",
+    "Let’s test the same knight check on e7.",
+    "King to h8. Your pawn is still attacking the queen.",
+    "Suppose the knight takes your queen on c6 again.",
+    "Your pawn takes White’s queen on e2. Both queens are gone.",
+    "If White’s rook takes the pawn on e2, look back at the knight.",
+    "Your rook takes the knight on c6. Keeping that rook beside your queen paid off."
+   ],
+   "explanation": "The pawn attacks White’s queen before the fork. White can avoid the trap by moving the queen to d2. If White plays out the same fork instead, you can take the queen in return and then collect the knight after the rook recaptures.",
+   "recap": "In your next blitz game, try one question for both sides. If that knight checks, what else does it hit?"
+  }
+ ]
+}
