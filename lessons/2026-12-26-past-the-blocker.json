@@ -1,0 +1,144 @@
+{
+ "id": "2026-12-26-past-the-blocker",
+ "date": "2026-12-26",
+ "title": "What’s behind that pawn?",
+ "summary": "A pawn moved and your queen disappeared. In another game, you spotted the same idea and won a rook. Follow the bishop’s diagonal through four blitz games.",
+ "theme": "missed_tactic",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "Imagine lifting a pawn off the board. What can the bishop see now? In these games, the answer was sometimes a queen and sometimes a rook. Try the same quick scan before you let go of a piece.",
+ "goal": "Follow the bishop past the first piece in its way. Name the next target before you move.",
+ "firstIntro": "You’re White against CryptoDude. Take back on e4 without exposing your queen.",
+ "fen": "2rq1rk1/3nbppp/b1p2n2/p3pNN1/Pp2p3/1B1P3P/1PP1QPP1/R1B2RK1 w - - 0 15",
+ "played": "dxe4",
+ "solution": [
+  "g5e4"
+ ],
+ "teach": "Black just took your pawn. You can take back with a pawn or a knight. Before you choose, find the black bishop on a6. Follow it down to your pawn on d3. What’s one square farther?",
+ "gameLine": [
+  "d3e4",
+  "a6e2"
+ ],
+ "gameNotes": [
+  "You took on e4 with the pawn in two seconds. Look at the gap it left.",
+  "The bishop takes your queen on e2. You resigned with almost four minutes left."
+ ],
+ "mistake": "Your pawn had a second job. It stood between the bishop and your queen. Let’s take the same black pawn and keep that door closed.",
+ "show": [
+  "g5e4",
+  "f6e4",
+  "e2e4"
+ ],
+ "showNotes": [
+  "Try taking on e4 with the knight from g5. Your pawn stays put.",
+  "Suppose Black’s knight takes yours on e4.",
+  "Now your queen takes on e4. You’ve traded knights and recovered the pawn."
+ ],
+ "explanation": "The pawn on d3 blocks the diagonal from a6 to e2. The knight can recapture without opening that line. If Black trades knights, the queen can take back safely.",
+ "recap": "Same target, different starting square. Check what you leave behind.",
+ "examples": [
+  {
+   "intro": "You’re Black against eagle_135. Attack the bishop with a pawn while keeping the knight between it and your rook.",
+   "fen": "r1bbr1k1/ppp2ppp/2n5/1B1N4/3P4/8/PPP2PPP/2KR2NR b - - 2 12",
+   "played": "Ne7",
+   "solution": [
+    "a7a6"
+   ],
+   "teach": "Turn the board around. White’s bishop on b5 points at your knight. Look past the knight, across the empty square, all the way to your rook on e8.",
+   "gameLine": [
+    "c6e7",
+    "b5e8",
+    "e7d5",
+    "e8b5"
+   ],
+   "gameNotes": [
+    "You moved your knight to e7. It attacks White’s knight, but the diagonal is open.",
+    "White’s bishop takes your rook on e8.",
+    "Your knight takes their knight on d5.",
+    "The bishop gets back to b5. White got a rook for a knight."
+   ],
+   "mistake": "You were allowed to move that knight because the piece behind it was a rook. That’s called a relative pin. What if you made the bishop decide first?",
+   "show": [
+    "a7a6",
+    "b5c6",
+    "b7c6",
+    "d5e3"
+   ],
+   "showNotes": [
+    "Play the pawn to a6. It attacks the bishop while your knight stays in the way.",
+    "If the bishop takes your knight on c6, it’s still aiming at the rook.",
+    "Your pawn takes the bishop on c6. Now that pawn attacks White’s knight.",
+    "The knight can retreat to e3. You traded a knight for a bishop and kept your rook."
+   ],
+   "explanation": "The pawn push challenges the bishop. If White exchanges on c6, you get doubled pawns on the c-file, but your rook survives. White can also retreat the bishop.",
+   "recap": "When a knight shields a rook, see if a pawn can chase the bishop away."
+  },
+  {
+   "intro": "You’re Black against Fjmataanolis. Use your knight to remove White’s knight before it can jump with check.",
+   "fen": "r1b2rk1/pp1qbpp1/4pn1p/2p5/2PpN3/1P1PP1P1/P4PBP/R1BQ1RK1 b - - 0 12",
+   "played": "b6",
+   "solution": [
+    "f6e4"
+   ],
+   "teach": "This time there are two pieces in the way. Start at White’s bishop on g2. Go past White’s knight, then your pawn on b7. What’s waiting in the corner?",
+   "gameLine": [
+    "b7b6",
+    "e4f6",
+    "e7f6",
+    "g2a8"
+   ],
+   "gameNotes": [
+    "You pushed the pawn to b6. White’s knight is the only piece still blocking the bishop.",
+    "That knight takes on f6 with check. The diagonal is clear, and your king needs an answer.",
+    "Your bishop takes back on f6. Now look at the far corner.",
+    "White’s bishop crosses the board and takes your rook on a8."
+   ],
+   "mistake": "The last piece in the way belonged to White. It could leave with check, so you never got a spare turn to save the rook.",
+   "show": [
+    "f6e4",
+    "g2e4",
+    "a8b8"
+   ],
+   "showNotes": [
+    "Instead, take the knight on e4 with yours. Leave the pawn where it is.",
+    "If White’s bishop takes back on e4, your pawn on b7 still blocks its path.",
+    "Now slide your rook to b8. It’s off the diagonal and backing up the pawn."
+   ],
+   "explanation": "Exchanging knights first removes the check. After the bishop recaptures, you have time to move the rook before advancing the b-pawn.",
+   "recap": "If their piece is in the way, picture it moving with check. What would be exposed?"
+  },
+  {
+   "intro": "You’re White against VoiDz_oE. Find the bishop capture that checks the king and attacks a rook.",
+   "fen": "2k3r1/ppb5/4p3/5pNp/P2r4/1B3P1P/1P3PK1/4R3 w - - 1 26",
+   "played": "Bxe6+",
+   "solution": [
+    "b3e6"
+   ],
+   "teach": "Here’s one you got right. Black just moved a rook to g8. Start at your bishop on b3. Trace the line past the black pawn. Can you see how to take it with check?",
+   "gameLine": [
+    "b3e6",
+    "c8b8",
+    "e6g8"
+   ],
+   "gameNotes": [
+    "You took the pawn on e6 with check. From there your bishop also attacks the rook.",
+    "The king stepped to b8. The rook stayed right where it was.",
+    "Your bishop took the rook on g8. You found the whole sequence in under five seconds of your own time."
+   ],
+   "mistake": "Black’s rook landed behind a pawn you could take with check. You spotted it. Let’s rewind and give Black a different way to answer the check.",
+   "show": [
+    "b3e6",
+    "d4d7",
+    "e6g8"
+   ],
+   "showNotes": [
+    "Again, the bishop takes on e6 with check. Look both ways from the bishop.",
+    "Suppose the other rook comes to d7. That blocks the check.",
+    "Your bishop still takes the rook on g8. Blocking the check didn’t save the other rook."
+   ],
+   "explanation": "From e6 the bishop checks the king on c8 in one direction and attacks the rook on g8 in the other. The game continued after you won the rook, and you went on to win.",
+   "recap": "Before your next blitz move, follow the bishop one piece farther. If that piece moves, what’s behind it?"
+  }
+ ]
+}

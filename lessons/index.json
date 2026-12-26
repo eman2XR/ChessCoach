@@ -16,5 +16,14 @@
   "theme": "missed_tactic",
   "file": "lessons/2026-12-23-the-same-knight-fork.json",
   "updated": "2026-12-23T09:17:41+00:00"
+ },
+ {
+  "id": "2026-12-26-past-the-blocker",
+  "date": "2026-12-26",
+  "title": "What’s behind that pawn?",
+  "summary": "A pawn moved and your queen disappeared. In another game, you spotted the same idea and won a rook. Follow the bishop’s diagonal through four blitz games.",
+  "theme": "missed_tactic",
+  "file": "lessons/2026-12-26-past-the-blocker.json",
+  "updated": "2026-12-26T09:17:53+00:00"
  }
 ]
