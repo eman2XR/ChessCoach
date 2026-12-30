@@ -1,0 +1,110 @@
+{
+ "id": "2026-12-30-the-other-rook",
+ "date": "2026-12-30",
+ "title": "Can their king move?",
+ "summary": "In a win and a draw, the white king got stuck on d1. See how to spot the rook check that ends the chase, even when there’s a pawn to take.",
+ "theme": "missed_tactic",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "In two five-minute games you had the same view from Black’s side. White’s king was on the edge, and one of White’s own pieces was in the way. Count the exits. Once they’re covered, look for a rook that can give check without opening one.",
+ "goal": "When their king has no moves, keep the exits covered and look for a rook check.",
+ "firstIntro": "You’re Black against Y14ouucef. Find mate in one. Which rook can check while the other keeps the king trapped?",
+ "fen": "2r2k2/pp6/4p3/5p2/PbP2P2/6P1/P6r/2RK2R1 b - - 2 27",
+ "played": "Rxa2",
+ "solution": [
+  "c8d8"
+ ],
+ "teach": "White just put a rook on c1, right next to its own king. That closes one exit. Your bishop covers the other side on e1. Now follow your rook on h2 across the board. It covers all three squares in front of the king. Where can the king go?",
+ "gameLine": [
+  "h2a2",
+  "g1h1",
+  "f8f7",
+  "h1h7",
+  "f7g6",
+  "h7b7"
+ ],
+ "gameNotes": [
+  "You took the pawn on a2. You still had over three minutes left.",
+  "White slid the rook to h1. Your rook on c8 still has the same chance.",
+  "You moved your king to f7.",
+  "Now White’s rook comes to h7 with check.",
+  "Your king steps to g6.",
+  "White takes your pawn on b7. Remember where that rook landed. We’ll come back to it."
+ ],
+ "mistake": "You were still winning, but White got to give the checks. Let’s go back. A check on d2 would get in your bishop’s way and let the king slip out to e1. Can the other rook check from a distance?",
+ "show": [
+  "c8d8"
+ ],
+ "showNotes": [
+  "Slide the rook one square to d8. Checkmate. Your other rook still covers the whole second rank."
+ ],
+ "explanation": "The rook on c1 boxes in its own king. The bishop on b4 guards e1 through d2. If you check on d2 with the nearer rook, you block that bishop and the king slips to e1. Checking from d8 keeps every exit covered.",
+ "recap": "One rook keeps the king in. The other gives check.",
+ "examples": [
+  {
+   "intro": "You’re Black against Primatrixmk2. The king is on d1 again. Find the rook check that White can’t block.",
+   "fen": "7k/pp3rp1/7b/1P2n2p/8/P3q3/2Q5/3K4 b - - 15 45",
+   "played": "Nf3",
+   "solution": [
+    "f7f1"
+   ],
+   "teach": "Different game, same king square. This time White’s queen fills the escape square on c2. Your queen on e3 covers the other four exits. You have twenty-seven seconds. Can you finish without moving your queen?",
+   "gameLine": [
+    "e5f3",
+    "c2c8",
+    "h8h7",
+    "d1c2"
+   ],
+   "gameNotes": [
+    "You moved your knight to f3. Look behind it at your rook.",
+    "White’s queen shoots up to c8 with check. The square she left is now free.",
+    "You moved your king to h7.",
+    "White’s king slips out to c2, right where the queen used to be."
+   ],
+   "mistake": "You won on move fifty-one. You could have finished on move forty-five. Your knight stepped right into your rook’s path. Let’s clear that path again.",
+   "show": [
+    "f7f1"
+   ],
+   "showNotes": [
+    "Bring the rook all the way to f1. Checkmate. White’s queen can’t get between the rook and the king."
+   ],
+   "explanation": "The queen on e3 guards c1 and d2 along one diagonal, e1 and e2 along the file. White’s own queen occupies c2. A rook check from d7 would let that queen block on d3. From f1, the only blocking square is e1, beyond her reach.",
+   "recap": "White needed one move to free that escape square. When a king is trapped, look for the check right away."
+  },
+  {
+   "intro": "Back to the draw against Y14ouucef. White has just taken on b7. Find the first check of a forced mate in two.",
+   "fen": "2r5/pR6/4p1k1/5p2/PbP2P2/6P1/r7/2RK4 b - - 0 30",
+   "played": "Rxa4",
+   "solution": [
+    "c8d8"
+   ],
+   "teach": "Remember the rook that landed on b7? It can now block a check. First, count the king’s exits again. White’s rook is still in the way on c1. Your bishop still covers e1. Which of your rooks needs to stay where it is?",
+   "gameLine": [
+    "a2a4",
+    "b7e7",
+    "g6f6",
+    "e7d7"
+   ],
+   "gameNotes": [
+    "You took the pawn on a4. Watch the row your rook just left.",
+    "White’s rook swings to e7. The king could have stepped out to e2 instead.",
+    "You brought your king to f6.",
+    "White’s rook goes to d7. This time White chose when to get in your way."
+   ],
+   "mistake": "You still had an advantage, but the game ended with just the two kings. Let’s rewind. Leave the pawn alone and make White block while you can still take the rook.",
+   "show": [
+    "c8d8",
+    "b7d7",
+    "d8d7"
+   ],
+   "showNotes": [
+    "Leave the rook on a2. Slide the other rook to d8 with check.",
+    "White has just one legal reply. The rook has to block on d7.",
+    "Take that rook on d7. Checkmate. The king still has nowhere to go."
+   ],
+   "explanation": "Moving the rook off a2 lets the king step to c2 or e2. Leave it there and check down the open file. White’s only block puts the rook right next to yours, where you can take it with mate.",
+   "recap": "Before you grab a pawn, ask, ‘Can their king move?’ If the answer is no, keep the exits shut and look for a rook check."
+  }
+ ]
+}
