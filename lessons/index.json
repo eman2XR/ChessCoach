@@ -34,5 +34,14 @@
   "theme": "missed_tactic",
   "file": "lessons/2026-12-30-the-other-rook.json",
   "updated": "2026-12-30T09:17:55Z"
+ },
+ {
+  "id": "2027-01-02-before-the-pawn-jumps",
+  "date": "2027-01-02",
+  "title": "Before the pawn jumps",
+  "summary": "Two blitz losses and one draw featured the same surprise capture: en passant. Before pushing a pawn two squares, check the square it passes through.",
+  "theme": "missed_tactic",
+  "file": "lessons/2027-01-02-before-the-pawn-jumps.json",
+  "updated": "2027-01-02T09:18:07Z"
  }
 ]

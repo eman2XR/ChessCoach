@@ -1,0 +1,138 @@
+{
+ "id": "2027-01-02-before-the-pawn-jumps",
+ "date": "2027-01-02",
+ "title": "Before the pawn jumps",
+ "summary": "Two blitz losses and one draw featured the same surprise capture: en passant. Before pushing a pawn two squares, check the square it passes through.",
+ "theme": "missed_tactic",
+ "category": "daily",
+ "minRating": 0,
+ "maxRating": 3000,
+ "concept": "When you push a pawn two squares past an enemy pawn, that pawn may capture yours as if it had only moved one square. It has to do so immediately. Picture that capture before you move, especially near your king or queen. Then ask what you can take back with.",
+ "goal": "Before a double pawn push, picture the en passant capture and check your recapture.",
+ "firstIntro": "You’re Black against itsckmate. White has advanced the g-pawn. Find the bishop move that keeps your king’s pawn cover intact.",
+ "fen": "r2qr1k1/ppp1b1pp/2np2b1/3p2P1/3P3P/4BN2/PPPQ1P2/2KR1B1R b - - 0 16",
+ "played": "h5",
+ "solution": [
+  "g6e4"
+ ],
+ "teach": "Look at the white pawn on g5 and your pawn on h7. If you push to h5, picture White taking on h6, the square your pawn skips over. What would that do to the pawns in front of your king? You had nearly four minutes here, so you could afford that quick check.",
+ "gameLine": [
+  "h7h5",
+  "g5h6",
+  "g7h6",
+  "e3h6",
+  "g8h7",
+  "f3g5",
+  "h7h6",
+  "g5e6",
+  "h6h7",
+  "e6d8"
+ ],
+ "gameNotes": [
+  "You pushed the pawn two squares to h5.",
+  "White takes en passant on h6. Watch your pawn on h5 disappear, even though White lands on h6.",
+  "You take back with your g-pawn on h6. Now neither of your king’s two wing pawns is on its original square.",
+  "White’s bishop takes on h6. The cover on both the g-file and the h-file is gone.",
+  "Your king steps to h7, right next to the bishop.",
+  "White jumps to g5 with check.",
+  "You take the bishop on h6. But look at your queen back on d8.",
+  "White jumps to e6 with a check and a fork on the queen.",
+  "Your king steps back to h7.",
+  "White takes your queen on d8. That was the later tactical consequence."
+ ],
+ "mistake": "The pawn push allowed White to open your king’s cover. The later king capture made the fork possible. Let’s rewind to the first decision. Can you keep those pawns in place and make White respond to a threat instead?",
+ "show": [
+  "g6e4",
+  "h1h3",
+  "a7a5"
+ ],
+ "showNotes": [
+  "Slide the bishop to e4. It attacks White’s knight on f3 and keeps the g7 and h7 pawns in place.",
+  "One possible reply is rook to h3. It guards the knight from the side.",
+  "You can play a5 on the other wing, away from your own king. White still has attacking chances, but the pawn cover is intact."
+ ],
+ "explanation": "White can capture the two-square h-pawn advance en passant. After the game’s recapture and bishop capture, Black’s king is exposed. Moving the bishop to e4 first puts pressure on the knight and leaves the king’s cover intact.",
+ "recap": "Before the pawn jumps, picture it being taken on the square it skips.",
+ "examples": [
+  {
+   "intro": "You’re Black against Sheva_1708. This time the pawn that could capture en passant would also attack your queen. Find the king move that avoids it.",
+   "fen": "r1b1r1k1/pp2qp2/4p1pP/4P3/4pQ2/8/B4PP1/R1R3K1 b - - 3 22",
+   "played": "f5",
+   "solution": [
+    "g8h7"
+   ],
+   "teach": "White’s pawn on e5 is next to the path of your pawn on f7. Imagine the push to f5. Now put White’s e-pawn on f6. Look at the queen on e7. The pawn would attack her and the empty square on g7.",
+   "gameLine": [
+    "f7f5",
+    "e5f6",
+    "e7f7",
+    "c1c7",
+    "e8e7",
+    "c7e7"
+   ],
+   "gameNotes": [
+    "You pushed to f5, leaving a little over two minutes on your clock.",
+    "White took en passant on f6. Now your queen on e7 is under attack.",
+    "You moved the queen to f7. That saved her for now, but the white pawn remained on f6.",
+    "White brings the rook all the way to c7, attacking your queen along the seventh rank.",
+    "You put your rook on e7 to block the attack.",
+    "White takes that rook on e7. Your queen can’t safely recapture because the pawn on f6 guards e7."
+   ],
+   "mistake": "Even though the queen escaped the first attack, the pawn on f6 stayed to protect the invading rook. Instead of opening the f-file next to your king, let’s leave the pawn where it is.",
+   "show": [
+    "g8h7",
+    "a2b1",
+    "b7b5",
+    "b1e4"
+   ],
+   "showNotes": [
+    "Step the king to h7. Leave the f7 pawn in place, so White can’t capture it en passant.",
+    "One possible reply is bishop to b1, looking down the diagonal toward your pawn on e4.",
+    "You can push b5 to make room for your bishop on c8 to come out.",
+    "White can take the pawn on e4 with the bishop. You have more chances to fight on, and there is no enemy pawn on f6 attacking your queen."
+   ],
+   "explanation": "Pushing f5 allows en passant on f6 with an attack on the queen. In the actual game, that pawn also defended e7, making the rook capture there dangerous. Kh7 avoids the immediate tactical problem while keeping f7 covered by the queen.",
+   "recap": "Picture the landing square of the enemy pawn. What would it attack from there?"
+  },
+  {
+   "intro": "You’re Black against Y14ouucef. Here the double pawn push actually works. Which push can you support with a recapture?",
+   "fen": "r4k2/pp1bbppr/4p3/4P3/2P1pP2/1PN3P1/P3K2P/R6R b - - 3 19",
+   "played": "f5",
+   "solution": [
+    "f7f5"
+   ],
+   "teach": "Your f-pawn is on f7 and White’s pawn is on e5, just like before. Imagine the capture on f6. This time you have a pawn on g7 that can take back, and there are no queens on the board.",
+   "gameLine": [
+    "f7f5",
+    "e5f6",
+    "g7f6",
+    "c3e4",
+    "f6f5"
+   ],
+   "gameNotes": [
+    "You pushed to f5.",
+    "White took en passant on f6, the square your pawn jumped over.",
+    "You took back with your g-pawn on f6. The advanced white pawn is gone.",
+    "White’s knight takes the pawn on e4.",
+    "You push to f5 again, this time just one square, attacking that knight."
+   ],
+   "mistake": "This was the good version of the pawn push. You kept your advantage at this point, even though the game later ended in a draw. Let’s replay the successful sequence and focus on the difference.",
+   "show": [
+    "f7f5",
+    "e5f6",
+    "g7f6",
+    "c3e4",
+    "f6f5"
+   ],
+   "showNotes": [
+    "Push to f5, knowing what you’ll do if White captures.",
+    "White takes on f6 again.",
+    "Your pawn on g7 can safely recapture on f6. Compare this with the two earlier positions.",
+    "The knight takes on e4, as it did in the game.",
+    "Push the pawn to f5 to attack the knight. You still have the two bishops and a strong position."
+   ],
+   "explanation": "Black remains much better after f5 and the game’s en passant recapture. The difference is that Black can remove the advanced white pawn without allowing a direct queen attack or a dangerous opening of the king’s cover. En passant is a move to calculate, not a reason to avoid every double push.",
+   "recap": "Double push? Picture the capture, check the recapture, then decide."
+  }
+ ]
+}
